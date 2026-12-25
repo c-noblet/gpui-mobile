@@ -2120,7 +2120,8 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeOnDeepLink(
         if url_string.is_empty() {
             return Ok(());
         }
-        log::info!("nativeOnDeepLink: {}", url_string);
+        // The URL comes from another app and may hold private data: never log it.
+        log::info!("nativeOnDeepLink: deeplink received");
 
         #[cfg(feature = "deeplink")]
         {
