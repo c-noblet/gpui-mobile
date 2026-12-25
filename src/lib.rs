@@ -420,6 +420,11 @@ pub mod ios;
 #[cfg(target_os = "android")]
 pub mod android;
 
+// The key mapping is plain data, so its tests also run on the host.
+#[cfg(all(test, not(target_os = "android")))]
+#[path = "android/keyboard.rs"]
+mod android_keyboard_host_tests;
+
 // ── public re-exports ────────────────────────────────────────────────────────
 
 #[cfg(target_os = "ios")]

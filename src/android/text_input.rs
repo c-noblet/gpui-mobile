@@ -1,5 +1,6 @@
 //! UI-thread IME events are queued, then applied on GPUI's native thread.
 
+use super::keyboard::{backspace_keystroke, backspaces_without_text};
 use gpui::{
     DispatchEventResult, KeyDownEvent, Keystroke, Modifiers, PlatformInput, PlatformInputHandler,
 };
@@ -59,6 +60,7 @@ pub(super) fn drain(
             }));
             continue;
         }
+        let mut backspaces = 0;
         // No RefCell borrow spans a GPUI update (which may replace the handler).
         let Some(mut handler) = slot.borrow_mut().take() else {
             forward_legacy_text(event.kind, &event.text, event.start, |text| {
@@ -81,9 +83,13 @@ pub(super) fn drain(
                 handler.unmark_text();
             }
             2 | 3 => {
-                if let Some(selection) = handler.selected_text_range(false) {
-                    let mut adjusted = None;
-                    if let Some(text) = handler.text_for_range(0..usize::MAX, &mut adjusted) {
+                let mut adjusted = None;
+                let text = handler.text_for_range(0..usize::MAX, &mut adjusted);
+                backspaces = backspaces_without_text(text.as_deref(), event.start);
+                if backspaces == 0 {
+                    if let (Some(selection), Some(text)) =
+                        (handler.selected_text_range(false), text)
+                    {
                         let range = deletion_range(
                             &text,
                             selection.range,
@@ -97,9 +103,19 @@ pub(super) fn drain(
             }
             _ => {}
         }
-        let mut current = slot.borrow_mut();
-        if current.is_none() {
-            *current = Some(handler);
+        {
+            let mut current = slot.borrow_mut();
+            if current.is_none() {
+                *current = Some(handler);
+            }
+        }
+        // Dispatched with the handler back in its slot, like any other key.
+        for _ in 0..backspaces {
+            input(PlatformInput::KeyDown(KeyDownEvent {
+                keystroke: backspace_keystroke(),
+                is_held: false,
+                prefer_character_input: false,
+            }));
         }
     }
 }
