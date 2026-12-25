@@ -372,6 +372,19 @@ pub fn backspace_keystroke() -> Keystroke {
     }
 }
 
+/// The keyboard number understood by `GpuiInputActivity.gpuiShowKeyboard`.
+pub(crate) fn android_keyboard_kind(keyboard_type: crate::KeyboardType) -> i32 {
+    match keyboard_type {
+        crate::KeyboardType::Default => 0,
+        crate::KeyboardType::EmailAddress => 1,
+        crate::KeyboardType::Phone => 2,
+        crate::KeyboardType::NumberPad => 3,
+        crate::KeyboardType::URL => 4,
+        crate::KeyboardType::Decimal => 5,
+        crate::KeyboardType::Terminal => 6,
+    }
+}
+
 /// Android keyboard layout descriptor.
 ///
 /// Analogous to `LinuxKeyboardLayout` in `gpui_linux`.
@@ -402,6 +415,12 @@ impl gpui::PlatformKeyboardLayout for AndroidKeyboardLayout {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_keyboard_has_the_number_java_expects() {
+        assert_eq!(android_keyboard_kind(crate::KeyboardType::Default), 0);
+        assert_eq!(android_keyboard_kind(crate::KeyboardType::Terminal), 6);
+    }
 
     #[test]
     fn meta_to_modifiers_none() {
