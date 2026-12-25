@@ -2114,12 +2114,14 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeOnDeepLink(
     // Use with_env to get a properly wrapped Env handle.
     let url_raw = url as jni::sys::jobject;
     let _ = with_env(|env| {
-        let url_obj = unsafe { JObject::from_raw(env, url_raw) };
-        let url_string = get_string(env, &url_obj);
-        // Don't let the JObject be dropped (it's owned by the JNI call frame).
-        if url_string.is_empty() {
+        let url_string = crate::read_deep_link(|| {
+            let url_obj = unsafe { JObject::from_raw(env, url_raw) };
+            // Don't let the JObject be dropped (it's owned by the JNI call frame).
+            get_string(env, &url_obj)
+        });
+        let Some(url_string) = url_string.filter(|url| !url.is_empty()) else {
             return Ok(());
-        }
+        };
         // The URL comes from another app and may hold private data: never log it.
         log::info!("nativeOnDeepLink: deeplink received");
 
@@ -2127,6 +2129,8 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeOnDeepLink(
         {
             crate::packages::deeplink::notify_deep_link(&url_string);
         }
+        #[cfg(not(feature = "deeplink"))]
+        drop(url_string);
         Ok(())
     });
 }
