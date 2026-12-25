@@ -434,6 +434,26 @@ pub mod ios;
 #[cfg(target_os = "android")]
 pub mod android;
 
+/// Reads the data of an incoming intent only when the `deeplink` feature consumes it.
+#[cfg(any(target_os = "android", test))]
+pub(crate) fn read_deep_link(read: impl FnOnce() -> String) -> Option<String> {
+    cfg!(feature = "deeplink").then(read)
+}
+
+#[cfg(test)]
+mod deep_link_tests {
+    #[test]
+    fn intent_data_is_read_only_with_the_deeplink_feature() {
+        let mut read = false;
+        let url = super::read_deep_link(|| {
+            read = true;
+            "gpui://secret".into()
+        });
+        assert_eq!(read, cfg!(feature = "deeplink"));
+        assert_eq!(url.is_some(), cfg!(feature = "deeplink"));
+    }
+}
+
 // The key mapping is plain data, so its tests also run on the host.
 #[cfg(all(test, not(target_os = "android")))]
 #[path = "android/keyboard.rs"]
