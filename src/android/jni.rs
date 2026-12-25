@@ -1918,6 +1918,24 @@ fn set_system_bar_appearance(
 /// the IME back; see [`restore_keyboard`].
 static SHOWN_KEYBOARD: std::sync::Mutex<Option<crate::KeyboardType>> = std::sync::Mutex::new(None);
 
+/// The type set by [`crate::set_keyboard_input`], used when GPUI or the app
+/// opens the keyboard without naming one.
+static CONFIGURED_KEYBOARD: std::sync::Mutex<crate::KeyboardType> =
+    std::sync::Mutex::new(crate::KeyboardType::Default);
+
+pub(crate) fn set_keyboard_type_android(keyboard_type: crate::KeyboardType) {
+    *CONFIGURED_KEYBOARD.lock().expect("poisoned") = keyboard_type;
+    let shown = *SHOWN_KEYBOARD.lock().expect("poisoned");
+    if shown.is_some_and(|shown| shown != keyboard_type) {
+        show_keyboard_android(keyboard_type);
+    }
+}
+
+pub(crate) fn show_configured_keyboard_android() {
+    let keyboard_type = *CONFIGURED_KEYBOARD.lock().expect("poisoned");
+    show_keyboard_android(keyboard_type);
+}
+
 /// Re-request the keyboard on the current Activity if one was showing.
 ///
 /// Called by [`super::host`] once a recreated Activity's surface is attached. A fresh
@@ -1936,14 +1954,7 @@ pub(crate) fn restore_keyboard() {
 /// supports composing text, commits and Unicode surrounding-text deletion.
 pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
     *SHOWN_KEYBOARD.lock().expect("poisoned") = Some(keyboard_type);
-    let kind = match keyboard_type {
-        crate::KeyboardType::Default => 0,
-        crate::KeyboardType::EmailAddress => 1,
-        crate::KeyboardType::Phone => 2,
-        crate::KeyboardType::NumberPad => 3,
-        crate::KeyboardType::URL => 4,
-        crate::KeyboardType::Decimal => 5,
-    };
+    let kind = super::keyboard::android_keyboard_kind(keyboard_type);
     let session = super::text_input::new_session();
     if let Err(error) = with_env(|env| {
         let activity = activity(env)?;
