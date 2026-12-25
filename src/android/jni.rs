@@ -1,3 +1,4 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 //! Android entry point and event loop using the `android-activity` crate.
 //!
 //! This module replaces the previous hand-rolled `ANativeActivity_onCreate`,

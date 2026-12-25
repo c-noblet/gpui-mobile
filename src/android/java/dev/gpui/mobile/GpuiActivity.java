@@ -1,3 +1,4 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 package dev.gpui.mobile;
 
 import android.app.NativeActivity;

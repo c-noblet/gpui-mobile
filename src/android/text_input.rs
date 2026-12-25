@@ -1,3 +1,4 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 //! UI-thread IME events are queued, then applied on GPUI's native thread.
 
 use super::keyboard::{backspace_keystroke, backspaces_without_text};
