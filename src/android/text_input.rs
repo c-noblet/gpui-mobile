@@ -37,6 +37,18 @@ pub(super) fn enqueue(event: ImeEvent) {
     }
 }
 
+fn key_press(key: &str) -> PlatformInput {
+    PlatformInput::KeyDown(KeyDownEvent {
+        keystroke: Keystroke {
+            key: key.into(),
+            key_char: None,
+            modifiers: Modifiers::default(),
+        },
+        is_held: false,
+        prefer_character_input: false,
+    })
+}
+
 pub(super) fn drain(
     slot: &Rc<RefCell<Option<PlatformInputHandler>>>,
     input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult,
@@ -48,15 +60,10 @@ pub(super) fn drain(
         }
         if event.kind == 4 {
             finish_composition(slot);
-            input(PlatformInput::KeyDown(KeyDownEvent {
-                keystroke: Keystroke {
-                    key: "escape".into(),
-                    key_char: None,
-                    modifiers: Modifiers::default(),
-                },
-                is_held: false,
-                prefer_character_input: false,
-            }));
+            // Done is Enter for an input that submits on it, Escape for one that does not.
+            if input(key_press("enter")).propagate {
+                input(key_press("escape"));
+            }
             continue;
         }
         // No RefCell borrow spans a GPUI update (which may replace the handler).
