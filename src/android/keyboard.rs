@@ -297,7 +297,7 @@ pub fn android_keycode_to_key(key_code: i32) -> Option<String> {
 
         // Menu key (context menu on some keyboards)
         AKEYCODE_MENU => "menu",
-        AKEYCODE_BACK => "escape", // Map Android back button to escape
+        AKEYCODE_BACK => "back", // never "escape": apps act on Escape
 
         // Ignore pure modifier keys, volume, etc.
         AKEYCODE_SHIFT_LEFT | AKEYCODE_SHIFT_RIGHT | AKEYCODE_CTRL_LEFT | AKEYCODE_CTRL_RIGHT
@@ -529,9 +529,13 @@ mod tests {
     }
 
     #[test]
-    fn back_button_maps_to_escape() {
+    fn back_button_is_distinct_from_escape() {
         assert_eq!(
             android_keycode_to_key(AKEYCODE_BACK),
+            Some("back".to_string())
+        );
+        assert_eq!(
+            android_keycode_to_key(AKEYCODE_ESCAPE),
             Some("escape".to_string())
         );
     }
