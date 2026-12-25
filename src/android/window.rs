@@ -1,3 +1,4 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 //! Android window implementation.
 //!
 //! `AndroidWindow` wraps an `ANativeWindow *` (handed to us by the system via

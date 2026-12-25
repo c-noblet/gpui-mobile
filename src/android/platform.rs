@@ -1,3 +1,4 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 //! Android platform implementation for GPUI.
 //!
 //! `AndroidPlatform` is the top-level struct that ties together all Android-
