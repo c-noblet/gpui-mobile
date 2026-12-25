@@ -363,6 +363,17 @@ pub fn character_to_keystroke(c: char) -> Keystroke {
     }
 }
 
+/// How many Backspace key presses a soft-keyboard deletion stands for when the
+/// input handler holds no text to delete from, as in a terminal. Zero when it has text.
+pub(crate) fn backspaces_without_text(text: Option<&str>, before: usize) -> usize {
+    // The count comes from the input method; bound it.
+    const MAX: usize = 1024;
+    match text {
+        Some(text) if !text.is_empty() => 0,
+        _ => before.min(MAX),
+    }
+}
+
 /// Create a backspace [`Keystroke`].
 pub fn backspace_keystroke() -> Keystroke {
     Keystroke {
@@ -545,6 +556,15 @@ mod tests {
     fn unknown_keycode_is_none() {
         assert_eq!(android_keycode_to_key(99999), None);
         assert_eq!(android_keycode_to_key(AKEYCODE_UNKNOWN), None);
+    }
+
+    #[test]
+    fn backspace_becomes_a_key_only_without_text() {
+        assert_eq!(backspaces_without_text(None, 1), 1);
+        assert_eq!(backspaces_without_text(Some(""), 3), 3);
+        assert_eq!(backspaces_without_text(Some("a"), 1), 0);
+        assert_eq!(backspaces_without_text(None, 0), 0);
+        assert_eq!(backspaces_without_text(None, usize::MAX), 1024);
     }
 
     #[test]
