@@ -1910,33 +1910,88 @@ fn set_system_bar_appearance(
 
 // ── software keyboard (IME) control ───────────────────────────────────────────
 
-/// The keyboard type currently requested, or `None` when hidden.
+/// What the focused field asks of the soft keyboard.
+#[derive(Clone, Copy)]
+struct KeyboardTraits {
+    keyboard_type: crate::KeyboardType,
+    secure: bool,
+    action: gpui::TextInputAction,
+}
+
+static KEYBOARD_TRAITS: std::sync::Mutex<KeyboardTraits> = std::sync::Mutex::new(KeyboardTraits {
+    keyboard_type: crate::KeyboardType::Default,
+    secure: false,
+    action: gpui::TextInputAction::Unspecified,
+});
+
+/// Whether the keyboard is currently requested.
 ///
 /// The Java-side `InputProxy` belongs to the Activity, so an Activity recreation takes
 /// the IME with it — while GPUI still considers the same field focused and therefore
 /// never asks for the keyboard again. Remembering the request lets a new Activity put
 /// the IME back; see [`restore_keyboard`].
-static SHOWN_KEYBOARD: std::sync::Mutex<Option<crate::KeyboardType>> = std::sync::Mutex::new(None);
+static KEYBOARD_SHOWN: AtomicBool = AtomicBool::new(false);
 
 /// Re-request the keyboard on the current Activity if one was showing.
 ///
 /// Called by [`super::host`] once a recreated Activity's surface is attached. A fresh
 /// IME session is started, which is what we want: the proxy is a new object.
 pub(crate) fn restore_keyboard() {
-    let keyboard_type = *SHOWN_KEYBOARD.lock().expect("poisoned");
-    if let Some(keyboard_type) = keyboard_type {
-        log::info!("restore_keyboard: re-showing {keyboard_type:?} on the new Activity");
-        show_keyboard_android(keyboard_type);
+    if KEYBOARD_SHOWN.load(Ordering::Acquire) {
+        log::info!("restore_keyboard: re-showing the keyboard on the new Activity");
+        show_configured_keyboard_android();
     }
 }
 
-/// Show the UI-thread EditText proxy supplied by GpuiInputActivity.
+/// Store the traits of the focused field, and apply them if the keyboard is up.
+pub(crate) fn set_keyboard_traits(
+    keyboard_type: crate::KeyboardType,
+    secure: bool,
+    action: gpui::TextInputAction,
+) {
+    *KEYBOARD_TRAITS.lock().expect("poisoned") = KeyboardTraits {
+        keyboard_type,
+        secure,
+        action,
+    };
+    if KEYBOARD_SHOWN.load(Ordering::Acquire) {
+        show_configured_keyboard_android();
+    }
+}
+
+/// `android.view.inputmethod.EditorInfo.IME_ACTION_*`, 0 when the field asks for none.
+fn editor_action(action: gpui::TextInputAction) -> i32 {
+    use gpui::TextInputAction;
+    match action {
+        TextInputAction::Unspecified | TextInputAction::Enter => 0,
+        TextInputAction::Go => 2,
+        TextInputAction::Search => 3,
+        TextInputAction::Send => 4,
+        TextInputAction::Next => 5,
+        TextInputAction::Done => 6,
+        TextInputAction::Previous => 7,
+    }
+}
+
+/// Show the UI-thread EditText proxy supplied by GpuiInputActivity, as a plain
+/// field of the given type.
 ///
 /// Unlike NativeActivity's key-event-only connection, its InputConnection
 /// supports composing text, commits and Unicode surrounding-text deletion.
 pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
-    *SHOWN_KEYBOARD.lock().expect("poisoned") = Some(keyboard_type);
-    let kind = match keyboard_type {
+    *KEYBOARD_TRAITS.lock().expect("poisoned") = KeyboardTraits {
+        keyboard_type,
+        secure: false,
+        action: gpui::TextInputAction::Unspecified,
+    };
+    show_configured_keyboard_android();
+}
+
+/// Show the keyboard with the traits last stored.
+pub(crate) fn show_configured_keyboard_android() {
+    KEYBOARD_SHOWN.store(true, Ordering::Release);
+    let traits = *KEYBOARD_TRAITS.lock().expect("poisoned");
+    let kind = match traits.keyboard_type {
         crate::KeyboardType::Default => 0,
         crate::KeyboardType::EmailAddress => 1,
         crate::KeyboardType::Phone => 2,
@@ -1950,8 +2005,13 @@ pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
         env.call_method(
             &activity,
             jni::jni_str!("gpuiShowKeyboard"),
-            jni::jni_sig!("(IJ)V"),
-            &[JValue::Int(kind), JValue::Long(session as i64)],
+            jni::jni_sig!("(IZIJ)V"),
+            &[
+                JValue::Int(kind),
+                JValue::Bool(traits.secure),
+                JValue::Int(editor_action(traits.action)),
+                JValue::Long(session as i64),
+            ],
         )
         .map_err(|e| e.to_string())?;
         Ok(())
@@ -1969,7 +2029,7 @@ pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
 ///
 /// Invalidates queued IME callbacks and clears the native composition buffer.
 pub fn hide_keyboard_android() {
-    *SHOWN_KEYBOARD.lock().expect("poisoned") = None;
+    KEYBOARD_SHOWN.store(false, Ordering::Release);
     let session = super::text_input::new_session();
     let _ = with_env(|env| {
         let activity = activity(env)?;
