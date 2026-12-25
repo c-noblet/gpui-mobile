@@ -2,6 +2,7 @@ package dev.gpui.mobile;
 
 import android.app.NativeActivity;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
@@ -104,7 +105,7 @@ public class GpuiInputActivity extends NativeActivity {
         nativeA11yHostOffset(a11yHostX, a11yHostY);
     }
 
-    public void gpuiShowKeyboard(int keyboardType, long session) {
+    public void gpuiShowKeyboard(int keyboardType, boolean secure, int action, long session) {
         runOnUiThread(() -> {
             if (input == null) {
                 input = new InputProxy();
@@ -121,8 +122,25 @@ public class GpuiInputActivity extends NativeActivity {
                 case 4: type = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI; break;
                 case 5: type = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL; break;
             }
+            int options = EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+            if (action != 0) {
+                type &= ~InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+                options |= action;
+            }
+            if (secure) {
+                boolean number = (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER;
+                type = number
+                        ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                        : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
+                                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+                options |= EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                input.setImportantForAutofill(secure
+                        ? View.IMPORTANT_FOR_AUTOFILL_NO : View.IMPORTANT_FOR_AUTOFILL_AUTO);
+            }
             input.setInputType(type);
-            input.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            input.setImeOptions(options);
             input.requestFocus();
             InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             // A proxy added and focused in this same pass has not been laid out, and the IME
