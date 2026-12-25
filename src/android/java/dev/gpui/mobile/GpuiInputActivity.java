@@ -316,7 +316,7 @@ public class GpuiInputActivity extends NativeActivity {
                     if (connectionSession != session) return false;
                     if (action == EditorInfo.IME_ACTION_DONE) {
                         finishComposingText();
-                        nativeIme(session, 4, "", 0, 0);
+                        nativeIme(session, 5, "", 0, 0);
                         return true;
                     }
                     return commitText("\n", 1);

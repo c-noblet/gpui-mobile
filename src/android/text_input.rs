@@ -60,6 +60,11 @@ pub(super) fn drain(
         }
         if event.kind == 4 {
             finish_composition(slot);
+            input(key_press("escape"));
+            continue;
+        }
+        if event.kind == 5 {
+            finish_composition(slot);
             // Done is Enter for an input that submits on it, Escape for one that does not.
             if input(key_press("enter")).propagate {
                 input(key_press("escape"));
