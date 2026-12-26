@@ -30,3 +30,15 @@ _Avoid_: Escape
 
 **Escape**:
 The Escape key of a physical or on-screen keyboard. It never stands for Back.
+
+**Signing Key**:
+The private key that proves an Android release comes from the owner. Each Consumer App has its own, for its whole life: Android refuses an update signed with another one.
+_Avoid_: certificate (its public half), debug key
+
+**Key Store**:
+The one private folder on the owner's machine that holds every Signing Key. The copies in CI and the backup come from it.
+_Avoid_: keystore (one key file), Android Keystore (the phone's own vault)
+
+**Release**:
+A version of a Consumer App built and signed by CI from a version tag, for every platform that app declares. It stays a draft until the owner publishes it.
+_Avoid_: build, APK
