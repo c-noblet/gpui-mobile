@@ -1,3 +1,4 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
 //! iOS Window implementation using UIWindow and UIViewController.
 //!
 //! iOS windows are fundamentally different from desktop windows:
@@ -1155,8 +1156,6 @@ impl IosWindow {
             let text_str = std::ffi::CStr::from_ptr(utf8)
                 .to_string_lossy()
                 .into_owned();
-
-            log::info!("GPUI iOS: Text input: {:?}", text_str);
 
             // Try the global text input callback (for our TextInput components).
             // The text is captured in PENDING_TEXT regardless of whether we also
