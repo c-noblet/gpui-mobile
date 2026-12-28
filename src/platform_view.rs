@@ -1,3 +1,4 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
 //! Platform Views — embedding native views in the GPUI render tree.
 //!
 //! Platform views allow native UI components (video players, maps, camera
@@ -24,8 +25,36 @@
 //!
 //! ## Usage
 //!
-//! ```rust,no_run
-//! use gpui_mobile::platform_view::{PlatformViewRegistry, PlatformViewParams};
+//! ```rust
+//! use gpui_mobile::platform_view::{PlatformViewParams, PlatformViewRegistry};
+//! # use gpui_mobile::platform_view::{
+//! #     PlatformView, PlatformViewBounds, PlatformViewFactory, PlatformViewId,
+//! # };
+//! # struct MyVideoFactory;
+//! # struct MyVideoView(PlatformViewId);
+//! # impl PlatformViewFactory for MyVideoFactory {
+//! #     fn create(&self, _: &PlatformViewParams) -> Result<Box<dyn PlatformView>, String> {
+//! #         Ok(Box::new(MyVideoView(PlatformViewId::next())))
+//! #     }
+//! #     fn view_type(&self) -> &str {
+//! #         "video_player"
+//! #     }
+//! # }
+//! # impl PlatformView for MyVideoView {
+//! #     fn id(&self) -> PlatformViewId {
+//! #         self.0
+//! #     }
+//! #     fn view_type(&self) -> &str {
+//! #         "video_player"
+//! #     }
+//! #     fn set_bounds(&self, _: PlatformViewBounds) {}
+//! #     fn set_visible(&self, _: bool) {}
+//! #     fn set_z_index(&self, _: i32) {}
+//! #     fn dispose(&self) {}
+//! #     fn is_disposed(&self) -> bool {
+//! #         false
+//! #     }
+//! # }
 //!
 //! // Register a factory (typically in package init)
 //! PlatformViewRegistry::global().register("video_player", Box::new(MyVideoFactory));
