@@ -6,9 +6,13 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The change happens between two measurements of the spike, never during one. Results already recorded keep the commit they were measured on
-- [ ] The spike's dependency uses `branch = "main"`, its lock file names a commit of `main`, and its APK builds
-- [ ] ADR 0005 and the GPUI rewrite spec of jp-audio name the Main Line, and ask for a `gpui-update` recipe when the real shell is created
-- [ ] The uncommitted changes in jp-audio's main checkout are left as they are, and nothing is pushed
+- [x] The change happens between two measurements of the spike, never during one. Results already recorded keep the commit they were measured on
+- [x] The spike's dependency uses `branch = "main"`, its lock file names a commit of `main`, and its APK builds
+- [x] ADR 0005 and the GPUI rewrite spec of jp-audio name the Main Line, and ask for a `gpui-update` recipe when the real shell is created
+- [x] The uncommitted changes in jp-audio's main checkout are left as they are, and nothing is pushed
+
+## Comments
+
+The spike moved to `39694ec` before its 30 minute locked-screen run, as decided by the owner. The recreation and swipe results were measured on `b309cb7`. The new APK builds and was not run on a phone.
