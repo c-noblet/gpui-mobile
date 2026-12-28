@@ -106,7 +106,7 @@ public class GpuiInputActivity extends NativeActivity {
         nativeA11yHostOffset(a11yHostX, a11yHostY);
     }
 
-    public void gpuiShowKeyboard(int keyboardType, long session) {
+    public void gpuiShowKeyboard(int keyboardType, boolean secure, int action, long session) {
         runOnUiThread(() -> {
             if (input == null) {
                 input = new InputProxy();
@@ -128,13 +128,28 @@ public class GpuiInputActivity extends NativeActivity {
                         | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; break;
             }
             input.terminal = keyboardType == 6;
-            // A password variation must not make a password manager offer to save the input.
+            int options = EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+            if (action != 0) {
+                type &= ~InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+                options |= action;
+            }
+            if (secure) {
+                boolean number = (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER;
+                type = number
+                        ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                        : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
+                                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+                options |= EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+            }
+            if (input.terminal) options |= EditorInfo.IME_FLAG_NO_ENTER_ACTION;
+            // A password variation, the terminal's included, must not make a password manager
+            // offer to save the input.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+                input.setImportantForAutofill(secure || input.terminal
+                        ? View.IMPORTANT_FOR_AUTOFILL_NO : View.IMPORTANT_FOR_AUTOFILL_AUTO);
             }
             input.setInputType(type);
-            input.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI
-                    | (input.terminal ? EditorInfo.IME_FLAG_NO_ENTER_ACTION : 0));
+            input.setImeOptions(options);
             input.requestFocus();
             InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             // A proxy added and focused in this same pass has not been laid out, and the IME
@@ -305,7 +320,7 @@ public class GpuiInputActivity extends NativeActivity {
                     // A single-line field gets "Done" for Enter; a terminal needs the newline.
                     if (action == EditorInfo.IME_ACTION_DONE && !terminal) {
                         finishComposingText();
-                        nativeIme(session, 4, "", 0, 0);
+                        nativeIme(session, 5, "", 0, 0);
                         return true;
                     }
                     return commitText("\n", 1);

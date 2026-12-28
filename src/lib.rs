@@ -299,8 +299,10 @@ pub fn show_keyboard_with_type(keyboard_type: KeyboardType) {
 ///
 /// Call it before the field takes focus (GPUI then opens the keyboard itself),
 /// or while the keyboard is up to change it in place. The setting stays until
-/// the next call, so set [`KeyboardType::Default`] again for ordinary fields.
-/// Android uses only `keyboard_type`. On desktop this is a no-op.
+/// the next call, or the next [`show_keyboard`] or [`show_keyboard_with_type`].
+/// A secure field gets a password input type, which keyboards neither learn from
+/// nor offer suggestions for. [`KeyboardType::Terminal`] ignores `action`: Enter
+/// stays a newline. On desktop this is a no-op.
 pub fn set_keyboard_input(
     keyboard_type: KeyboardType,
     secure: bool,
@@ -319,8 +321,7 @@ pub fn set_keyboard_input(
     }
     #[cfg(target_os = "android")]
     {
-        let _ = (secure, action);
-        android::jni::set_keyboard_type_android(keyboard_type);
+        android::jni::set_keyboard_traits(keyboard_type, secure, action);
     }
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {

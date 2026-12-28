@@ -397,6 +397,54 @@ pub(crate) fn android_keyboard_kind(keyboard_type: crate::KeyboardType) -> i32 {
     }
 }
 
+/// What the focused field asks of the soft keyboard.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct KeyboardTraits {
+    pub(crate) keyboard_type: crate::KeyboardType,
+    pub(crate) secure: bool,
+    pub(crate) action: gpui::TextInputAction,
+}
+
+/// The arguments of `GpuiInputActivity.gpuiShowKeyboard`.
+pub(crate) struct KeyboardRequest {
+    pub(crate) kind: i32,
+    pub(crate) secure: bool,
+    pub(crate) action: i32,
+}
+
+/// What to ask of Android for a field with these traits. A terminal takes no
+/// action, so that Enter stays a newline.
+pub(crate) fn android_keyboard_request(traits: KeyboardTraits) -> KeyboardRequest {
+    let action = match traits.keyboard_type {
+        crate::KeyboardType::Terminal => gpui::TextInputAction::Unspecified,
+        crate::KeyboardType::Default
+        | crate::KeyboardType::EmailAddress
+        | crate::KeyboardType::Phone
+        | crate::KeyboardType::NumberPad
+        | crate::KeyboardType::URL
+        | crate::KeyboardType::Decimal => traits.action,
+    };
+    KeyboardRequest {
+        kind: android_keyboard_kind(traits.keyboard_type),
+        secure: traits.secure,
+        action: editor_action(action),
+    }
+}
+
+/// `android.view.inputmethod.EditorInfo.IME_ACTION_*`, 0 when the field asks for none.
+fn editor_action(action: gpui::TextInputAction) -> i32 {
+    use gpui::TextInputAction;
+    match action {
+        TextInputAction::Unspecified | TextInputAction::Enter => 0,
+        TextInputAction::Go => 2,
+        TextInputAction::Search => 3,
+        TextInputAction::Send => 4,
+        TextInputAction::Next => 5,
+        TextInputAction::Done => 6,
+        TextInputAction::Previous => 7,
+    }
+}
+
 /// Android keyboard layout descriptor.
 ///
 /// Analogous to `LinuxKeyboardLayout` in `gpui_linux`.
@@ -432,6 +480,59 @@ mod tests {
     fn terminal_keyboard_has_the_number_java_expects() {
         assert_eq!(android_keyboard_kind(crate::KeyboardType::Default), 0);
         assert_eq!(android_keyboard_kind(crate::KeyboardType::Terminal), 6);
+    }
+
+    #[test]
+    fn keyboard_request_keeps_type_secure_and_action_together() {
+        use gpui::TextInputAction;
+        let request = |keyboard_type, secure, action| {
+            let request = android_keyboard_request(KeyboardTraits {
+                keyboard_type,
+                secure,
+                action,
+            });
+            (request.kind, request.secure, request.action)
+        };
+        let done = TextInputAction::Done;
+
+        assert_eq!(
+            request(crate::KeyboardType::Default, true, done),
+            (0, true, 6)
+        );
+        assert_eq!(
+            request(
+                crate::KeyboardType::EmailAddress,
+                false,
+                TextInputAction::Go
+            ),
+            (1, false, 2)
+        );
+        assert_eq!(
+            request(crate::KeyboardType::NumberPad, true, TextInputAction::Enter),
+            (3, true, 0)
+        );
+    }
+
+    #[test]
+    fn terminal_takes_no_action_but_stays_secure() {
+        use gpui::TextInputAction;
+        for action in [
+            TextInputAction::Done,
+            TextInputAction::Send,
+            TextInputAction::Next,
+        ] {
+            for secure in [false, true] {
+                let request = android_keyboard_request(KeyboardTraits {
+                    keyboard_type: crate::KeyboardType::Terminal,
+                    secure,
+                    action,
+                });
+                assert_eq!(
+                    (request.kind, request.secure, request.action),
+                    (6, secure, 0)
+                );
+            }
+        }
     }
 
     #[test]

@@ -39,6 +39,18 @@ pub(super) fn enqueue(event: ImeEvent) {
     }
 }
 
+fn key_press(key: &str) -> PlatformInput {
+    PlatformInput::KeyDown(KeyDownEvent {
+        keystroke: Keystroke {
+            key: key.into(),
+            key_char: None,
+            modifiers: Modifiers::default(),
+        },
+        is_held: false,
+        prefer_character_input: false,
+    })
+}
+
 pub(super) fn drain(
     slot: &Rc<RefCell<Option<PlatformInputHandler>>>,
     input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult,
@@ -50,15 +62,15 @@ pub(super) fn drain(
         }
         if event.kind == 4 {
             finish_composition(slot);
-            input(PlatformInput::KeyDown(KeyDownEvent {
-                keystroke: Keystroke {
-                    key: "escape".into(),
-                    key_char: None,
-                    modifiers: Modifiers::default(),
-                },
-                is_held: false,
-                prefer_character_input: false,
-            }));
+            input(key_press("escape"));
+            continue;
+        }
+        if event.kind == 5 {
+            finish_composition(slot);
+            // Done is Enter for an input that submits on it, Escape for one that does not.
+            if input(key_press("enter")).propagate {
+                input(key_press("escape"));
+            }
             continue;
         }
         let mut backspaces = 0;
@@ -165,6 +177,11 @@ fn deletion_range(
         boundaries.push(boundaries.last().unwrap() + ch.len_utf16());
     }
     let length = *boundaries.last().unwrap();
+    // Delete pressed once on a selection removes the selection alone. The proxy
+    // holds no committed text, so the keyboard cannot do this itself.
+    if before == 1 && after == 0 && !selection.is_empty() {
+        return selection;
+    }
     if code_points {
         let start_index = boundaries.partition_point(|offset| *offset < selection.start);
         let end_index = boundaries.partition_point(|offset| *offset < selection.end);
@@ -191,6 +208,13 @@ mod tests {
             forward_legacy_text(kind, text, before, |text| received.push(text.to_owned()));
         }
         assert_eq!(received, vec!["你", "\x08", "\x08", "\x08"]);
+    }
+
+    #[test]
+    fn delete_on_a_selection_removes_the_selection_alone() {
+        assert_eq!(deletion_range("abcd", 1..3, 1, 0, false), 1..3);
+        assert_eq!(deletion_range("abcd", 1..3, 1, 0, true), 1..3);
+        assert_eq!(deletion_range("abcd", 2..2, 1, 0, false), 1..2);
     }
 
     #[test]
