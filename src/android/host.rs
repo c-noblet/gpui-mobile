@@ -51,8 +51,8 @@
 
 use std::{
     sync::{
-        atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering},
         Arc, Mutex, OnceLock,
+        atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering},
     },
     time::Duration,
 };

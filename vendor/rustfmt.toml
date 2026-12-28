@@ -1,0 +1,2 @@
+# Vendored crates stay identical to the published ones: cargo fmt must not touch them.
+disable_all_formatting = true

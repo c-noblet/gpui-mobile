@@ -1,6 +1,6 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 
 #[expect(unreachable_pub, reason = "baseline")]
 pub type PickerResult = Result<Vec<String>, String>;

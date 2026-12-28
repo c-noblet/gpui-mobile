@@ -41,7 +41,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::{px, Pixels, Point, TouchEvent, TouchId, TouchPhase};
+use gpui::{Pixels, Point, TouchEvent, TouchId, TouchPhase, px};
 
 /// Longer than any fling the recognizer runs: iOS physics coasts ~3.4 s from
 /// its 8000 px/s cap to a stop; Android's spline is shorter.
@@ -328,8 +328,8 @@ mod tests {
     )]
     fn a_contact_that_lands_on_a_fling_is_still_offered_as_a_drag(cx: &mut gpui::TestAppContext) {
         use gpui::{
-            canvas, div, Context, IntoElement, ParentElement, Render, Styled, TouchDragEvent,
-            Window,
+            Context, IntoElement, ParentElement, Render, Styled, TouchDragEvent, Window, canvas,
+            div,
         };
         use std::{cell::Cell, rc::Rc};
 

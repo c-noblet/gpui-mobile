@@ -53,8 +53,8 @@ use std::{
     cell::Cell,
     ffi::c_void,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -117,12 +117,12 @@ fn key_falls_through_to_activity(key_code: i32, is_down: bool, consumed_by_gpui:
 
 use android_activity::{AndroidApp, MainEvent, PollEvent};
 
-use super::keyboard::{android_keyboard_request, KeyboardTraits};
+use super::keyboard::{KeyboardTraits, android_keyboard_request};
 use super::platform::{AndroidPlatform, SharedPlatform};
 
-use jni::objects::{JObject, JString, JValue};
 use jni::JavaVM;
-use std::sync::{atomic::AtomicPtr, Condvar, Mutex};
+use jni::objects::{JObject, JString, JValue};
+use std::sync::{Condvar, Mutex, atomic::AtomicPtr};
 
 // ── JNI helpers (safe `jni` crate wrappers) ──────────────────────────────────
 

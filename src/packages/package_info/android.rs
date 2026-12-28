@@ -1,7 +1,7 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
 use super::PackageInfo;
-use crate::android::jni::{self as jni_helpers, get_string, JniExt};
+use crate::android::jni::{self as jni_helpers, JniExt, get_string};
 use jni::objects::JValue;
 
 #[expect(clippy::too_many_lines, unreachable_pub, reason = "baseline")]
