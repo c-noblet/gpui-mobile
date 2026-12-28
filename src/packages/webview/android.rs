@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::WebViewHandle;
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiHelper";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn evaluate_javascript(handle: &WebViewHandle, script: &str) -> Result<(), String> {
     if handle.platform_handle.is_none() {
         return Err("No active WebView".into());
@@ -25,6 +28,7 @@ pub fn evaluate_javascript(handle: &WebViewHandle, script: &str) -> Result<(), S
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn go_back(handle: &WebViewHandle) -> Result<(), String> {
     if handle.platform_handle.is_none() {
         return Err("No active WebView".into());
@@ -40,6 +44,7 @@ pub fn go_back(handle: &WebViewHandle) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn reload(handle: &WebViewHandle) -> Result<(), String> {
     if handle.platform_handle.is_none() {
         return Err("No active WebView".into());
@@ -55,6 +60,7 @@ pub fn reload(handle: &WebViewHandle) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn stop_loading(handle: &WebViewHandle) -> Result<(), String> {
     if handle.platform_handle.is_none() {
         return Err("No active WebView".into());

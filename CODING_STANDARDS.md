@@ -6,7 +6,9 @@ Read by the `code-review` skill's Standards axis. Edit freely per-repo; these ar
 
 These rules override the defaults below.
 
-- The code was written by the origin project under other conventions. The lint preset is brought to the whole crate by ticket 08 of `.scratch/one-main/`. Until it lands, new and changed lines follow this file and the rest is left alone.
+- The code was written by the origin project under other conventions. The lint preset is on (`[lints]` in `Cargo.toml` and `example/Cargo.toml`, thresholds in `clippy.toml`) and older violations are frozen; ticket 08 of `.scratch/one-main/` covers cleaning them up.
+- Functions stay within 60 lines and depth 4 (`too-many-lines-threshold = 60`, `excessive-nesting-threshold = 5`), and every `allow`/`expect` has a `reason`. `#[expect(..., reason = "baseline")]` marks code older than the rule: remove it when you fix the item, never add one for new code.
+- Clippy runs with `-D warnings` for the host, `aarch64-linux-android` and `aarch64-apple-ios`, with Rust 1.101 or later. `example/` is not covered on iOS unless built on macOS.
 - Lint clean-up and behaviour changes never share a commit.
 - Android and iOS code is only checked when built for its own target. A green host build says nothing about it.
 

@@ -1,6 +1,9 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_coordinates(
     latitude: f64,
     longitude: f64,
@@ -45,6 +48,7 @@ pub fn open_coordinates(
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_query(query: &str) -> Result<bool, String> {
     let query = query.to_owned();
     jni_helpers::with_env(|env| {
@@ -70,6 +74,7 @@ pub fn open_query(query: &str) -> Result<bool, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_directions(
     dest_latitude: f64,
     dest_longitude: f64,
@@ -134,6 +139,7 @@ pub fn open_directions(
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_available() -> Result<bool, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -223,6 +229,7 @@ fn add_new_task_flag(
 }
 
 /// Simple percent-encoding for URI components.
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn percent_encode(input: &str) -> String {
     let mut result = String::with_capacity(input.len() * 2);
     for byte in input.bytes() {

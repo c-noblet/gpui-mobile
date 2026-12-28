@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{LoopMode, PlayerState};
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiAudio";
 
+#[expect(clippy::cast_sign_loss, unreachable_pub, reason = "baseline")]
 pub fn create() -> Result<u32, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -30,6 +33,12 @@ pub fn create() -> Result<u32, String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn set_url(id: u32, url: &str) -> Result<Option<u64>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -61,6 +70,7 @@ pub fn set_url(id: u32, url: &str) -> Result<Option<u64>, String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn play(id: u32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -80,6 +90,7 @@ pub fn play(id: u32) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn pause(id: u32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -99,6 +110,7 @@ pub fn pause(id: u32) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn stop(id: u32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -118,6 +130,7 @@ pub fn stop(id: u32) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn seek(id: u32, position_ms: u64) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -137,6 +150,7 @@ pub fn seek(id: u32, position_ms: u64) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn set_volume(id: u32, volume: f32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -156,6 +170,7 @@ pub fn set_volume(id: u32, volume: f32) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn set_speed(id: u32, speed: f32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -175,6 +190,7 @@ pub fn set_speed(id: u32, speed: f32) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn set_loop_mode(id: u32, mode: LoopMode) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -199,6 +215,12 @@ pub fn set_loop_mode(id: u32, mode: LoopMode) -> Result<(), String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn get_position(id: u32) -> Result<u64, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -220,6 +242,12 @@ pub fn get_position(id: u32) -> Result<u64, String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn get_duration(id: u32) -> Result<u64, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -241,6 +269,7 @@ pub fn get_duration(id: u32) -> Result<u64, String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn is_playing(id: u32) -> Result<bool, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -262,6 +291,7 @@ pub fn is_playing(id: u32) -> Result<bool, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_state(id: u32) -> Result<PlayerState, String> {
     let playing = is_playing(id)?;
     let pos = get_position(id)?;
@@ -278,6 +308,7 @@ pub fn get_state(id: u32) -> Result<PlayerState, String> {
     }
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn dispose(id: u32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;

@@ -1,8 +1,11 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use objc2::msg_send;
 use objc2::runtime::AnyObject;
 use std::ffi::CStr;
 use std::path::PathBuf;
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn temporary_directory() -> Result<PathBuf, String> {
     unsafe {
         extern "C" {
@@ -13,14 +16,17 @@ pub fn temporary_directory() -> Result<PathBuf, String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn documents_directory() -> Result<PathBuf, String> {
     search_path_directory(9) // NSDocumentDirectory
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn cache_directory() -> Result<PathBuf, String> {
     search_path_directory(13) // NSCachesDirectory
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn support_directory() -> Result<PathBuf, String> {
     search_path_directory(14) // NSApplicationSupportDirectory
 }

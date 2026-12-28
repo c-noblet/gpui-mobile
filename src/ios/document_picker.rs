@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Non-blocking UIKit implementation of GPUI's file prompt.
 
 use anyhow::{anyhow, Result};
@@ -27,6 +29,7 @@ thread_local! {
 #[link(name = "UniformTypeIdentifiers", kind = "framework")]
 extern "C" {}
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn delegate_class() -> &'static AnyClass {
     static CLASS: OnceLock<&'static AnyClass> = OnceLock::new();
     CLASS.get_or_init(|| {

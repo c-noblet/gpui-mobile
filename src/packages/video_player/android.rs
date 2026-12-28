@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::VideoInfo;
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::{JObject, JValue};
@@ -5,6 +7,7 @@ use jni::objects::{JObject, JValue};
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiVideoPlayer";
 
 /// Create a new MediaPlayer on the Java side and return its ID.
+#[expect(clippy::cast_sign_loss, unreachable_pub, reason = "baseline")]
 pub fn create_player() -> Result<u32, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -30,6 +33,7 @@ pub fn create_player() -> Result<u32, String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn set_url(id: u32, url: &str) -> Result<VideoInfo, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -57,6 +61,7 @@ pub fn set_url(id: u32, url: &str) -> Result<VideoInfo, String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn set_file_path(id: u32, path: &str) -> Result<VideoInfo, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -84,6 +89,7 @@ pub fn set_file_path(id: u32, path: &str) -> Result<VideoInfo, String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn play(id: u32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -101,6 +107,7 @@ pub fn play(id: u32) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn pause(id: u32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -118,6 +125,7 @@ pub fn pause(id: u32) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn seek(id: u32, position_ms: u64) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -135,6 +143,7 @@ pub fn seek(id: u32, position_ms: u64) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn set_volume(id: u32, volume: f32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -152,6 +161,7 @@ pub fn set_volume(id: u32, volume: f32) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn set_speed(id: u32, speed: f32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -169,6 +179,7 @@ pub fn set_speed(id: u32, speed: f32) -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn set_looping(id: u32, looping: bool) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -186,6 +197,12 @@ pub fn set_looping(id: u32, looping: bool) -> Result<(), String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn position(id: u32) -> Result<u64, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -205,6 +222,12 @@ pub fn position(id: u32) -> Result<u64, String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn duration(id: u32) -> Result<u64, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -224,6 +247,12 @@ pub fn duration(id: u32) -> Result<u64, String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn video_size(id: u32) -> Result<(u32, u32), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -258,6 +287,7 @@ pub fn video_size(id: u32) -> Result<(u32, u32), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn is_playing(id: u32) -> Result<bool, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -277,6 +307,7 @@ pub fn is_playing(id: u32) -> Result<bool, String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn dispose(id: u32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;

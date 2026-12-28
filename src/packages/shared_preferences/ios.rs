@@ -1,14 +1,19 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 use std::ffi::CStr;
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub struct IosSharedPreferences;
 
 impl IosSharedPreferences {
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn new() -> Self {
         Self
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn get_string(&self, key: &str) -> Option<String> {
         unsafe {
             let defaults = user_defaults();
@@ -22,6 +27,7 @@ impl IosSharedPreferences {
         }
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn set_string(&self, key: &str, value: &str) -> Result<(), String> {
         unsafe {
             let defaults = user_defaults();
@@ -33,6 +39,7 @@ impl IosSharedPreferences {
         }
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn get_int(&self, key: &str) -> Option<i64> {
         unsafe {
             let defaults = user_defaults();
@@ -47,6 +54,7 @@ impl IosSharedPreferences {
         }
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn set_int(&self, key: &str, value: i64) -> Result<(), String> {
         unsafe {
             let defaults = user_defaults();
@@ -57,6 +65,7 @@ impl IosSharedPreferences {
         }
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn get_bool(&self, key: &str) -> Option<bool> {
         unsafe {
             let defaults = user_defaults();
@@ -71,6 +80,7 @@ impl IosSharedPreferences {
         }
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn set_bool(&self, key: &str, value: bool) -> Result<(), String> {
         unsafe {
             let defaults = user_defaults();
@@ -81,6 +91,7 @@ impl IosSharedPreferences {
         }
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn remove(&self, key: &str) -> Result<(), String> {
         unsafe {
             let defaults = user_defaults();
@@ -91,6 +102,7 @@ impl IosSharedPreferences {
         }
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn clear(&self) -> Result<(), String> {
         unsafe {
             let defaults = user_defaults();
@@ -109,6 +121,7 @@ impl IosSharedPreferences {
         }
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn contains_key(&self, key: &str) -> bool {
         unsafe {
             let defaults = user_defaults();

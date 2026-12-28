@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Two-finger pinch recognition over raw pointers.
 //!
 //! Android derives [`gpui::PlatformInput::Pinch`] from its raw pointers, because GPUI's touch
@@ -70,6 +72,7 @@ impl PinchTracker {
     }
 
     /// Feeds one pointer update; `Some` when it moves the pinch.
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     pub(crate) fn update(
         &mut self,
         id: i32,
@@ -170,6 +173,7 @@ mod tests {
     }
 
     #[test]
+    #[expect(clippy::shadow_unrelated, reason = "baseline")]
     fn moves_give_per_step_ratios() {
         let mut t = two_down();
         let s = t.update(1, Move, 300.0, 100.0).unwrap(); // 100 -> 200

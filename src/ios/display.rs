@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! iOS display handling using UIScreen.
 //!
 //! iOS has a simpler display model than macOS - typically just the main screen
@@ -23,6 +25,7 @@ unsafe impl Sync for IosDisplay {}
 
 impl IosDisplay {
     /// Get the main screen.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn main() -> Self {
         unsafe {
             let screen: *mut objc2::runtime::AnyObject = msg_send![class!(UIScreen), mainScreen];
@@ -31,6 +34,7 @@ impl IosDisplay {
     }
 
     /// Get all connected screens.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn all() -> impl Iterator<Item = Self> {
         unsafe {
             let screens: *mut objc2::runtime::AnyObject = msg_send![class!(UIScreen), screens];
@@ -49,6 +53,7 @@ impl IosDisplay {
     }
 
     /// Get the native scale factor of this screen.
+    #[expect(clippy::cast_possible_truncation, unreachable_pub, reason = "baseline")]
     pub fn native_scale(&self) -> f32 {
         unsafe {
             let scale: f64 = msg_send![self.screen, nativeScale];
@@ -57,6 +62,7 @@ impl IosDisplay {
     }
 
     /// Get the current scale factor (may differ from native if zoomed).
+    #[expect(clippy::cast_possible_truncation, unreachable_pub, reason = "baseline")]
     pub fn scale(&self) -> f32 {
         unsafe {
             let scale: f64 = msg_send![self.screen, scale];
@@ -79,6 +85,11 @@ impl PlatformDisplay for IosDisplay {
         DisplayId::new(self.screen as u64)
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "baseline"
+    )]
     fn uuid(&self) -> Result<Uuid> {
         // iOS doesn't provide persistent UUIDs for displays like macOS does.
         // We generate a deterministic UUID based on the screen properties.
@@ -96,6 +107,7 @@ impl PlatformDisplay for IosDisplay {
         Ok(Uuid::new_v5(&Uuid::NAMESPACE_OID, bytes.as_bytes()))
     }
 
+    #[expect(clippy::cast_possible_truncation, reason = "baseline")]
     fn bounds(&self) -> Bounds<Pixels> {
         let bounds = self.bounds_in_points();
 

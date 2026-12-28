@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Audio playback for Android and iOS.
 //!
 //! Provides a cross-platform audio player API backed by:
@@ -13,6 +15,7 @@ mod ios;
 
 /// Audio player state.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum PlayerState {
     Idle,
     Loading,
@@ -24,6 +27,7 @@ pub enum PlayerState {
 
 /// Loop mode.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum LoopMode {
     #[default]
     Off,
@@ -33,7 +37,7 @@ pub enum LoopMode {
 
 /// Audio player instance (wraps a platform-specific player ID).
 #[derive(Debug)]
-#[allow(dead_code)]
+#[allow(dead_code, reason = "baseline")]
 pub struct AudioPlayer {
     id: u32,
 }

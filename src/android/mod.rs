@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Android platform implementation for GPUI.
 //!
 //! This module wires together all Android-specific sub-modules and exposes the
@@ -51,6 +53,7 @@
 pub struct Pixels(pub f32);
 
 impl Pixels {
+    #[expect(missing_docs, reason = "baseline")]
     pub const ZERO: Self = Self(0.0);
 }
 
@@ -119,6 +122,7 @@ impl From<DevicePixels> for i32 {
 
 /// A 2-D size.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct Size<T> {
     pub width: T,
     pub height: T,
@@ -126,6 +130,7 @@ pub struct Size<T> {
 
 /// A 2-D point.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct Point<T> {
     pub x: T,
     pub y: T,
@@ -133,6 +138,7 @@ pub struct Point<T> {
 
 /// An axis-aligned rectangle.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct Bounds<T> {
     pub origin: Point<T>,
     pub size: Size<T>,
@@ -143,6 +149,7 @@ pub fn point<T>(x: T, y: T) -> Point<T> {
     Point { x, y }
 }
 
+#[expect(missing_docs, reason = "baseline")]
 pub fn size<T>(width: T, height: T) -> Size<T> {
     Size { width, height }
 }
@@ -196,6 +203,7 @@ pub fn current_platform(headless: bool) -> Rc<dyn gpui::Platform> {
 /// On Android the Vulkan back-end is strongly preferred; GL-ES is the
 /// fallback for devices that don't expose Vulkan 1.1.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum AndroidBackend {
     #[default]
     Vulkan,
@@ -230,6 +238,7 @@ pub struct AndroidKeyEvent {
 
 /// A single touch point from `AInputEvent`.
 #[derive(Clone, Debug)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct TouchPoint {
     pub id: i32,
     pub x: f32,

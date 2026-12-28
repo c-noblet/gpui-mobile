@@ -1,6 +1,9 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_text(text: &str) -> Result<(), String> {
     unsafe {
         let pasteboard: *mut AnyObject = msg_send![class!(UIPasteboard), generalPasteboard];
@@ -23,6 +26,7 @@ pub fn set_text(text: &str) -> Result<(), String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_text() -> Result<Option<String>, String> {
     unsafe {
         let pasteboard: *mut AnyObject = msg_send![class!(UIPasteboard), generalPasteboard];
@@ -53,6 +57,7 @@ pub fn get_text() -> Result<Option<String>, String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn has_text() -> Result<bool, String> {
     unsafe {
         let pasteboard: *mut AnyObject = msg_send![class!(UIPasteboard), generalPasteboard];

@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::Notification;
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiNotifications";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn initialize() -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -24,6 +27,7 @@ pub fn initialize() -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn show(notification: &Notification) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -65,6 +69,7 @@ pub fn show(notification: &Notification) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn cancel(id: i32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -85,6 +90,7 @@ pub fn cancel(id: i32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn cancel_all() -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;

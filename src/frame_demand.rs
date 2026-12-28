@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Frame demand shared between GPUI's window invalidator and a host-driven
 //! frame source (a `CADisplayLink` on iOS).
 
@@ -67,6 +69,7 @@ mod tests {
     use std::cell::Cell;
     use std::ffi::c_void;
 
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     unsafe extern "C" fn count_wakes(context: *mut c_void) {
         // Safety: tests register a `Cell<u32>` and keep it alive for the demand.
         let counter = unsafe { &*(context as *const Cell<u32>) };

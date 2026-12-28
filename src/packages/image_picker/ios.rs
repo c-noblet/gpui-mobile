@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{CameraDevice, ImagePickerOptions, ImageSource, PickedFile};
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
@@ -16,12 +18,14 @@ extern "C" {}
 
 static RESULT_TX: Mutex<Option<mpsc::Sender<Vec<String>>>> = Mutex::new(None);
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn set_result_channel() -> mpsc::Receiver<Vec<String>> {
     let (tx, rx) = mpsc::channel();
     *RESULT_TX.lock().unwrap() = Some(tx);
     rx
 }
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn send_result(paths: Vec<String>) {
     if let Some(tx) = RESULT_TX.lock().unwrap().take() {
         let _ = tx.send(paths);
@@ -33,6 +37,7 @@ fn send_result(paths: Vec<String>) {
 static REGISTER_PHPICKER_DELEGATE: Once = Once::new();
 static mut PHPICKER_DELEGATE_CLASS: *const AnyClass = std::ptr::null();
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn phpicker_delegate_class() -> &'static AnyClass {
     REGISTER_PHPICKER_DELEGATE.call_once(|| {
         let superclass = class!(NSObject);
@@ -134,6 +139,7 @@ extern "C" fn phpicker_did_finish(
 static REGISTER_UIPICKER_DELEGATE: Once = Once::new();
 static mut UIPICKER_DELEGATE_CLASS: *const AnyClass = std::ptr::null();
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn uipicker_delegate_class() -> &'static AnyClass {
     REGISTER_UIPICKER_DELEGATE.call_once(|| {
         let superclass = class!(NSObject);
@@ -255,6 +261,7 @@ fn path_to_picked_file(path: &str) -> PickedFile {
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn pick_image(options: &ImagePickerOptions) -> Result<Option<PickedFile>, String> {
     match options.source {
         ImageSource::Gallery => {
@@ -264,6 +271,7 @@ pub fn pick_image(options: &ImagePickerOptions) -> Result<Option<PickedFile>, St
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn pick_multi_image(
     _max_width: Option<f64>,
     _max_height: Option<f64>,
@@ -279,6 +287,7 @@ pub fn pick_multi_image(
     pick_image_from_gallery(&options, true)
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn pick_video(
     source: ImageSource,
     preferred_camera: CameraDevice,

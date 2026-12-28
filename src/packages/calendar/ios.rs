@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{Calendar, CalendarEvent};
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
@@ -23,6 +25,7 @@ unsafe fn nsdate_from_ms(ms: i64) -> *mut AnyObject {
 }
 
 /// Convert an NSDate to a Unix timestamp in milliseconds.
+#[expect(clippy::cast_possible_truncation, reason = "baseline")]
 unsafe fn ms_from_nsdate(date: *mut AnyObject) -> i64 {
     if date.is_null() {
         return 0;
@@ -50,6 +53,7 @@ unsafe fn nsstring_from_str(s: &str) -> *mut AnyObject {
     nsstring(s)
 }
 
+#[expect(clippy::cast_possible_truncation, unreachable_pub, reason = "baseline")]
 pub fn get_calendars() -> Result<Vec<Calendar>, String> {
     unsafe {
         let store = new_event_store();
@@ -94,6 +98,12 @@ pub fn get_calendars() -> Result<Vec<Calendar>, String> {
     }
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::too_many_lines,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn get_events(
     calendar_id: &str,
     start_ms: i64,
@@ -193,6 +203,7 @@ pub fn get_events(
     }
 }
 
+#[expect(clippy::too_many_lines, unreachable_pub, reason = "baseline")]
 pub fn create_event(event: &CalendarEvent) -> Result<String, String> {
     unsafe {
         let store = new_event_store();
@@ -275,6 +286,7 @@ pub fn create_event(event: &CalendarEvent) -> Result<String, String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn delete_event(event_id: &str) -> Result<bool, String> {
     unsafe {
         let store = new_event_store();
@@ -313,6 +325,11 @@ pub fn delete_event(event_id: &str) -> Result<bool, String> {
 }
 
 /// Convert a CGColor to an ARGB u32 value.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "baseline"
+)]
 unsafe fn cgcolor_to_argb(cg_color: *mut AnyObject) -> u32 {
     if cg_color.is_null() {
         return 0xFF000000; // Default to opaque black

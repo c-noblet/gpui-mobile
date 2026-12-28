@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::VideoInfo;
 use crate::ios::cg_types::ObjcCGSize;
 use crate::ios::cm_types::CMTime;
@@ -22,6 +24,7 @@ struct PlayerEntry {
 // AVPlayer pointers are safe to send across threads when properly retained.
 unsafe impl Send for PlayerEntry {}
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn with_players<T>(f: impl FnOnce(&mut HashMap<u32, PlayerEntry>) -> T) -> T {
     let mut guard = PLAYERS.lock().unwrap();
     let map = guard.get_or_insert_with(HashMap::new);
@@ -39,6 +42,7 @@ fn with_player<T>(
 }
 
 /// Create a new AVPlayer and return its ID.
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn create_player() -> Result<u32, String> {
     unsafe {
         let player: *mut AnyObject = msg_send![class!(AVPlayer), alloc];
@@ -65,10 +69,12 @@ pub fn create_player() -> Result<u32, String> {
 /// Get the raw AVPlayer pointer for a given player ID.
 ///
 /// Used by the platform view system to create AVPlayerLayer.
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_player_ptr(id: u32) -> Option<*mut AnyObject> {
     with_players(|map| map.get(&id).map(|entry| entry.player))
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_url(id: u32, url: &str) -> Result<VideoInfo, String> {
     load(id, "VideoPlayer::set_url", || unsafe {
         let nsurl: *mut AnyObject = msg_send![class!(NSURL), URLWithString: make_nsstring(url)];
@@ -79,6 +85,7 @@ pub fn set_url(id: u32, url: &str) -> Result<VideoInfo, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_file_path(id: u32, path: &str) -> Result<VideoInfo, String> {
     load(id, "VideoPlayer::set_file_path", || unsafe {
         let nsurl: *mut AnyObject = msg_send![class!(NSURL), fileURLWithPath: make_nsstring(path)];
@@ -116,6 +123,7 @@ fn load(
     loaded
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn play(id: u32) -> Result<(), String> {
     with_player(id, |entry| {
         unsafe {
@@ -125,6 +133,7 @@ pub fn play(id: u32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn pause(id: u32) -> Result<(), String> {
     with_player(id, |entry| {
         unsafe {
@@ -134,6 +143,7 @@ pub fn pause(id: u32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn seek(id: u32, position_ms: u64) -> Result<(), String> {
     with_player(id, |entry| {
         unsafe {
@@ -144,6 +154,7 @@ pub fn seek(id: u32, position_ms: u64) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_volume(id: u32, volume: f32) -> Result<(), String> {
     with_player(id, |entry| {
         unsafe {
@@ -153,6 +164,7 @@ pub fn set_volume(id: u32, volume: f32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_speed(id: u32, speed: f32) -> Result<(), String> {
     with_player(id, |entry| {
         unsafe {
@@ -162,6 +174,7 @@ pub fn set_speed(id: u32, speed: f32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_looping(id: u32, looping: bool) -> Result<(), String> {
     with_player(id, |entry| {
         entry.looping = looping;
@@ -179,6 +192,7 @@ pub fn set_looping(id: u32, looping: bool) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn position(id: u32) -> Result<u64, String> {
     with_player(id, |entry| unsafe {
         let time: CMTime = msg_send![entry.player, currentTime];
@@ -186,6 +200,7 @@ pub fn position(id: u32) -> Result<u64, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn duration(id: u32) -> Result<u64, String> {
     with_player(id, |entry| unsafe {
         let item: *mut AnyObject = msg_send![entry.player, currentItem];
@@ -197,6 +212,12 @@ pub fn duration(id: u32) -> Result<u64, String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn video_size(id: u32) -> Result<(u32, u32), String> {
     with_player(id, |entry| unsafe {
         let item: *mut AnyObject = msg_send![entry.player, currentItem];
@@ -208,6 +229,7 @@ pub fn video_size(id: u32) -> Result<(u32, u32), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_playing(id: u32) -> Result<bool, String> {
     with_player(id, |entry| unsafe {
         let rate: f32 = msg_send![entry.player, rate];
@@ -215,6 +237,7 @@ pub fn is_playing(id: u32) -> Result<bool, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn dispose(id: u32) -> Result<(), String> {
     let entry = with_players(|map| map.remove(&id));
     if let Some(entry) = entry {
@@ -252,6 +275,11 @@ unsafe fn wait_for_item_ready(player: *mut AnyObject, item: *mut AnyObject) -> R
 }
 
 /// Video info of a ready AVPlayerItem.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "baseline"
+)]
 unsafe fn video_info(item: *mut AnyObject) -> VideoInfo {
     let dur: CMTime = msg_send![item, duration];
     let size: ObjcCGSize = msg_send![item, presentationSize];

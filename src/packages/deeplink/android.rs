@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use crate::android::jni::{self as jni_helpers, get_string};
 use jni::objects::JValue;
 use std::sync::Mutex;
@@ -6,6 +8,7 @@ const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiDeepLink";
 
 static LATEST_LINK: Mutex<Option<String>> = Mutex::new(None);
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn get_initial_link() -> Result<Option<String>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -38,6 +41,7 @@ pub fn get_initial_link() -> Result<Option<String>, String> {
     })
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn get_latest_link() -> Option<String> {
     LATEST_LINK.lock().unwrap().clone()
 }

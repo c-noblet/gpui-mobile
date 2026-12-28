@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::BatteryState;
 use crate::android::jni as jni_helpers;
 use jni::objects::JValue;
@@ -8,6 +10,7 @@ const BATTERY_STATUS_DISCHARGING: i32 = 3;
 const BATTERY_STATUS_FULL: i32 = 5;
 const BATTERY_STATUS_NOT_CHARGING: i32 = 4;
 
+#[expect(clippy::arithmetic_side_effects, unreachable_pub, reason = "baseline")]
 pub fn battery_level() -> i32 {
     let (level, scale, _) = match read_battery_sticky() {
         Some(v) => v,
@@ -20,6 +23,7 @@ pub fn battery_level() -> i32 {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn battery_state() -> BatteryState {
     let (_, _, status) = match read_battery_sticky() {
         Some(v) => v,
@@ -33,6 +37,7 @@ pub fn battery_state() -> BatteryState {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_battery_save_mode() -> bool {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;

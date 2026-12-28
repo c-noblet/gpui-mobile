@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Deep linking — handle incoming URLs and universal links.
 
 #[cfg(target_os = "android")]
@@ -13,12 +15,14 @@ type DeepLinkCallback = Box<dyn Fn(&str) + Send + 'static>;
 static CALLBACK: Mutex<Option<DeepLinkCallback>> = Mutex::new(None);
 
 /// Register a callback to be invoked when a deep link is received.
+#[expect(clippy::unwrap_used, reason = "baseline")]
 pub fn set_deep_link_handler(handler: impl Fn(&str) + Send + 'static) {
     *CALLBACK.lock().unwrap() = Some(Box::new(handler));
 }
 
 /// Called internally when a deep link URL is received.
-#[allow(dead_code)]
+#[allow(dead_code, reason = "baseline")]
+#[expect(clippy::unwrap_used, reason = "baseline")]
 pub(crate) fn notify_deep_link(url: &str) {
     if let Some(cb) = CALLBACK.lock().unwrap().as_ref() {
         cb(url);

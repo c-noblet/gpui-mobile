@@ -1,11 +1,15 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{Contact, EmailAddress, PhoneNumber};
 use objc2::runtime::{AnyObject, Bool};
 use objc2::{class, msg_send};
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_contacts() -> Result<Vec<Contact>, String> {
     unsafe { fetch_contacts(std::ptr::null_mut()) }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn search_contacts(query: &str) -> Result<Vec<Contact>, String> {
     unsafe {
         // CNContact.predicateForContactsMatchingName:
@@ -22,6 +26,7 @@ pub fn search_contacts(query: &str) -> Result<Vec<Contact>, String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_contact(id: &str) -> Result<Option<Contact>, String> {
     unsafe {
         let ns_id = new_nsstring(id);
@@ -50,6 +55,7 @@ pub fn get_contact(id: &str) -> Result<Option<Contact>, String> {
 /// Fetch contacts from CNContactStore, optionally filtered by a predicate.
 ///
 /// If `predicate` is null, all contacts are returned.
+#[expect(clippy::too_many_lines, reason = "baseline")]
 unsafe fn fetch_contacts(predicate: *mut AnyObject) -> Result<Vec<Contact>, String> {
     let store: *mut AnyObject = msg_send![class!(CNContactStore), alloc];
     let store: *mut AnyObject = msg_send![store, init];

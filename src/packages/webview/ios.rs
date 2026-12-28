@@ -1,8 +1,11 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::WebViewHandle;
 
 #[link(name = "WebKit", kind = "framework")]
 extern "C" {}
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn evaluate_javascript(handle: &WebViewHandle, script: &str) -> Result<(), String> {
     // The platform view system handles the WKWebView lifecycle.
     // For JS evaluation, we need access to the underlying WKWebView.
@@ -13,18 +16,21 @@ pub fn evaluate_javascript(handle: &WebViewHandle, script: &str) -> Result<(), S
     Ok(())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn go_back(handle: &WebViewHandle) -> Result<(), String> {
     let _ = handle;
     log::warn!("go_back: not yet wired through platform view system");
     Ok(())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn reload(handle: &WebViewHandle) -> Result<(), String> {
     let _ = handle;
     log::warn!("reload: not yet wired through platform view system");
     Ok(())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn stop_loading(handle: &WebViewHandle) -> Result<(), String> {
     let _ = handle;
     log::warn!("stop_loading: not yet wired through platform view system");

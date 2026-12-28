@@ -1,5 +1,8 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::DeviceInfo;
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_device_info() -> Result<DeviceInfo, String> {
     let model = get_system_property("ro.product.model");
     let manufacturer = get_system_property("ro.product.manufacturer");
@@ -21,6 +24,11 @@ pub fn get_device_info() -> Result<DeviceInfo, String> {
 }
 
 /// Read an Android system property via the NDK C API.
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cast_sign_loss,
+    reason = "baseline"
+)]
 fn get_system_property(name: &str) -> String {
     // Property name must be null-terminated
     let mut name_buf = Vec::with_capacity(name.len() + 1);

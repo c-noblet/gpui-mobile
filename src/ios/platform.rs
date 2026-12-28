@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! iOS Platform implementation.
 //!
 //! This implements the Platform trait for iOS using UIKit.
@@ -27,6 +29,7 @@ use std::{
     sync::Arc,
 };
 
+#[expect(missing_docs, reason = "baseline")]
 pub struct IosPlatform(Mutex<IosPlatformState>);
 
 pub(crate) struct IosPlatformState {
@@ -46,6 +49,7 @@ impl Default for IosPlatform {
 }
 
 impl IosPlatform {
+    #[expect(missing_docs, reason = "baseline")]
     pub fn new() -> Self {
         let dispatcher = Arc::new(IosDispatcher);
 
@@ -199,6 +203,7 @@ impl Platform for IosPlatform {
         }
     }
 
+    #[expect(clippy::shadow_unrelated, reason = "baseline")]
     fn open_url(&self, url: &str) {
         unsafe {
             let url_string: *mut AnyObject =

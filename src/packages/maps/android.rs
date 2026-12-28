@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{LatLng, MapMarker, MapType};
 
 // Note: Full Google Maps integration requires the Maps SDK dependency.
 // These are placeholder implementations that log the operations.
 // When Google Maps SDK is available, these should use the MapView API.
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_center(center: LatLng) -> Result<(), String> {
     log::info!(
         "maps::android::set_center({}, {})",
@@ -14,16 +17,19 @@ pub fn set_center(center: LatLng) -> Result<(), String> {
     Ok(())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_zoom(zoom: f64) -> Result<(), String> {
     log::info!("maps::android::set_zoom({})", zoom);
     Ok(())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_map_type(map_type: MapType) -> Result<(), String> {
     log::info!("maps::android::set_map_type({:?})", map_type);
     Ok(())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn add_marker(marker: &MapMarker) -> Result<(), String> {
     log::info!(
         "maps::android::add_marker(id={}, lat={}, lng={})",
@@ -34,11 +40,13 @@ pub fn add_marker(marker: &MapMarker) -> Result<(), String> {
     Ok(())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn remove_marker(marker_id: &str) -> Result<(), String> {
     log::info!("maps::android::remove_marker({})", marker_id);
     Ok(())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn clear_markers() -> Result<(), String> {
     log::info!("maps::android::clear_markers()");
     Ok(())

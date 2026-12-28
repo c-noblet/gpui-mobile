@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{Contact, EmailAddress, PhoneNumber};
 use crate::android::jni::{self as jni_helpers, get_string, JniExt};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiContacts";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_contacts() -> Result<Vec<Contact>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -31,6 +34,7 @@ pub fn get_contacts() -> Result<Vec<Contact>, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn search_contacts(query: &str) -> Result<Vec<Contact>, String> {
     let query = query.to_owned();
     jni_helpers::with_env(|env| {
@@ -61,6 +65,7 @@ pub fn search_contacts(query: &str) -> Result<Vec<Contact>, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_contact(id: &str) -> Result<Option<Contact>, String> {
     let id = id.to_owned();
     jni_helpers::with_env(|env| {

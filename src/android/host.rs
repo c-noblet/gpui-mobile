@@ -115,6 +115,7 @@ const ACTION_POINTER_UP: u32 = 6;
 
 /// One pointer of a `MotionEvent`, in physical pixels relative to the surface.
 #[derive(Debug, Clone, Copy)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct Pointer {
     /// `MotionEvent.getPointerId(i)`.
     pub id: i32,
@@ -188,6 +189,11 @@ where
     });
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::too_many_lines,
+    reason = "baseline"
+)]
 fn render_thread(launch: Launch) {
     // SAFETY: called once, on this thread, before anything registers with the looper.
     let looper = unsafe { ndk_sys::ALooper_prepare(0) };
@@ -353,6 +359,7 @@ pub fn surface_created(window: NativeWindow, scale: f32) {
 /// Call this from `SurfaceHolder.Callback.surfaceDestroyed` before returning to the
 /// framework, otherwise the `Surface` is torn down underneath a thread that may be
 /// inside `ANativeWindow_lock`.
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 pub fn surface_destroyed() {
     post(Command::SurfaceDestroyed);
 
@@ -448,10 +455,12 @@ pub fn ime_event(session: u64, kind: i32, text: String, start: usize, end: usize
     });
 }
 
+#[expect(missing_docs, reason = "baseline")]
 pub fn resumed() {
     post(Command::Resumed);
 }
 
+#[expect(missing_docs, reason = "baseline")]
 pub fn paused() {
     post(Command::Paused);
 }

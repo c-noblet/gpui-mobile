@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{LoopMode, PlayerState};
 use crate::ios::cm_types::CMTime;
 use objc2::runtime::AnyObject;
@@ -17,12 +19,14 @@ unsafe impl Send for PlayerEntry {}
 static NEXT_ID: AtomicU32 = AtomicU32::new(1);
 static PLAYERS: Mutex<Option<HashMap<u32, PlayerEntry>>> = Mutex::new(None);
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn with_players<T>(f: impl FnOnce(&mut HashMap<u32, PlayerEntry>) -> T) -> T {
     let mut guard = PLAYERS.lock().unwrap();
     let map = guard.get_or_insert_with(HashMap::new);
     f(map)
 }
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn with_player<T>(
     id: u32,
     f: impl FnOnce(&mut PlayerEntry) -> Result<T, String>,
@@ -35,6 +39,7 @@ fn with_player<T>(
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn create() -> Result<u32, String> {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     // We don't create the AVPlayer yet — it is created when a URL or file is set.
@@ -51,6 +56,7 @@ pub fn create() -> Result<u32, String> {
     Ok(id)
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_url(id: u32, url: &str) -> Result<Option<u64>, String> {
     unsafe {
         // Create NSURL from string
@@ -91,6 +97,7 @@ pub fn set_url(id: u32, url: &str) -> Result<Option<u64>, String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_file_path(id: u32, path: &str) -> Result<Option<u64>, String> {
     unsafe {
         // Build file:// URL from path
@@ -130,6 +137,7 @@ pub fn set_file_path(id: u32, path: &str) -> Result<Option<u64>, String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn play(id: u32) -> Result<(), String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -143,6 +151,7 @@ pub fn play(id: u32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn pause(id: u32) -> Result<(), String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -155,6 +164,7 @@ pub fn pause(id: u32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn stop(id: u32) -> Result<(), String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -171,6 +181,7 @@ pub fn stop(id: u32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn seek(id: u32, position_ms: u64) -> Result<(), String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -184,6 +195,7 @@ pub fn seek(id: u32, position_ms: u64) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_volume(id: u32, volume: f32) -> Result<(), String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -196,6 +208,7 @@ pub fn set_volume(id: u32, volume: f32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_speed(id: u32, speed: f32) -> Result<(), String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -208,6 +221,7 @@ pub fn set_speed(id: u32, speed: f32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_loop_mode(id: u32, mode: LoopMode) -> Result<(), String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -237,6 +251,7 @@ pub fn set_loop_mode(id: u32, mode: LoopMode) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_position(id: u32) -> Result<u64, String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -249,6 +264,7 @@ pub fn get_position(id: u32) -> Result<u64, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_duration(id: u32) -> Result<u64, String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -261,6 +277,7 @@ pub fn get_duration(id: u32) -> Result<u64, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_playing(id: u32) -> Result<bool, String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -273,6 +290,7 @@ pub fn is_playing(id: u32) -> Result<bool, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_state(id: u32) -> Result<PlayerState, String> {
     with_player(id, |entry| {
         if entry.player.is_null() {
@@ -302,6 +320,7 @@ pub fn get_state(id: u32) -> Result<PlayerState, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn dispose(id: u32) -> Result<(), String> {
     with_players(|map| {
         if let Some(entry) = map.remove(&id) {
@@ -323,6 +342,7 @@ unsafe fn nsstring_from_str(s: &str) -> *mut AnyObject {
     nsstring(s)
 }
 
+#[expect(clippy::shadow_unrelated, reason = "baseline")]
 unsafe fn nsurl_from_str(url: &str) -> Result<*mut AnyObject, String> {
     let ns_string = nsstring_from_str(url);
     if ns_string.is_null() {

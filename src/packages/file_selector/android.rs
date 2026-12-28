@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{OpenFileOptions, SaveFileOptions, SelectedFile};
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::{JObject, JValue};
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiFilePicker";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, String> {
     let mime_types = build_mime_string(options);
     jni_helpers::with_env(|env| {
@@ -35,6 +38,7 @@ pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, Stri
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String> {
     let mime_types = build_mime_string(options);
     jni_helpers::with_env(|env| {
@@ -73,6 +77,7 @@ pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -110,6 +115,7 @@ pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_directory_path(_initial_directory: Option<&str>) -> Result<Option<String>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;

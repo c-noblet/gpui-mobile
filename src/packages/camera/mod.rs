@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Camera package for camera discovery, live preview, photo/video capture,
 //! and camera controls (flash, focus, exposure, zoom).
 //!
@@ -21,6 +23,7 @@ use std::sync::Arc;
 
 /// Direction the camera lens faces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum CameraLensDirection {
     Front,
     Back,
@@ -46,6 +49,7 @@ pub enum ResolutionPreset {
 
 /// Flash mode for photo/video capture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum FlashMode {
     Off,
     Auto,
@@ -55,6 +59,7 @@ pub enum FlashMode {
 
 /// Exposure mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum ExposureMode {
     Auto,
     Locked,
@@ -62,6 +67,7 @@ pub enum ExposureMode {
 
 /// Focus mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum FocusMode {
     Auto,
     Locked,

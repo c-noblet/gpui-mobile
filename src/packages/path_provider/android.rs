@@ -1,11 +1,15 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use crate::android::jni as app_jni;
 use std::path::PathBuf;
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn temporary_directory() -> Result<PathBuf, String> {
     // Use cache dir + "tmp" subdirectory
     cache_directory().map(|p| p.join("tmp"))
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn documents_directory() -> Result<PathBuf, String> {
     // AndroidApp::internal_data_path() maps to Context.getFilesDir()
     let app = app_jni::android_app().ok_or_else(|| "AndroidApp not initialised".to_string())?;
@@ -14,6 +18,7 @@ pub fn documents_directory() -> Result<PathBuf, String> {
         .ok_or_else(|| "internal_data_path() returned None".into())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn cache_directory() -> Result<PathBuf, String> {
     // No direct NDK API for cache dir. Derive from internal_data_path:
     // getFilesDir() = /data/data/<pkg>/files
@@ -29,6 +34,7 @@ pub fn cache_directory() -> Result<PathBuf, String> {
     Ok(parent.join("cache"))
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn support_directory() -> Result<PathBuf, String> {
     // On Android, getFilesDir() is the closest equivalent to Application Support.
     documents_directory()

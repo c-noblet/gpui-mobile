@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Local notifications for Android and iOS.
 //!
 //! Provides a cross-platform API for showing, scheduling, and canceling
@@ -12,6 +14,7 @@ mod ios;
 
 /// Importance/priority level for notifications.
 #[derive(Debug, Clone, Copy, Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum Importance {
     Min,
     Low,
@@ -37,6 +40,7 @@ impl Importance {
 
 /// Android notification channel configuration.
 #[derive(Debug, Clone)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct NotificationChannel {
     pub id: String,
     pub name: String,
@@ -57,6 +61,7 @@ impl Default for NotificationChannel {
 
 /// Notification content to display.
 #[derive(Debug, Clone)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct Notification {
     pub id: i32,
     pub title: String,

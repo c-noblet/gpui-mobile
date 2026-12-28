@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Momentum scrolling (inertia / fling) for touch-based platforms.
 //!
 //! When a user drags their finger across the screen and lifts it, native
@@ -102,11 +104,13 @@ impl Default for VelocityTracker {
 }
 
 impl VelocityTracker {
+    #[expect(missing_docs, reason = "baseline")]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Record a touch position.  Call on every move event.
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     pub fn record(&mut self, x: f32, y: f32) {
         self.samples[self.index] = Some(Sample {
             x,
@@ -123,6 +127,12 @@ impl VelocityTracker {
     /// [`VELOCITY_WINDOW_SECS`] to produce a smooth estimate that
     /// emphasizes the most recent (fastest) portion of the gesture.
     /// Returns `(vx, vy)`.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::cast_possible_truncation,
+        clippy::unnecessary_sort_by,
+        reason = "baseline"
+    )]
     pub fn velocity(&self) -> (f32, f32) {
         let now = Instant::now();
 
@@ -173,6 +183,11 @@ impl VelocityTracker {
 /// Weighted least-squares velocity: exponentially increasing weight toward
 /// recent samples so the release velocity reflects the *end* of the gesture,
 /// not the slow start.
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cast_possible_truncation,
+    reason = "baseline"
+)]
 fn weighted_velocity(samples: &[&Sample]) -> (f32, f32) {
     if samples.len() < 2 {
         return (0.0, 0.0);
@@ -262,6 +277,7 @@ impl Default for MomentumScroller {
 }
 
 impl MomentumScroller {
+    #[expect(missing_docs, reason = "baseline")]
     pub fn new() -> Self {
         Self::default()
     }
@@ -289,6 +305,7 @@ impl MomentumScroller {
     /// (velocity dropped below threshold).
     ///
     /// The caller should emit a `ScrollWheel` event with the returned delta.
+    #[expect(clippy::cast_possible_truncation, reason = "baseline")]
     pub fn step(&mut self) -> Option<MomentumDelta> {
         if !self.active {
             return None;

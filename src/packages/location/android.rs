@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{LocationAccuracy, LocationSettings, Position};
 use crate::android::jni::{self as jni_helpers};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiLocation";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_location_service_enabled() -> Result<bool, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -26,6 +29,7 @@ pub fn is_location_service_enabled() -> Result<bool, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_current_position(settings: &LocationSettings) -> Result<Position, String> {
     let accuracy_int = accuracy_to_int(settings.accuracy);
 
@@ -55,6 +59,7 @@ pub fn get_current_position(settings: &LocationSettings) -> Result<Position, Str
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_last_known_position() -> Result<Option<Position>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -87,6 +92,11 @@ pub fn get_last_known_position() -> Result<Option<Position>, String> {
 
 /// Parse a pipe-delimited position string:
 /// "lat|lon|alt|accuracy|speed|speedAccuracy|heading|headingAccuracy|timestamp"
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "baseline"
+)]
 fn parse_position_string(data: &str) -> Result<Position, String> {
     let parts: Vec<&str> = data.split('|').collect();
     if parts.len() < 9 {

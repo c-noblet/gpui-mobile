@@ -1,6 +1,9 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn launch_url(url: &str) -> Result<bool, String> {
     let url = url.to_owned();
     jni_helpers::with_env(|env| {
@@ -25,6 +28,7 @@ pub fn launch_url(url: &str) -> Result<bool, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn can_launch_url(url: &str) -> Result<bool, String> {
     let url = url.to_owned();
     jni_helpers::with_env(|env| {

@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Vsync-paced, demand-driven frames for the Android loops.
 //!
 //! Both loops — [`jni::run_event_loop`](super::jni::run_event_loop) over
@@ -131,6 +133,7 @@ pub(crate) fn refresh_interval() -> Duration {
 
 /// Seeds the pacer's refresh interval from an Android `Display.Mode` refresh
 /// rate in Hz (clamped to `[24.0, 240.0]`).
+#[expect(clippy::cast_possible_truncation, reason = "baseline")]
 pub(crate) fn set_refresh_rate_hz(hz: f32) {
     if let Some(interval) = crate::frame_pacer::interval_from_hz(hz) {
         LIVE_REFRESH_INTERVAL_NS.store(interval.as_nanos() as u64, Ordering::Relaxed);
@@ -269,6 +272,7 @@ pub(crate) fn take_frame() -> bool {
 /// never more than [`IDLE_POLL_CAP`]. `can_draw` is whether the loop would
 /// take a frame right now; while the window is inactive a due frame stays
 /// owed but must not keep the loop awake.
+#[expect(clippy::cast_possible_truncation, reason = "baseline")]
 pub(crate) fn poll_timeout(next_delayed_task: Option<Instant>, can_draw: bool) -> Duration {
     let now = Instant::now();
     let mut timeout = IDLE_POLL_CAP;

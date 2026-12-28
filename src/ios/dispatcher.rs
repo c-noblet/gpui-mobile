@@ -1,11 +1,13 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! iOS task dispatcher using Grand Central Dispatch (GCD).
 //!
 //! iOS shares the same GCD infrastructure as macOS, so this implementation
 //! is nearly identical to the macOS dispatcher.
 
-#![allow(non_upper_case_globals)]
-#![allow(non_camel_case_types)]
-#![allow(non_snake_case)]
+#![allow(non_upper_case_globals, reason = "baseline")]
+#![allow(non_camel_case_types, reason = "baseline")]
+#![allow(non_snake_case, reason = "baseline")]
 
 use gpui::{PlatformDispatcher, Priority, RunnableVariant};
 use std::cell::RefCell;
@@ -44,6 +46,7 @@ pub(crate) fn dispatch_get_main_queue() -> dispatch_queue_t {
     std::ptr::addr_of!(_dispatch_main_q) as *const _ as dispatch_queue_t
 }
 
+#[expect(clippy::wildcard_enum_match_arm, reason = "baseline")]
 fn priority_to_gcd(priority: Priority) -> i64 {
     match priority {
         Priority::High => DISPATCH_QUEUE_PRIORITY_HIGH,
@@ -148,6 +151,7 @@ impl PlatformDispatcher for IosDispatcher {
         enqueue_on_main_queue(runnable);
     }
 
+    #[expect(clippy::cast_possible_truncation, reason = "baseline")]
     fn dispatch_after(&self, duration: Duration, runnable: RunnableVariant) {
         let context = runnable.into_raw().as_ptr() as *mut c_void;
         unsafe {

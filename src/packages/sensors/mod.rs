@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Device sensor access — accelerometer, gyroscope, magnetometer, barometer.
 
 #[cfg(target_os = "android")]
@@ -11,6 +13,7 @@ mod ios;
 /// - Gyroscope: rad/s
 /// - Magnetometer: µT (microtesla)
 #[derive(Debug, Clone, Copy, Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct SensorData {
     pub x: f64,
     pub y: f64,
@@ -26,6 +29,7 @@ pub struct BarometerData {
 
 /// Which sensor types are available on this device.
 #[derive(Debug, Clone, Copy, Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct SensorAvailability {
     pub accelerometer: bool,
     pub gyroscope: bool,

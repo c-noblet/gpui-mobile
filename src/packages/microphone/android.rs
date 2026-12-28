@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{AudioFormat, Recording, RecordingConfig};
 use crate::android::jni::{self as jni_helpers, get_string, JniExt};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiMicrophone";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_available() -> bool {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -23,6 +26,7 @@ pub fn is_available() -> bool {
     .unwrap_or(false)
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn start_recording(config: &RecordingConfig) -> Result<String, String> {
     let format = match config.format {
         AudioFormat::Aac => 0,
@@ -69,6 +73,7 @@ pub fn start_recording(config: &RecordingConfig) -> Result<String, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn stop_recording() -> Result<Recording, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -104,6 +109,7 @@ pub fn stop_recording() -> Result<Recording, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_recording() -> bool {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -121,6 +127,7 @@ pub fn is_recording() -> bool {
     .unwrap_or(false)
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn pause_recording() -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -141,6 +148,7 @@ pub fn pause_recording() -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn resume_recording() -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -161,6 +169,7 @@ pub fn resume_recording() -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_amplitude() -> Result<f64, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;

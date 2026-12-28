@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! System media session integration for Android and iOS.
 //!
 //! Provides:
@@ -17,6 +19,7 @@ pub type MediaActionCallback = Box<dyn Fn(MediaAction) + Send + 'static>;
 
 /// Actions that can be triggered from system media controls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum MediaAction {
     Play,
     Pause,
@@ -32,17 +35,20 @@ static ACTION_CALLBACK: Mutex<Option<MediaActionCallback>> = Mutex::new(None);
 static SEEK_CALLBACK: Mutex<Option<MediaSeekCallback>> = Mutex::new(None);
 
 /// Register a callback for media actions from system controls.
+#[expect(clippy::unwrap_used, reason = "baseline")]
 pub fn set_action_handler(handler: impl Fn(MediaAction) + Send + 'static) {
     *ACTION_CALLBACK.lock().unwrap() = Some(Box::new(handler));
 }
 
 /// Register a callback for seek requests from system controls.
+#[expect(clippy::unwrap_used, reason = "baseline")]
 pub fn set_seek_handler(handler: impl Fn(u64) + Send + 'static) {
     *SEEK_CALLBACK.lock().unwrap() = Some(Box::new(handler));
 }
 
 /// Called from platform code when a media action is received.
-#[allow(dead_code)]
+#[allow(dead_code, reason = "baseline")]
+#[expect(clippy::unwrap_used, reason = "baseline")]
 pub(crate) fn notify_action(action: MediaAction) {
     if let Some(cb) = ACTION_CALLBACK.lock().unwrap().as_ref() {
         cb(action);
@@ -50,7 +56,8 @@ pub(crate) fn notify_action(action: MediaAction) {
 }
 
 /// Called from platform code when a seek request is received.
-#[allow(dead_code)]
+#[allow(dead_code, reason = "baseline")]
+#[expect(clippy::unwrap_used, reason = "baseline")]
 pub(crate) fn notify_seek(position_ms: u64) {
     if let Some(cb) = SEEK_CALLBACK.lock().unwrap().as_ref() {
         cb(position_ms);

@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{Calendar, CalendarEvent};
 use crate::android::jni::{self as jni_helpers, get_string, JniExt};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiCalendar";
 
+#[expect(clippy::cast_possible_truncation, unreachable_pub, reason = "baseline")]
 pub fn get_calendars() -> Result<Vec<Calendar>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -52,6 +55,7 @@ pub fn get_calendars() -> Result<Vec<Calendar>, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_events(
     calendar_id: &str,
     start_ms: i64,
@@ -116,6 +120,7 @@ pub fn get_events(
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn create_event(event: &CalendarEvent) -> Result<String, String> {
     let calendar_id = event.calendar_id.clone();
     let title = event.title.clone();
@@ -169,6 +174,7 @@ pub fn create_event(event: &CalendarEvent) -> Result<String, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn delete_event(event_id: &str) -> Result<bool, String> {
     let event_id = event_id.to_owned();
     jni_helpers::with_env(|env| {

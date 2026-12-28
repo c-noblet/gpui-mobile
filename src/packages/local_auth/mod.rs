@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Biometric authentication (fingerprint, face recognition).
 //!
 //! Provides a cross-platform local authentication API backed by:
@@ -13,6 +15,7 @@ mod ios;
 
 /// Types of biometric authentication available.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum BiometricType {
     Fingerprint,
     Face,
@@ -21,6 +24,7 @@ pub enum BiometricType {
 
 /// Result of an authentication attempt.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum AuthResult {
     Success,
     Failed,

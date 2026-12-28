@@ -31,7 +31,7 @@
 //! `gpui::PlatformWindow`, `HasWindowHandle`, and `HasDisplayHandle` so it
 //! can be returned from `Platform::open_window`.
 
-#![allow(unsafe_code)]
+#![allow(unsafe_code, reason = "baseline")]
 
 use anyhow::{Context as _, Result};
 use futures::channel::oneshot;
@@ -108,6 +108,7 @@ const FALLBACK_HIGH_FRAME_RATE: f32 = 120.0;
 // library fail to `dlopen` on older devices before our own code runs, so we
 // always go through `dlsym`. Keep this dynamic lookup even if `ndk` grows
 // nicer wrappers — reintroducing a static link would crash on pre-API-30.
+#[expect(clippy::manual_c_str_literals, reason = "baseline")]
 fn load_libandroid_symbol(name: &[u8]) -> *mut c_void {
     debug_assert_eq!(name.last().copied(), Some(0));
     static LIBANDROID: OnceLock<usize> = OnceLock::new();
@@ -262,6 +263,7 @@ pub type SafeAreaCallback = Box<dyn FnMut(SafeAreaInsets) + Send + 'static>;
 
 /// Light / dark / high-contrast appearance of the window.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum WindowAppearance {
     #[default]
     Light,
@@ -476,6 +478,7 @@ impl AndroidWindow {
     /// Create a headless `AndroidWindow` for testing.
     ///
     /// No wgpu surface is created.
+    #[expect(clippy::cast_sign_loss, reason = "baseline")]
     pub fn headless(width: i32, height: i32, scale_factor: f32) -> Arc<Self> {
         let state = Arc::new(Mutex::new(WindowState {
             native_window: None,
@@ -512,6 +515,7 @@ impl AndroidWindow {
 
     /// Called when `APP_CMD_INIT_WINDOW` fires and a new `NativeWindow` is
     /// available (e.g. after returning from the background).
+    #[expect(clippy::too_many_lines, clippy::unwrap_used, reason = "baseline")]
     pub fn init_window(&self, native_window: NativeWindow, gpu_context: GpuContext) -> Result<()> {
         request_high_frame_rate(&native_window);
 
@@ -1050,6 +1054,7 @@ impl AndroidWindow {
     /// `content_rect` is `(left, top, right, bottom)` in physical pixels — the
     /// area of the window NOT covered by system bars.  We compute insets by
     /// subtracting from the full window dimensions.
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     pub fn update_safe_area_from_content_rect(
         &self,
         content_left: i32,
@@ -1212,6 +1217,7 @@ impl AndroidWindow {
         self.state.lock().active_status_callback = Some(Box::new(cb));
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn on_visibility_change<F>(&self, cb: F)
     where
         F: FnMut(bool) + Send + 'static,
@@ -1238,6 +1244,7 @@ impl AndroidWindow {
     /// `ndk::NativeWindow` implements `HasWindowHandle` but not `HasDisplayHandle`,
     /// so we wrap both into a single owned struct that satisfies the
     /// `Clone + Debug + Send + Sync + 'static` bounds required by `WgpuRenderer::new`.
+    #[expect(clippy::panic, clippy::wildcard_enum_match_arm, reason = "baseline")]
     fn raw_window(native_window: &NativeWindow) -> RawAndroidWindow {
         let ptr = native_window
             .window_handle()
@@ -1290,6 +1297,7 @@ impl Drop for AndroidWindow {
 ///
 /// Each edge is the larger of what the content rect leaves uncovered and what the
 /// system bars / display cutout report.
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn merge_safe_area(
     width: i32,
     height: i32,
@@ -1323,7 +1331,7 @@ fn window_insets(safe_area: SafeAreaInsets) -> gpui::WindowInsets {
 /// GPUI expects `Box<dyn PlatformWindow>` from `Platform::open_window`.  This
 /// struct provides the trait implementation by delegating to the underlying
 /// `AndroidWindow` methods.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, reason = "baseline")]
 pub struct AndroidPlatformWindow {
     window: Arc<AndroidWindow>,
     display: Option<Rc<dyn PlatformDisplay>>,
@@ -1362,6 +1370,7 @@ impl AndroidPlatformWindow {
     }
 }
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 impl HasWindowHandle for AndroidPlatformWindow {
     fn window_handle(
         &self,
@@ -1518,6 +1527,7 @@ impl PlatformWindow for AndroidPlatformWindow {
         super::jni::hide_keyboard_android();
     }
 
+    #[expect(clippy::wildcard_enum_match_arm, reason = "baseline")]
     fn text_input_state_changed(&self, change: gpui::TextInputStateChange) {
         match change {
             gpui::TextInputStateChange::FocusGained => {
@@ -1621,6 +1631,13 @@ impl PlatformWindow for AndroidPlatformWindow {
         });
     }
 
+    #[expect(
+        clippy::excessive_nesting,
+        clippy::needless_borrows_for_generic_args,
+        clippy::too_many_lines,
+        clippy::unnecessary_cast,
+        reason = "baseline"
+    )]
     fn on_input(&self, callback: Box<dyn FnMut(gpui::PlatformInput) -> DispatchEventResult>) {
         let input_handler = Rc::clone(&self.input_handler);
         let mut callback = callback;
@@ -1956,6 +1973,7 @@ impl PlatformWindow for AndroidPlatformWindow {
         self.window.gpu_specs()
     }
 
+    #[expect(clippy::too_many_lines, reason = "baseline")]
     fn update_ime_position(&self, bounds: gpui::Bounds<gpui::Pixels>) {
         // Update the IME candidate window position via JNI.
         // Calls InputMethodManager.updateCursorAnchorInfo() with a
@@ -2112,6 +2130,11 @@ impl FallbackAtlas {
 }
 
 impl PlatformAtlas for FallbackAtlas {
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::clone_on_copy,
+        reason = "baseline"
+    )]
     fn get_or_insert_with<'a>(
         &self,
         key: AtlasKey,
@@ -2224,10 +2247,12 @@ impl WindowList {
         self.windows.iter()
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn len(&self) -> usize {
         self.windows.len()
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn is_empty(&self) -> bool {
         self.windows.is_empty()
     }
@@ -2285,6 +2310,7 @@ mod tests {
     }
 
     #[test]
+    #[expect(clippy::shadow_unrelated, reason = "baseline")]
     fn safe_area_takes_the_larger_source_per_edge() {
         // Edge-to-edge: the content rect covers the window, the bars say otherwise.
         let insets = merge_safe_area(1080, 2400, (0, 0, 1080, 2400), Some((0, 136, 0, 63)));

@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! iOS text system using CoreText.
 //!
 //! This is adapted from the macOS text system since both platforms share
@@ -50,7 +52,7 @@ use smallvec::SmallVec;
 use std::collections::HashMap;
 use std::{borrow::Cow, char, convert::TryFrom, sync::Arc};
 
-#[allow(non_upper_case_globals)]
+#[allow(non_upper_case_globals, reason = "baseline")]
 const kCGImageAlphaOnly: u32 = 7;
 
 /// A number from a font's trait dictionary.
@@ -76,6 +78,12 @@ fn trait_value(traits: &core_text::font_descriptor::CTFontTraits, key: CFStringR
 /// font-kit's `Font::properties()` (zed-font-kit `loaders/core_text.rs`: Core Text's
 /// normalized weight and width mapped to CSS values), reading the traits with
 /// [`trait_value`] so a boolean 0 does not panic.
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "baseline"
+)]
 fn font_properties(font: &FontKitFont) -> font_kit::properties::Properties {
     use core_text::font_descriptor::SymbolicTraitAccessors;
     use font_kit::properties::{Properties, Stretch, Style, Weight};
@@ -130,6 +138,7 @@ fn font_properties(font: &FontKitFont) -> font_kit::properties::Properties {
 ///
 /// This provides full text rendering support on iOS using the same
 /// CoreText framework that macOS uses, adapted for the iOS platform.
+#[expect(unreachable_pub, reason = "baseline")]
 pub struct IosTextSystem(RwLock<IosTextSystemState>);
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -150,6 +159,7 @@ struct IosTextSystemState {
 }
 
 impl IosTextSystem {
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn new() -> Self {
         Self(RwLock::new(IosTextSystemState {
             memory_source: MemSource::empty(),
@@ -298,6 +308,7 @@ impl IosTextSystemState {
         Ok(())
     }
 
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     fn load_family(
         &mut self,
         name: &str,
@@ -417,6 +428,15 @@ impl IosTextSystemState {
         )?))
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::chunks_exact_to_as_chunks,
+        clippy::needless_late_init,
+        clippy::too_many_lines,
+        reason = "baseline"
+    )]
     fn rasterize_glyph(
         &self,
         params: &RenderGlyphParams,
@@ -506,6 +526,15 @@ impl IosTextSystemState {
         }
     }
 
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::shadow_unrelated,
+        clippy::too_many_lines,
+        clippy::unwrap_used,
+        reason = "baseline"
+    )]
     fn layout_line(&mut self, text: &str, font_size: Pixels, font_runs: &[FontRun]) -> LineLayout {
         // Construct the attributed string, converting UTF8 ranges to UTF16 ranges.
         let mut string = CFMutableAttributedString::new();
@@ -625,6 +654,7 @@ impl<'a> StringIndexConverter<'a> {
         }
     }
 
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn advance_to_utf16_ix(&mut self, utf16_target: usize) {
         for (ix, c) in self.text[self.utf8_ix..].char_indices() {
             if self.utf16_ix >= utf16_target {
@@ -688,6 +718,12 @@ fn font_style_to_fontkit(style: FontStyle) -> FontkitStyle {
 // OpenType feature application for iOS
 // This is adapted from the macOS open_type.rs module
 
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::shadow_unrelated,
+    clippy::too_many_lines,
+    reason = "baseline"
+)]
 fn apply_features_and_fallbacks(
     font: &mut FontKitFont,
     features: &FontFeatures,
@@ -817,6 +853,7 @@ mod lenient_font_attributes {
         kCTFontFamilyNameAttribute, CTFontDescriptor, CTFontDescriptorCopyAttribute,
     };
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn family_name(descriptor: &CTFontDescriptor) -> Option<String> {
         unsafe { get_string_attribute(descriptor, kCTFontFamilyNameAttribute) }
     }

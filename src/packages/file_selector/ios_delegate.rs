@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Per-controller token; no callback ever targets a global/current sender.
 use super::request;
 use objc2::runtime::{AnyObject, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
 use std::ffi::c_void;
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 unsafe fn token_pointer(delegate: *mut AnyObject) -> *mut *mut c_void {
     let object = &*delegate;
     object
@@ -13,6 +16,7 @@ unsafe fn token_pointer(delegate: *mut AnyObject) -> *mut *mut c_void {
         .load_ptr(object)
 }
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 unsafe fn export_pointer(delegate: *mut AnyObject) -> *mut *mut c_void {
     let object = &*delegate;
     object
@@ -24,18 +28,22 @@ unsafe fn export_pointer(delegate: *mut AnyObject) -> *mut *mut c_void {
 
 /// The same delegate class serves import and export pickers. Export callbacks
 /// must return the destination instead of copying the destination into app storage.
+#[expect(clippy::manual_dangling_ptr, unreachable_pub, reason = "baseline")]
 pub unsafe fn mark_export(delegate: *mut AnyObject) {
     *export_pointer(delegate) = 1usize as *mut c_void;
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub unsafe fn is_export(delegate: *mut AnyObject) -> bool {
     !(*export_pointer(delegate)).is_null()
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub unsafe fn token(delegate: *mut AnyObject) -> Option<request::Token> {
     let ptr = *token_pointer(delegate) as *mut request::Token;
     ptr.as_ref().cloned()
 }
+#[expect(unreachable_pub, reason = "baseline")]
 pub unsafe fn bind(
     picker: *mut AnyObject,
     delegate: *mut AnyObject,
@@ -73,6 +81,7 @@ unsafe fn set_picker_delegate(
     let _: () = msg_send![delegate, release];
     Ok(())
 }
+#[expect(unreachable_pub, reason = "baseline")]
 pub unsafe fn register(builder: &mut ClassBuilder) {
     builder.add_ivar::<*mut c_void>(c"gpui_request");
     builder.add_ivar::<*mut c_void>(c"gpui_export");
@@ -93,6 +102,7 @@ unsafe extern "C" fn dealloc(this: *mut AnyObject, _: Sel) {
     let _: () = msg_send![super(this, class!(NSObject)), dealloc];
 }
 
+#[expect(clippy::shadow_unrelated, unreachable_pub, reason = "baseline")]
 pub unsafe fn dismiss(
     picker: *mut AnyObject,
     token: request::Token,

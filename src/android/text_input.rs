@@ -23,6 +23,7 @@ pub(super) struct ImeEvent {
     pub end: usize,
 }
 
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 pub(super) fn new_session() -> u64 {
     let session = SESSION.fetch_add(1, Ordering::AcqRel) + 1;
     EVENTS.lock().clear();
@@ -37,6 +38,7 @@ pub(super) fn enqueue(event: ImeEvent) {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub(super) fn drain(
     slot: &Rc<RefCell<Option<PlatformInputHandler>>>,
     input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult,

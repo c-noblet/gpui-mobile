@@ -1,8 +1,11 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::DeviceInfo;
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 use std::ffi::CStr;
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_device_info() -> Result<DeviceInfo, String> {
     unsafe {
         // UIDevice.currentDevice
@@ -66,6 +69,7 @@ unsafe fn nsstring_to_string(ns: *mut AnyObject) -> String {
 // libc types needed for uname
 mod libc {
     #[repr(C)]
+    #[expect(unreachable_pub, reason = "baseline")]
     pub struct utsname {
         pub sysname: [i8; 256],
         pub nodename: [i8; 256],
@@ -75,6 +79,7 @@ mod libc {
     }
 
     extern "C" {
+        #[expect(unreachable_pub, reason = "baseline")]
         pub fn uname(buf: *mut utsname) -> i32;
     }
 }

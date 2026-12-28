@@ -1,7 +1,10 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::BatteryState;
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 
+#[expect(clippy::cast_possible_truncation, unreachable_pub, reason = "baseline")]
 pub fn battery_level() -> i32 {
     unsafe {
         let device: *mut AnyObject = msg_send![class!(UIDevice), currentDevice];
@@ -15,6 +18,7 @@ pub fn battery_level() -> i32 {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn battery_state() -> BatteryState {
     unsafe {
         let device: *mut AnyObject = msg_send![class!(UIDevice), currentDevice];
@@ -30,6 +34,7 @@ pub fn battery_state() -> BatteryState {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_battery_save_mode() -> bool {
     unsafe {
         let process_info: *mut AnyObject = msg_send![class!(NSProcessInfo), processInfo];

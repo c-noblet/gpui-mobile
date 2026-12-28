@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::HapticFeedback;
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
@@ -5,6 +7,7 @@ use objc2::{class, msg_send};
 #[link(name = "AudioToolbox", kind = "framework")]
 extern "C" {}
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn vibrate(_duration_ms: u32) -> Result<(), String> {
     // On iOS, custom duration vibration isn't supported via public API.
     // Use AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) for a standard vibration.
@@ -17,6 +20,7 @@ pub fn vibrate(_duration_ms: u32) -> Result<(), String> {
     Ok(())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn haptic_feedback(feedback: HapticFeedback) -> Result<(), String> {
     unsafe {
         match feedback {
@@ -31,6 +35,7 @@ pub fn haptic_feedback(feedback: HapticFeedback) -> Result<(), String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn can_vibrate() -> bool {
     // All iPhones with Taptic Engine (iPhone 7+) support haptics.
     // We assume true since we target modern iOS.

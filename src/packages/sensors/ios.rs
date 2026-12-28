@@ -1,8 +1,11 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{BarometerData, SensorAvailability, SensorData};
 use objc2::encode::{Encode, Encoding, RefEncode};
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn available_sensors() -> SensorAvailability {
     unsafe {
         let manager = get_motion_manager();
@@ -23,6 +26,7 @@ pub fn available_sensors() -> SensorAvailability {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn accelerometer() -> Option<SensorData> {
     unsafe {
         let manager = get_motion_manager();
@@ -52,6 +56,7 @@ pub fn accelerometer() -> Option<SensorData> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn gyroscope() -> Option<SensorData> {
     unsafe {
         let manager = get_motion_manager();
@@ -78,6 +83,7 @@ pub fn gyroscope() -> Option<SensorData> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn magnetometer() -> Option<SensorData> {
     unsafe {
         let manager = get_motion_manager();
@@ -104,6 +110,7 @@ pub fn magnetometer() -> Option<SensorData> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn barometer() -> Option<BarometerData> {
     // CMAltimeter provides relative altitude changes, not absolute pressure
     // in a simple polling API. The barometer stream requires a handler block.

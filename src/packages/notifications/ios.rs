@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::Notification;
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
@@ -7,6 +9,7 @@ unsafe fn notification_center() -> *mut AnyObject {
     msg_send![class!(UNUserNotificationCenter), currentNotificationCenter]
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn initialize() -> Result<(), String> {
     unsafe {
         let center = notification_center();
@@ -32,6 +35,7 @@ pub fn initialize() -> Result<(), String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn show(notification: &Notification) -> Result<(), String> {
     unsafe {
         let center = notification_center();
@@ -96,6 +100,7 @@ pub fn show(notification: &Notification) -> Result<(), String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn cancel(id: i32) -> Result<(), String> {
     unsafe {
         let center = notification_center();
@@ -123,6 +128,7 @@ pub fn cancel(id: i32) -> Result<(), String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn cancel_all() -> Result<(), String> {
     unsafe {
         let center = notification_center();

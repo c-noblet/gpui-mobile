@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{CameraDevice, ImagePickerOptions, ImageSource, PickedFile};
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::{JObject, JValue};
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiImagePicker";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn pick_image(options: &ImagePickerOptions) -> Result<Option<PickedFile>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -45,6 +48,7 @@ pub fn pick_image(options: &ImagePickerOptions) -> Result<Option<PickedFile>, St
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn pick_multi_image(
     _max_width: Option<f64>,
     _max_height: Option<f64>,
@@ -84,6 +88,7 @@ pub fn pick_multi_image(
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn pick_video(
     source: ImageSource,
     preferred_camera: CameraDevice,

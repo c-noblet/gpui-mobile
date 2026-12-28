@@ -74,15 +74,18 @@ pub use gpui;
 // ── shared modules ───────────────────────────────────────────────────────────
 
 pub mod components;
-#[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "ios", target_os = "android")),
+    allow(dead_code, reason = "baseline")
+)]
 pub(crate) mod fling_guard;
-#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+#[cfg_attr(not(target_os = "ios"), allow(dead_code, reason = "baseline"))]
 pub(crate) mod frame_demand;
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
 pub(crate) mod frame_pacer;
 pub mod momentum;
 pub mod packages;
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
 pub(crate) mod pinch;
 pub mod platform_view;
 pub mod target_platform;
@@ -207,7 +210,7 @@ pub fn set_text_input_callback(callback: Option<TextInputCallbackFn>) {
 
 /// Whether a software keyboard text callback is registered. A callback that
 /// is currently being invoked counts as registered.
-#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+#[cfg_attr(not(target_os = "ios"), allow(dead_code, reason = "baseline"))]
 pub(crate) fn has_text_input_callback() -> bool {
     TEXT_INPUT_CALLBACK.with(|cb| cb.try_borrow().map_or(true, |cb| cb.is_some()))
 }
@@ -446,6 +449,10 @@ pub(crate) fn read_deep_link(read: impl FnOnce() -> String) -> Option<String> {
 }
 
 #[cfg(test)]
+#[cfg_attr(
+    target_os = "android",
+    expect(clippy::items_after_test_module, reason = "baseline")
+)]
 mod deep_link_tests {
     #[test]
     fn intent_data_is_read_only_with_the_deeplink_feature() {
@@ -484,6 +491,10 @@ pub use target_platform::{target_platform, TargetPlatform, DEFAULT_PLATFORM};
 /// When compiled for iOS, returns an `Rc<dyn gpui::Platform>` backed by `IosPlatform`.
 /// When compiled for Android, returns an `Rc<dyn gpui::Platform>` backed by `AndroidPlatform`.
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "ios")),
+    expect(clippy::panic, reason = "baseline")
+)]
 pub fn current_platform(_headless: bool) -> ! {
     panic!(
         "gpui-mobile: `current_platform` is only available when compiled for \

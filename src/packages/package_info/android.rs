@@ -1,7 +1,10 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::PackageInfo;
 use crate::android::jni::{self as jni_helpers, get_string, JniExt};
 use jni::objects::JValue;
 
+#[expect(clippy::too_many_lines, unreachable_pub, reason = "baseline")]
 pub fn get_package_info() -> Result<PackageInfo, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;

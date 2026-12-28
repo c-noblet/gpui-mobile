@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Video playback for Android and iOS.
 //!
 //! Provides a cross-platform video player API backed by:
@@ -20,6 +22,7 @@ use std::sync::Arc;
 
 /// Video player state.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum VideoPlayerState {
     Uninitialized,
     Initialized,
@@ -31,6 +34,7 @@ pub enum VideoPlayerState {
 
 /// Video information returned after setting a source.
 #[derive(Debug, Clone, Copy)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct VideoInfo {
     pub duration_ms: u64,
     pub width: u32,

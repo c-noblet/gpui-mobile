@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Android display handling.
 //!
 //! Android does not expose a rich multi-monitor API through the NDK at the C
@@ -83,6 +85,7 @@ impl AndroidDisplay {
     }
 
     /// Create an `AndroidDisplay` and query density from an `AssetManager`.
+    #[expect(clippy::cast_possible_wrap, reason = "baseline")]
     pub fn from_activity(window: &NativeWindow, asset_manager: &AssetManager) -> Self {
         let config = Configuration::from_asset_manager(asset_manager);
         let density_dpi = config.density().unwrap_or(DENSITY_DEFAULT as u32) as i32;
@@ -93,6 +96,7 @@ impl AndroidDisplay {
     ///
     /// Returns a display with the given size and a 1× scale factor.
     /// No native window is held.
+    #[expect(clippy::cast_sign_loss, reason = "baseline")]
     pub fn headless(width: i32, height: i32) -> Self {
         Self {
             window: None,
@@ -180,6 +184,7 @@ impl AndroidDisplay {
     }
 
     /// Approximate screen density in dots-per-inch.
+    #[expect(clippy::cast_possible_truncation, reason = "baseline")]
     pub fn dpi(&self) -> i32 {
         (self.scale_factor * DENSITY_DEFAULT as f32).round() as i32
     }
@@ -223,6 +228,7 @@ impl fmt::Debug for AndroidDisplay {
 // ── impl PlatformDisplay ──────────────────────────────────────────────────────
 
 impl PlatformDisplay for AndroidDisplay {
+    #[expect(clippy::unnecessary_cast, reason = "baseline")]
     fn id(&self) -> DisplayId {
         // Truncate the u64 id to u32 — on Android the pointer-derived id
         // fits in 32 bits for the lower half, and DisplayId only stores u32.

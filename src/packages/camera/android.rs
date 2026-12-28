@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{
     CameraDescription, CameraHandle, CameraLensDirection, CapturedImage, ExposureMode, FlashMode,
     FocusMode, RecordedVideo, ResolutionPreset,
@@ -7,6 +9,7 @@ use jni::objects::{JObject, JValue};
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiCamera";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn available_cameras() -> Result<Vec<CameraDescription>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -60,6 +63,7 @@ pub fn available_cameras() -> Result<Vec<CameraDescription>, String> {
     })
 }
 
+#[expect(clippy::cast_sign_loss, unreachable_pub, reason = "baseline")]
 pub fn create_camera(
     camera: &CameraDescription,
     resolution: ResolutionPreset,
@@ -97,6 +101,12 @@ pub fn create_camera(
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn stop_preview_session(handle: &CameraHandle) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -114,6 +124,12 @@ pub fn stop_preview_session(handle: &CameraHandle) -> Result<(), String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn take_picture(handle: &CameraHandle) -> Result<CapturedImage, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -154,6 +170,12 @@ pub fn take_picture(handle: &CameraHandle) -> Result<CapturedImage, String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn start_video_recording(handle: &CameraHandle) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -173,6 +195,12 @@ pub fn start_video_recording(handle: &CameraHandle) -> Result<(), String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn stop_video_recording(handle: &CameraHandle) -> Result<RecordedVideo, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -199,6 +227,12 @@ pub fn stop_video_recording(handle: &CameraHandle) -> Result<RecordedVideo, Stri
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn set_flash_mode(handle: &CameraHandle, mode: FlashMode) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -224,6 +258,12 @@ pub fn set_flash_mode(handle: &CameraHandle, mode: FlashMode) -> Result<(), Stri
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn set_focus_mode(handle: &CameraHandle, mode: FocusMode) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -247,6 +287,12 @@ pub fn set_focus_mode(handle: &CameraHandle, mode: FocusMode) -> Result<(), Stri
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn set_exposure_mode(handle: &CameraHandle, mode: ExposureMode) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -270,6 +316,12 @@ pub fn set_exposure_mode(handle: &CameraHandle, mode: ExposureMode) -> Result<()
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn get_min_zoom(handle: &CameraHandle) -> Result<f64, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -291,6 +343,12 @@ pub fn get_min_zoom(handle: &CameraHandle) -> Result<f64, String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn get_max_zoom(handle: &CameraHandle) -> Result<f64, String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -312,6 +370,12 @@ pub fn get_max_zoom(handle: &CameraHandle) -> Result<f64, String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn set_zoom(handle: &CameraHandle, zoom: f64) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -331,6 +395,12 @@ pub fn set_zoom(handle: &CameraHandle, zoom: f64) -> Result<(), String> {
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn set_camera(handle: &CameraHandle, camera: &CameraDescription) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -351,6 +421,12 @@ pub fn set_camera(handle: &CameraHandle, camera: &CameraDescription) -> Result<(
     })
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn dispose(handle: CameraHandle) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;

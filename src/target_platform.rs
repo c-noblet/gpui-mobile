@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Runtime platform detection.
 //!
 //! Provides a `TargetPlatform` enum and `target_platform()` function so
@@ -99,6 +101,10 @@ impl std::fmt::Display for TargetPlatform {
 ///     // Mobile-specific UI adjustments
 /// }
 /// ```
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "ios")),
+    expect(clippy::needless_return, reason = "baseline")
+)]
 pub fn target_platform() -> TargetPlatform {
     #[cfg(target_os = "android")]
     {

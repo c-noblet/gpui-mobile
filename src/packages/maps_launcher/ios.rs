@@ -1,6 +1,9 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_coordinates(
     latitude: f64,
     longitude: f64,
@@ -18,11 +21,13 @@ pub fn open_coordinates(
     open_url(&url)
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_query(query: &str) -> Result<bool, String> {
     let url = format!("http://maps.apple.com/?q={}", percent_encode(query));
     open_url(&url)
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_directions(
     dest_latitude: f64,
     dest_longitude: f64,
@@ -43,6 +48,7 @@ pub fn open_directions(
     open_url(&url)
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_available() -> Result<bool, String> {
     // Apple Maps is always available on iOS.
     Ok(true)
@@ -81,6 +87,7 @@ unsafe fn nsurl_from_str(url: &str) -> Result<*mut AnyObject, String> {
 }
 
 /// Simple percent-encoding for URL query parameters.
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn percent_encode(input: &str) -> String {
     let mut result = String::with_capacity(input.len() * 2);
     for byte in input.bytes() {

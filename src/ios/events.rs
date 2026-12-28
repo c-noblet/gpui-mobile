@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! iOS event handling - converting UIKit events to GPUI's event types.
 //!
 //! iOS uses touch-based input rather than mouse input, so we need to map
@@ -49,6 +51,7 @@ impl From<UITouchPhase> for TouchPhase {
 }
 
 /// Convert a UITouch to a mouse position
+#[expect(clippy::cast_possible_truncation, unreachable_pub, reason = "baseline")]
 pub fn touch_location_in_view(touch: *mut AnyObject, view: *mut AnyObject) -> Point<Pixels> {
     unsafe {
         let location: ObjcCGPoint = msg_send![touch, locationInView: view];
@@ -57,6 +60,7 @@ pub fn touch_location_in_view(touch: *mut AnyObject, view: *mut AnyObject) -> Po
 }
 
 /// Get the touch phase from a UITouch
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn touch_phase(touch: *mut AnyObject) -> UITouchPhase {
     unsafe {
         let phase: i64 = msg_send![touch, phase];

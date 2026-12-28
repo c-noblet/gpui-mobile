@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Key-value persistent storage (NSUserDefaults / SharedPreferences).
 
 #[cfg(target_os = "android")]
@@ -15,7 +17,7 @@ pub struct SharedPreferences {
     #[cfg(target_os = "android")]
     inner: android::AndroidSharedPreferences,
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "baseline")]
     inner: (),
 }
 
@@ -40,6 +42,7 @@ impl SharedPreferences {
         }
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn get_string(&self, key: &str) -> Option<String> {
         #[cfg(target_os = "ios")]
         {
@@ -56,6 +59,7 @@ impl SharedPreferences {
         }
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn set_string(&self, key: &str, value: &str) -> Result<(), String> {
         #[cfg(target_os = "ios")]
         {
@@ -72,6 +76,7 @@ impl SharedPreferences {
         }
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn get_int(&self, key: &str) -> Option<i64> {
         #[cfg(target_os = "ios")]
         {
@@ -88,6 +93,7 @@ impl SharedPreferences {
         }
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn set_int(&self, key: &str, value: i64) -> Result<(), String> {
         #[cfg(target_os = "ios")]
         {
@@ -104,6 +110,7 @@ impl SharedPreferences {
         }
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn get_bool(&self, key: &str) -> Option<bool> {
         #[cfg(target_os = "ios")]
         {
@@ -120,6 +127,7 @@ impl SharedPreferences {
         }
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn set_bool(&self, key: &str, value: bool) -> Result<(), String> {
         #[cfg(target_os = "ios")]
         {
@@ -136,6 +144,7 @@ impl SharedPreferences {
         }
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn remove(&self, key: &str) -> Result<(), String> {
         #[cfg(target_os = "ios")]
         {
@@ -152,6 +161,7 @@ impl SharedPreferences {
         }
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn clear(&self) -> Result<(), String> {
         #[cfg(target_os = "ios")]
         {
@@ -167,6 +177,7 @@ impl SharedPreferences {
         }
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn contains_key(&self, key: &str) -> bool {
         #[cfg(target_os = "ios")]
         {

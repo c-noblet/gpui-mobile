@@ -1,7 +1,10 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::NetworkInfo;
 use crate::android::jni::{self as jni_helpers, get_string};
 use jni::objects::JValue;
 
+#[expect(clippy::too_many_lines, unreachable_pub, reason = "baseline")]
 pub fn get_network_info() -> Result<NetworkInfo, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;

@@ -85,6 +85,7 @@ static STATUS_BAR_STYLE: std::sync::atomic::AtomicI32 = std::sync::atomic::Atomi
 
 /// Register a custom UIViewController subclass that allows overriding
 /// `preferredStatusBarStyle` at runtime.
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn register_view_controller_class() -> &'static AnyClass {
     VC_CLASS_REGISTERED.call_once(|| {
         let superclass = class!(UIViewController);
@@ -172,6 +173,7 @@ pub fn set_status_bar_style(style: crate::StatusBarContentStyle) {
 
 /// Register a custom UIView subclass that uses CAMetalLayer as its backing layer.
 /// This is required for Metal rendering on iOS.
+#[expect(clippy::too_many_lines, clippy::unwrap_used, reason = "baseline")]
 fn register_metal_view_class() -> &'static AnyClass {
     METAL_VIEW_CLASS_REGISTERED.call_once(|| {
         let superclass = class!(UIView);
@@ -247,12 +249,13 @@ fn register_metal_view_class() -> &'static AnyClass {
                 touches_cancelled
                     as extern "C" fn(*mut AnyObject, Sel, *mut AnyObject, *mut AnyObject),
             );
+            #[expect(clippy::cast_possible_truncation, reason = "baseline")]
             unsafe extern "C" fn pinch(
                 this: *mut AnyObject,
                 _sel: Sel,
                 recognizer: *mut AnyObject,
             ) {
-                #[allow(deprecated)]
+                #[allow(deprecated, reason = "baseline")]
                 let window_ptr: *mut std::ffi::c_void = *(*this).get_ivar(GPUI_WINDOW_IVAR);
                 if window_ptr.is_null() {
                     return;
@@ -298,6 +301,7 @@ fn register_metal_view_class() -> &'static AnyClass {
 /// marked text, tokenizer and UTF-16 positions required by Chinese/Japanese IMEs.
 /// Its small private document holds only the current composition; committed text
 /// is forwarded to GPUI and then removed from the native scratch buffer.
+#[expect(clippy::too_many_lines, clippy::unwrap_used, reason = "baseline")]
 fn register_text_input_view_class() -> &'static AnyClass {
     TEXT_INPUT_VIEW_CLASS_REGISTERED.call_once(|| {
         let mut decl = ClassBuilder::new(c"GPUITextInputView", class!(UITextView)).unwrap();
@@ -305,12 +309,14 @@ fn register_text_input_view_class() -> &'static AnyClass {
         decl.add_ivar::<usize>(c"gpui_edit_depth");
         decl.add_ivar::<Bool>(c"gpui_marked_text");
 
-        #[allow(deprecated)]
+        #[allow(deprecated, reason = "baseline")]
+        #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
         unsafe fn begin_edit(this: *mut AnyObject) {
             *(*this).get_mut_ivar::<usize>("gpui_edit_depth") += 1;
         }
 
-        #[allow(deprecated)]
+        #[allow(deprecated, reason = "baseline")]
+        #[expect(clippy::arithmetic_side_effects, clippy::excessive_nesting, clippy::too_many_lines, reason = "baseline")]
         unsafe fn end_edit(this: *mut AnyObject) {
             let depth = (*this).get_mut_ivar::<usize>("gpui_edit_depth");
             *depth -= 1;
@@ -322,8 +328,9 @@ fn register_text_input_view_class() -> &'static AnyClass {
             // nested native edits from borrowing the input handler a second time.
             struct ForwardingGuard(*mut AnyObject);
             impl Drop for ForwardingGuard {
+                #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
                 fn drop(&mut self) {
-                    #[allow(deprecated)]
+                    #[allow(deprecated, reason = "baseline")]
                     unsafe {
                         *(*self.0).get_mut_ivar::<usize>("gpui_edit_depth") -= 1;
                     }
@@ -430,7 +437,8 @@ fn register_text_input_view_class() -> &'static AnyClass {
             end_edit(this);
         }
 
-        #[allow(deprecated)]
+        #[allow(deprecated, reason = "baseline")]
+        #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
         unsafe extern "C" fn reset_composition(this: *mut AnyObject, _sel: Sel) {
             // Focus may already belong to another GPUI input by the time the
             // keyboard is hidden. Never forward this cleanup to that handler.
@@ -462,7 +470,7 @@ fn register_text_input_view_class() -> &'static AnyClass {
         // the scratch document, which is empty between compositions, so a held
         // key deleted exactly one character. Answer for the GPUI document while
         // the scratch document has nothing UIKit could delete natively.
-        #[allow(deprecated)]
+        #[allow(deprecated, reason = "baseline")]
         unsafe extern "C" fn selection_at_document_start(this: *mut AnyObject, _sel: Sel) -> Bool {
             let text: *mut AnyObject = msg_send![this, text];
             let length: usize = msg_send![text, length];
@@ -485,7 +493,7 @@ fn register_text_input_view_class() -> &'static AnyClass {
             }
         }
 
-        #[allow(deprecated)]
+        #[allow(deprecated, reason = "baseline")]
         unsafe extern "C" fn delete_backward(this: *mut AnyObject, _sel: Sel) {
             let text: *mut AnyObject = msg_send![this, text];
             let length: usize = msg_send![text, length];
@@ -563,7 +571,7 @@ fn register_text_input_view_class() -> &'static AnyClass {
 fn handle_touches(view: *mut AnyObject, touches: *mut AnyObject, event: *mut AnyObject) {
     unsafe {
         // Get the window pointer from the view's ivar
-        #[allow(deprecated)]
+        #[allow(deprecated, reason = "baseline")]
         let window_ptr: *mut std::ffi::c_void = *(*view).get_ivar(GPUI_WINDOW_IVAR);
         if window_ptr.is_null() {
             log::warn!("GPUI iOS: Touch event but no window pointer set");
@@ -585,7 +593,8 @@ fn handle_touches(view: *mut AnyObject, touches: *mut AnyObject, event: *mut Any
 
 /// iOS Window backed by UIWindow + UIViewController.
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, reason = "baseline")]
+#[expect(clippy::empty_line_after_doc_comments, reason = "baseline")]
 pub(crate) struct IosWindow {
     /// The UIWindow object
     window: *mut AnyObject,
@@ -656,6 +665,12 @@ impl Drop for IosWindow {
 }
 
 impl IosWindow {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::too_many_lines,
+        unreachable_pub,
+        reason = "baseline"
+    )]
     pub fn new(handle: AnyWindowHandle, _params: WindowParams) -> anyhow::Result<Self> {
         // Create the window on the main screen
         let screen = IosDisplay::main();
@@ -851,11 +866,13 @@ impl IosWindow {
     }
 
     /// Get the raw pointer to the UIViewController.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn view_controller_ptr(&self) -> *mut AnyObject {
         self.view_controller
     }
 
     /// Get the raw pointer to the GPUIMetalView.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn metal_view_ptr(&self) -> *mut AnyObject {
         self.view
     }
@@ -870,11 +887,11 @@ impl IosWindow {
         // and on the text input view so keyboard input can find us.
         unsafe {
             let window_ptr = self as *const Self as *mut std::ffi::c_void;
-            #[allow(deprecated)]
+            #[allow(deprecated, reason = "baseline")]
             {
                 *(*self.view).get_mut_ivar::<*mut c_void>(GPUI_WINDOW_IVAR) = window_ptr;
             }
-            #[allow(deprecated)]
+            #[allow(deprecated, reason = "baseline")]
             {
                 *(*self.text_input_view).get_mut_ivar::<*mut c_void>(GPUI_WINDOW_IVAR) = window_ptr;
             }
@@ -892,6 +909,7 @@ impl IosWindow {
 
     /// Register for keyboard show/hide notifications so we can track the
     /// keyboard height and allow the UI to shift content above the keyboard.
+    #[expect(clippy::cast_possible_truncation, reason = "baseline")]
     pub(crate) fn register_keyboard_observers(&self) {
         unsafe {
             let notification_center: *mut AnyObject =
@@ -959,6 +977,7 @@ impl IosWindow {
     /// Forward raw contacts to GPUI's gesture recognizer. It owns tap synthesis,
     /// long press, claimed control drags, pan scrolling, and scroll momentum;
     /// [`FlingGuard`] keeps a contact that stops a fling from inheriting its axis.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn handle_touch(&self, touch: *mut AnyObject, _event: *mut AnyObject) {
         let position = touch_location_in_view(touch, self.view);
         let phase = match touch_phase(touch) {
@@ -1013,6 +1032,7 @@ impl IosWindow {
     /// Returns `(top, bottom, left, right)` in logical points.
     /// These represent the areas occupied by system UI (status bar,
     /// home indicator, camera notch) that content should avoid.
+    #[expect(clippy::cast_possible_truncation, unreachable_pub, reason = "baseline")]
     pub fn safe_area_insets(&self) -> (f32, f32, f32, f32) {
         if self.view.is_null() {
             return (0.0, 0.0, 0.0, 0.0);
@@ -1060,6 +1080,7 @@ impl IosWindow {
     /// iteration via `performSelector:withObject:afterDelay:` to avoid re-entering
     /// GPUI's event dispatch while an entity lease is active (UIKit's keyboard
     /// presentation can synchronously trigger layout callbacks).
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn show_keyboard_with_type(&self, keyboard_type: crate::KeyboardType) {
         log::info!("GPUI iOS: Showing keyboard (type={:?})", keyboard_type);
         unsafe {
@@ -1090,6 +1111,7 @@ impl IosWindow {
     /// has (see [`set_keyboard_input`](Self::set_keyboard_input)).
     ///
     /// Deferred like `show_keyboard_with_type`.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn show_keyboard_as_configured(&self) {
         if self.text_input_view.is_null() {
             return;
@@ -1105,6 +1127,7 @@ impl IosWindow {
 
     /// Set what the focused field asks of the keyboard: its type, secure entry
     /// and return key. A keyboard that is already up is reloaded in place.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn set_keyboard_input(
         &self,
         keyboard_type: crate::KeyboardType,
@@ -1128,6 +1151,7 @@ impl IosWindow {
     ///
     /// Deferred to the next run-loop iteration (like `show_keyboard_with_type`)
     /// to avoid re-entering GPUI event dispatch.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn hide_keyboard(&self) {
         log::info!("GPUI iOS: Hiding keyboard");
         unsafe {
@@ -1141,6 +1165,7 @@ impl IosWindow {
     }
 
     /// Handle text input from the software keyboard
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn handle_text_input(&self, text: *mut AnyObject) {
         if text.is_null() {
             return;
@@ -1200,6 +1225,7 @@ impl IosWindow {
     /// backspace key.  We dispatch a special sentinel ("\x08") through the
     /// global text input callback so the active TextInput component can
     /// remove the last character.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn handle_delete_backward(&self) {
         log::info!("GPUI iOS: deleteBackward");
 
@@ -1241,6 +1267,7 @@ impl IosWindow {
     }
 
     /// Handle a key event from an external keyboard
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn handle_key_event(&self, key_code: u32, modifier_flags: u32, is_key_down: bool) {
         use super::text_input::{
             key_code_to_key_down, key_code_to_key_up, key_code_to_string,
@@ -1292,6 +1319,7 @@ impl IosWindow {
     ///
     /// This is called by the FFI layer when the app transitions between
     /// foreground and background states.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn notify_active_status_change(&self, is_active: bool) {
         log::info!("GPUI iOS: Window active status changed to: {}", is_active);
 
@@ -1312,6 +1340,7 @@ impl IosWindow {
     /// Called from `viewDidLayoutSubviews` on the GPUIViewController.
     /// Queries the current UIView bounds, updates the stored bounds/scale,
     /// reconfigures the Metal layer + wgpu surface, and fires the resize callback.
+    #[expect(clippy::cast_possible_truncation, unreachable_pub, reason = "baseline")]
     pub fn handle_layout_change(&self) {
         unsafe {
             let view_bounds: ObjcCGRect = msg_send![self.view, bounds];
@@ -1464,6 +1493,7 @@ impl PlatformWindow for IosWindow {
         *self.input_handler.borrow_mut() = Some(input_handler);
     }
 
+    #[expect(clippy::wildcard_enum_match_arm, reason = "baseline")]
     fn text_input_state_changed(&self, change: gpui::TextInputStateChange) {
         match change {
             gpui::TextInputStateChange::FocusGained => self.show_keyboard_as_configured(),
@@ -1722,6 +1752,11 @@ impl FallbackAtlas {
 }
 
 impl PlatformAtlas for FallbackAtlas {
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::clone_on_copy,
+        reason = "baseline"
+    )]
     fn get_or_insert_with<'a>(
         &self,
         key: AtlasKey,

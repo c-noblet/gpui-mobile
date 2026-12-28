@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{LocationAccuracy, LocationSettings, Position};
 use objc2::encode::{Encode, Encoding, RefEncode};
 use objc2::runtime::AnyObject;
@@ -23,6 +25,7 @@ unsafe impl RefEncode for CLLocationCoordinate2D {
     const ENCODING_REF: Encoding = Encoding::Pointer(&Self::ENCODING);
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_location_service_enabled() -> Result<bool, String> {
     unsafe {
         let enabled: bool = msg_send![class!(CLLocationManager), locationServicesEnabled];
@@ -30,6 +33,7 @@ pub fn is_location_service_enabled() -> Result<bool, String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_current_position(settings: &LocationSettings) -> Result<Position, String> {
     unsafe {
         let manager = get_location_manager();
@@ -68,6 +72,7 @@ pub fn get_current_position(settings: &LocationSettings) -> Result<Position, Str
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_last_known_position() -> Result<Option<Position>, String> {
     unsafe {
         let manager = get_location_manager();
@@ -84,6 +89,11 @@ pub fn get_last_known_position() -> Result<Option<Position>, String> {
     }
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "baseline"
+)]
 unsafe fn parse_cl_location(location: *mut AnyObject) -> Position {
     let coord: CLLocationCoordinate2D = msg_send![location, coordinate];
     let altitude: f64 = msg_send![location, altitude];

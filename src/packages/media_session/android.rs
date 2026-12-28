@@ -1,8 +1,11 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiMediaSession";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn init() -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -23,6 +26,7 @@ pub fn init() -> Result<(), String> {
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn set_metadata(title: &str, artist: &str, duration_ms: u64) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -48,6 +52,7 @@ pub fn set_metadata(title: &str, artist: &str, duration_ms: u64) -> Result<(), S
     })
 }
 
+#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
 pub fn set_playback_state(is_playing: bool, position_ms: u64, speed: f32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
@@ -71,6 +76,7 @@ pub fn set_playback_state(is_playing: bool, position_ms: u64, speed: f32) -> Res
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn release() -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;

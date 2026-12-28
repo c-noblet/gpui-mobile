@@ -73,6 +73,7 @@ use std::sync::{Mutex, OnceLock};
 pub struct PlatformViewId(pub u64);
 
 impl PlatformViewId {
+    #[expect(missing_docs, reason = "baseline")]
     pub fn next() -> Self {
         use std::sync::atomic::{AtomicU64, Ordering};
         static COUNTER: AtomicU64 = AtomicU64::new(1);
@@ -88,6 +89,7 @@ impl std::fmt::Display for PlatformViewId {
 
 /// Bounds for positioning a platform view, in logical pixels.
 #[derive(Debug, Clone, Copy, Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct PlatformViewBounds {
     pub x: f32,
     pub y: f32,
@@ -255,6 +257,7 @@ impl PlatformViewRegistry {
     /// Register a factory for a view type.
     ///
     /// If a factory for this type already exists, it is replaced.
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn register(&self, view_type: &str, factory: Box<dyn PlatformViewFactory>) {
         log::info!(
             "PlatformViewRegistry: registered factory for '{}'",
@@ -267,16 +270,19 @@ impl PlatformViewRegistry {
     }
 
     /// Unregister a factory for a view type.
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn unregister(&self, view_type: &str) {
         self.factories.lock().unwrap().remove(view_type);
     }
 
     /// Check if a factory is registered for the given view type.
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn has_factory(&self, view_type: &str) -> bool {
         self.factories.lock().unwrap().contains_key(view_type)
     }
 
     /// List all registered view types.
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn registered_types(&self) -> Vec<String> {
         self.factories.lock().unwrap().keys().cloned().collect()
     }
@@ -284,6 +290,7 @@ impl PlatformViewRegistry {
     /// Create a platform view of the specified type.
     ///
     /// Returns a `PlatformViewHandle` that manages the view's lifecycle.
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn create_view(
         &self,
         view_type: &str,
@@ -310,6 +317,7 @@ impl PlatformViewRegistry {
     ///
     /// Called whenever a platform view's position or size changes. This keeps
     /// the registry's bounds map in sync for hit-testing purposes.
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn update_view_bounds(&self, id: PlatformViewId, bounds: PlatformViewBounds) {
         if let Some(entry) = self.views.lock().unwrap().get_mut(&id) {
             *entry = bounds;
@@ -320,6 +328,7 @@ impl PlatformViewRegistry {
     ///
     /// Called when a platform view is disposed. After removal the view's
     /// bounds will no longer participate in hit-testing.
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn remove_view(&self, id: PlatformViewId) {
         self.views.lock().unwrap().remove(&id);
     }
@@ -336,6 +345,7 @@ impl PlatformViewRegistry {
     ///
     /// On iOS the OS's `UIView` hit-testing handles this natively, but
     /// this method is available as a consistent cross-platform check.
+    #[expect(clippy::iter_over_hash_type, clippy::unwrap_used, reason = "baseline")]
     pub fn hit_test(&self, x: f32, y: f32) -> bool {
         let views = self.views.lock().unwrap();
         for bounds in views.values() {
@@ -353,6 +363,7 @@ impl PlatformViewRegistry {
     /// Returns the number of currently tracked views.
     ///
     /// Useful for quick checks — if zero, hit-testing can be skipped entirely.
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn active_view_count(&self) -> usize {
         self.views.lock().unwrap().len()
     }

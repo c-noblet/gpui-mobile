@@ -1,8 +1,11 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use crate::android::jni::{self as jni_helpers, get_string, JniExt};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiClipboard";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn set_text(text: &str) -> Result<(), String> {
     let text = text.to_owned();
     jni_helpers::with_env(|env| {
@@ -26,6 +29,7 @@ pub fn set_text(text: &str) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_text() -> Result<Option<String>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -57,6 +61,7 @@ pub fn get_text() -> Result<Option<String>, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn has_text() -> Result<bool, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;

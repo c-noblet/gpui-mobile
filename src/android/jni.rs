@@ -46,8 +46,8 @@
 //! asked for a frame and a vsync has passed since — see
 //! [`super::frame_source`].
 
-#![allow(unsafe_code)]
-#![allow(non_snake_case)]
+#![allow(unsafe_code, reason = "baseline")]
+#![allow(non_snake_case, reason = "baseline")]
 
 use std::{
     cell::Cell,
@@ -145,6 +145,7 @@ fn java_vm_safe() -> Result<&'static JavaVM, String> {
 /// In jni 0.22 the `attach_current_thread` API is closure-based.
 /// The thread is auto-detached when the closure returns (if it was
 /// not already attached).
+#[expect(clippy::unwrap_used, reason = "baseline")]
 pub fn with_env<T>(f: impl FnOnce(&mut jni::Env) -> Result<T, String>) -> Result<T, String> {
     let vm = java_vm_safe()?;
     let mut result: Option<Result<T, String>> = None;
@@ -297,6 +298,7 @@ static MAIN_THREAD_EXITED: Condvar = Condvar::new();
 struct MainThread;
 
 impl MainThread {
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn count() -> Self {
         *lock(&MAIN_THREADS) += 1;
         MainThread
@@ -304,6 +306,7 @@ impl MainThread {
 }
 
 impl Drop for MainThread {
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn drop(&mut self) {
         *lock(&MAIN_THREADS) -= 1;
         MAIN_THREAD_EXITED.notify_all();
@@ -318,6 +321,7 @@ impl Drop for MainThread {
 /// when its `android_main` returns. Until then, the two loops would share this
 /// module's statics, and both `App`s would hold a GPU device: on the Android
 /// emulator, destroying one while the other was in use aborted the emulator.
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn wait_for_earlier_main_threads() {
     let start = Instant::now();
     let deadline = start + Duration::from_secs(2);
@@ -354,6 +358,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 ///
 /// This creates a `android.view.KeyEvent` Java object and calls
 /// `getUnicodeChar(metaState)` on it.  Returns 0 on failure.
+#[expect(clippy::cast_sign_loss, reason = "baseline")]
 pub fn unicode_char_for_key_event(key_code: i32, action: i32, meta_state: i32) -> u32 {
     with_env(|env| {
         let key_event = match env.new_object(
@@ -545,6 +550,14 @@ pub fn query_night_mode_via_jni() -> bool {
 // ── input event processing ────────────────────────────────────────────────────
 
 /// Process input events from the `AndroidApp` and dispatch them to the window.
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::excessive_nesting,
+    clippy::shadow_unrelated,
+    clippy::too_many_lines,
+    clippy::wildcard_enum_match_arm,
+    reason = "baseline"
+)]
 fn process_input_events(app: &AndroidApp) {
     let platform = match platform() {
         Some(p) => p,
@@ -730,6 +743,15 @@ fn process_input_events(app: &AndroidApp) {
 ///
 /// Called from `android_main` after the platform is initialised.
 /// Runs until the platform requests quit or the activity is destroyed.
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cognitive_complexity,
+    clippy::excessive_nesting,
+    clippy::shadow_unrelated,
+    clippy::too_many_lines,
+    clippy::unwrap_used,
+    reason = "baseline"
+)]
 pub fn run_event_loop(app: &AndroidApp) {
     log::info!("run_event_loop: entering main loop");
 
@@ -1158,6 +1180,7 @@ fn display_mode_spec(env: &mut jni::Env<'_>, mode: &JObject<'_>) -> Option<(i32,
 /// API 30 (accurate on foldables and multi-display devices) with a fallback
 /// to `WindowManager.getDefaultDisplay()` on API 26–29. Returns `None` if
 /// unavailable.
+#[expect(clippy::excessive_nesting, reason = "baseline")]
 pub(crate) fn query_display_refresh_rates() -> Option<(f32, f32)> {
     with_env(|env| {
         let activity_obj = activity(env)?;
@@ -1307,6 +1330,11 @@ fn dispose_all_platform_views() {
 }
 
 /// Handle a single `MainEvent` from `android-activity`.
+#[expect(
+    clippy::too_many_lines,
+    clippy::wildcard_enum_match_arm,
+    reason = "baseline"
+)]
 fn handle_main_event(_app: &AndroidApp, event: MainEvent<'_>) {
     match event {
         MainEvent::InitWindow { .. } => {
@@ -1404,6 +1432,11 @@ fn handle_main_event(_app: &AndroidApp, event: MainEvent<'_>) {
 /// Pass `0` for non-blocking, `-1` to block indefinitely.
 ///
 /// Returns `true` if the application should exit.
+#[expect(
+    clippy::cast_sign_loss,
+    clippy::wildcard_enum_match_arm,
+    reason = "baseline"
+)]
 pub fn poll_events(timeout_ms: i32) -> bool {
     if let Some(platform) = platform() {
         // As in `run_event_loop`, a later Activity's `android_main` takes over.
@@ -1571,6 +1604,7 @@ static CHROME_STYLE: std::sync::Mutex<ChromeStyleState> = std::sync::Mutex::new(
 const MAX_CHROME_ATTEMPTS: u8 = 3;
 const CHROME_RETRY_DELAY_MS: u64 = 16;
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn reset_chrome_style() {
     *CHROME_STYLE.lock().unwrap() = ChromeStyleState::default();
 }
@@ -1644,6 +1678,7 @@ pub fn set_system_chrome(style: &crate::SystemChromeStyle) {
 }
 
 /// Apply chrome styling with an optional navigation bar content style.
+#[expect(clippy::shadow_unrelated, clippy::unwrap_used, reason = "baseline")]
 pub fn set_system_chrome_with_navigation_bar_style(
     style: &crate::SystemChromeStyle,
     navigation_bar_style: Option<crate::StatusBarContentStyle>,
@@ -1676,6 +1711,13 @@ pub fn set_system_chrome_with_navigation_bar_style(
     post_system_chrome(app, style, key, 0);
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::excessive_nesting,
+    clippy::shadow_unrelated,
+    clippy::unwrap_used,
+    reason = "baseline"
+)]
 fn post_system_chrome(
     app: AndroidApp,
     style: crate::SystemChromeStyle,
@@ -1730,6 +1772,7 @@ fn post_system_chrome(
     }));
 }
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn rearm_deferred_system_chrome() {
     let Some(key) = take_deferred_chrome_style(&mut CHROME_STYLE.lock().unwrap()) else {
         return;
@@ -1747,6 +1790,7 @@ fn rearm_deferred_system_chrome() {
     post_system_chrome(app, style, key, 0);
 }
 
+#[expect(clippy::cast_possible_wrap, reason = "baseline")]
 fn apply_system_chrome(
     style: crate::SystemChromeStyle,
     navigation_bar_style: Option<crate::StatusBarContentStyle>,
@@ -1808,6 +1852,7 @@ fn apply_system_chrome(
     })
 }
 
+#[expect(clippy::too_many_lines, reason = "baseline")]
 fn set_system_bar_appearance(
     env: &mut jni::Env<'_>,
     window: &JObject<'_>,
@@ -1971,6 +2016,7 @@ pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
 }
 
 /// Show the keyboard with the traits last stored.
+#[expect(clippy::cast_possible_wrap, reason = "baseline")]
 pub(crate) fn show_configured_keyboard_android() {
     KEYBOARD_SHOWN.store(true, Ordering::Release);
     let request = android_keyboard_request(*KEYBOARD_TRAITS.lock().expect("poisoned"));
@@ -2003,6 +2049,7 @@ pub(crate) fn show_configured_keyboard_android() {
 /// Hide the software keyboard on Android.
 ///
 /// Invalidates queued IME callbacks and clears the native composition buffer.
+#[expect(clippy::cast_possible_wrap, reason = "baseline")]
 pub fn hide_keyboard_android() {
     KEYBOARD_SHOWN.store(false, Ordering::Release);
     let session = super::text_input::new_session();
@@ -2023,6 +2070,7 @@ pub fn hide_keyboard_android() {
     }
 }
 
+#[expect(clippy::cast_possible_wrap, reason = "baseline")]
 pub(super) fn reset_keyboard_composition() {
     let session = super::text_input::new_session();
     let _ = with_env(|env| {
@@ -2044,6 +2092,7 @@ pub(super) fn reset_keyboard_composition() {
 /// # Safety
 /// Called by JNI with a valid Java string and JNI call frame.
 #[unsafe(no_mangle)]
+#[expect(clippy::cast_sign_loss, reason = "baseline")]
 pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeIme(
     _env: *mut c_void,
     _class: *mut c_void,
@@ -2129,6 +2178,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeIsInitialized(
 /// # Safety
 /// Must only be called from the JVM on a valid JNI thread with a valid `url` jobject.
 #[unsafe(no_mangle)]
+#[expect(clippy::shadow_unrelated, reason = "baseline")]
 pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeOnDeepLink(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
@@ -2201,6 +2251,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiMediaSession_nativeMediaAction
 /// Must only be called from the JVM on a valid JNI thread.
 #[cfg(feature = "media_session")]
 #[unsafe(no_mangle)]
+#[expect(clippy::cast_sign_loss, reason = "baseline")]
 pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiMediaSession_nativeMediaSeek(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,

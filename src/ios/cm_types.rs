@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! CoreMedia value types with objc2 encodings, for the packages that pass them
 //! to AVFoundation by value.
 
@@ -35,6 +37,7 @@ impl CMTime {
     const FLAGS_VALID: u32 = 1;
     const FLAGS_INFINITE: u32 = 4 | 8;
 
+    #[expect(clippy::cast_possible_wrap, reason = "baseline")]
     pub(crate) fn from_millis(ms: u64) -> Self {
         Self {
             value: ms as i64,
@@ -45,6 +48,12 @@ impl CMTime {
     }
 
     /// Whole milliseconds; 0 for an invalid, infinite or negative time.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "baseline"
+    )]
     pub(crate) fn as_millis(self) -> u64 {
         if self.flags & Self::FLAGS_VALID == 0
             || self.flags & Self::FLAGS_INFINITE != 0

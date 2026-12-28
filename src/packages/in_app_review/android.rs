@@ -1,8 +1,11 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiInAppReview";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_available() -> Result<bool, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -21,6 +24,7 @@ pub fn is_available() -> Result<bool, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn request_review() -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -43,6 +47,7 @@ pub fn request_review() -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_store_listing(app_id: &str) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;

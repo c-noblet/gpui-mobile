@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::ConnectivityStatus;
 
 #[link(name = "SystemConfiguration", kind = "framework")]
 extern "C" {}
 
 /// Check connectivity using SCNetworkReachability (available without extra frameworks).
+#[expect(clippy::cast_possible_truncation, unreachable_pub, reason = "baseline")]
 pub fn check_connectivity() -> ConnectivityStatus {
     unsafe {
         // Create a reachability reference for 0.0.0.0 (general internet connectivity)

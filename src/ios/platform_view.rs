@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! iOS platform view implementation.
 //!
 //! Embeds native iOS `UIView` instances in the GPUI render tree using
@@ -135,6 +137,7 @@ impl IosPlatformView {
     /// Create a UIView with an AVPlayerLayer for video playback; returns the
     /// view and the layer (null without a known `player_id`).
     #[cfg(target_os = "ios")]
+    #[expect(clippy::excessive_nesting, reason = "baseline")]
     unsafe fn create_video_player_view(
         frame: ObjcCGRect,
         params: &PlatformViewParams,
@@ -150,7 +153,7 @@ impl IosPlatformView {
         let black_color: *mut AnyObject = msg_send![class!(UIColor), blackColor];
         let _: () = msg_send![view, setBackgroundColor: black_color];
 
-        #[allow(unused_mut)]
+        #[allow(unused_mut, reason = "baseline")]
         let mut content_layer: *mut AnyObject = std::ptr::null_mut();
         // If a player_id is provided, try to get the AVPlayer and create AVPlayerLayer
         #[cfg(not(feature = "video_player"))]
@@ -233,6 +236,7 @@ impl IosPlatformView {
     /// Create a UIView with AVCaptureVideoPreviewLayer for camera preview;
     /// returns the view and the layer (null without a known `session_id`).
     #[cfg(target_os = "ios")]
+    #[expect(clippy::excessive_nesting, reason = "baseline")]
     unsafe fn create_camera_preview_view(
         frame: ObjcCGRect,
         params: &PlatformViewParams,
@@ -247,7 +251,7 @@ impl IosPlatformView {
         let black_color: *mut AnyObject = msg_send![class!(UIColor), blackColor];
         let _: () = msg_send![view, setBackgroundColor: black_color];
 
-        #[allow(unused_mut)]
+        #[allow(unused_mut, reason = "baseline")]
         let mut content_layer: *mut AnyObject = std::ptr::null_mut();
         // If a session_id is provided, try to get the AVCaptureSession and create preview layer
         #[cfg(not(feature = "camera"))]
@@ -280,6 +284,7 @@ impl IosPlatformView {
 
     /// Returns the raw pointer to the underlying `UIView`.
     #[cfg(target_os = "ios")]
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn native_view_ptr(&self) -> *mut AnyObject {
         *self.native_view.lock().unwrap()
     }
@@ -291,6 +296,7 @@ impl IosPlatformView {
     /// top of everything GPUI draws. Main thread only. The factory calls it
     /// on creation; later calls are no-ops.
     #[cfg(target_os = "ios")]
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn insert_into_window(&self) -> Result<(), String> {
         // Guard against double-insertion.
         if self.inserted.swap(true, Ordering::Relaxed) {
@@ -328,6 +334,7 @@ impl IosPlatformView {
 
     /// Update the native view's frame.
     #[cfg(target_os = "ios")]
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     fn update_native_frame(&self, bounds: &PlatformViewBounds) {
         let view = *self.native_view.lock().unwrap();
         if view.is_null() {
@@ -373,6 +380,7 @@ impl PlatformView for IosPlatformView {
         &self.view_type
     }
 
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     fn set_bounds(&self, bounds: PlatformViewBounds) {
         if self.disposed.load(Ordering::Relaxed) {
             return;
@@ -382,6 +390,7 @@ impl PlatformView for IosPlatformView {
         self.update_native_frame(&bounds);
     }
 
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     fn set_visible(&self, visible: bool) {
         if self.disposed.load(Ordering::Relaxed) {
             return;
@@ -401,6 +410,7 @@ impl PlatformView for IosPlatformView {
         }
     }
 
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     fn set_z_index(&self, z_index: i32) {
         if self.disposed.load(Ordering::Relaxed) {
             return;
@@ -424,6 +434,7 @@ impl PlatformView for IosPlatformView {
         }
     }
 
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     fn dispose(&self) {
         if self.disposed.swap(true, Ordering::Relaxed) {
             return;
@@ -452,6 +463,7 @@ pub struct IosPlatformViewFactory {
 }
 
 impl IosPlatformViewFactory {
+    #[expect(missing_docs, reason = "baseline")]
     pub fn new(view_type: &str) -> Self {
         Self {
             view_type: view_type.to_string(),

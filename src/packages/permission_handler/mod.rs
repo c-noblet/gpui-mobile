@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Runtime permission handling for iOS and Android.
 //!
 //! Provides a cross-platform API for checking, requesting, and managing
@@ -84,18 +86,23 @@ pub enum PermissionStatus {
 }
 
 impl PermissionStatus {
+    #[expect(missing_docs, reason = "baseline")]
     pub fn is_granted(self) -> bool {
         matches!(self, Self::Granted | Self::Limited | Self::Provisional)
     }
+    #[expect(missing_docs, reason = "baseline")]
     pub fn is_denied(self) -> bool {
         matches!(self, Self::Denied)
     }
+    #[expect(missing_docs, reason = "baseline")]
     pub fn is_permanently_denied(self) -> bool {
         matches!(self, Self::PermanentlyDenied)
     }
+    #[expect(missing_docs, reason = "baseline")]
     pub fn is_restricted(self) -> bool {
         matches!(self, Self::Restricted)
     }
+    #[expect(missing_docs, reason = "baseline")]
     pub fn is_limited(self) -> bool {
         matches!(self, Self::Limited)
     }

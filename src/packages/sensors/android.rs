@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{BarometerData, SensorAvailability, SensorData};
 use crate::android::jni as jni_helpers;
 use jni::objects::JValue;
@@ -8,6 +10,7 @@ const TYPE_GYROSCOPE: i32 = 4;
 const TYPE_MAGNETIC_FIELD: i32 = 2;
 const TYPE_PRESSURE: i32 = 6;
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn available_sensors() -> SensorAvailability {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -27,6 +30,7 @@ pub fn available_sensors() -> SensorAvailability {
     .unwrap_or_default()
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn accelerometer() -> Option<SensorData> {
     // Single-shot sensor reads require registering a SensorEventListener via JNI,
     // which involves creating a Java callback object. This is complex with pure JNI.
@@ -36,14 +40,17 @@ pub fn accelerometer() -> Option<SensorData> {
     None
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn gyroscope() -> Option<SensorData> {
     None
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn magnetometer() -> Option<SensorData> {
     None
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn barometer() -> Option<BarometerData> {
     None
 }

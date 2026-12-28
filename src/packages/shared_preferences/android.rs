@@ -1,13 +1,18 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use crate::android::jni::{self as jni_helpers, get_string, JniExt};
 use jni::objects::{JObject, JValue};
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub struct AndroidSharedPreferences;
 
 impl AndroidSharedPreferences {
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn new() -> Self {
         Self
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn get_string(&self, key: &str) -> Option<String> {
         let key = key.to_owned();
         jni_helpers::with_env(|env| {
@@ -34,6 +39,7 @@ impl AndroidSharedPreferences {
         .flatten()
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn set_string(&self, key: &str, value: &str) -> Result<(), String> {
         with_editor(|env, editor| {
             let jkey = env.new_string(key).e()?;
@@ -48,6 +54,7 @@ impl AndroidSharedPreferences {
         })
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn get_int(&self, key: &str) -> Option<i64> {
         let key = key.to_owned();
         jni_helpers::with_env(|env| {
@@ -72,6 +79,7 @@ impl AndroidSharedPreferences {
         .flatten()
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn set_int(&self, key: &str, value: i64) -> Result<(), String> {
         with_editor(|env, editor| {
             let jkey = env.new_string(key).e()?;
@@ -85,6 +93,7 @@ impl AndroidSharedPreferences {
         })
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn get_bool(&self, key: &str) -> Option<bool> {
         let key = key.to_owned();
         jni_helpers::with_env(|env| {
@@ -109,6 +118,7 @@ impl AndroidSharedPreferences {
         .flatten()
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn set_bool(&self, key: &str, value: bool) -> Result<(), String> {
         with_editor(|env, editor| {
             let jkey = env.new_string(key).e()?;
@@ -122,6 +132,7 @@ impl AndroidSharedPreferences {
         })
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn remove(&self, key: &str) -> Result<(), String> {
         with_editor(|env, editor| {
             let jkey = env.new_string(key).e()?;
@@ -135,6 +146,7 @@ impl AndroidSharedPreferences {
         })
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn clear(&self) -> Result<(), String> {
         with_editor(|env, editor| {
             let _ = env.call_method(
@@ -147,6 +159,7 @@ impl AndroidSharedPreferences {
         })
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn contains_key(&self, key: &str) -> bool {
         let key = key.to_owned();
         jni_helpers::with_env(|env| {

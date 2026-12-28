@@ -1,7 +1,10 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::HapticFeedback;
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::{JObject, JValue};
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn vibrate(duration_ms: u32) -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -45,6 +48,7 @@ pub fn vibrate(duration_ms: u32) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn haptic_feedback(feedback: HapticFeedback) -> Result<(), String> {
     // Map to Android HapticFeedbackConstants
     let constant: i32 = match feedback {
@@ -98,6 +102,7 @@ pub fn haptic_feedback(feedback: HapticFeedback) -> Result<(), String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn can_vibrate() -> bool {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;

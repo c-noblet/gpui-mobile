@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Frame demand gated to a vsync source, for hosts that run their own loop
 //! (the Android loops in `android::jni` and `android::host`).
 //!
@@ -104,6 +106,7 @@ impl FramePacer {
     /// posts a vsync callback; later ones ride on it. Demand that arrives an
     /// interval or more after the last frame began is due at once (see the
     /// module docs).
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     pub(crate) fn schedule(&self, now: Instant) {
         if self.posted.get() || self.due.get() || self.fallback_due_at.get().is_some() {
             return;
@@ -189,6 +192,7 @@ mod tests {
 
     /// A vsync pacer that has just drawn a frame at `now`, so the next
     /// demand is inside the interval and waits for a vsync.
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn vsync_pacer_after_frame(now: Instant) -> (FramePacer, Rc<Cell<u32>>) {
         let posts = Rc::new(Cell::new(0));
         let counter = Rc::clone(&posts);

@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::NetworkInfo;
 use std::ffi::CStr;
 
 #[link(name = "SystemConfiguration", kind = "framework")]
 extern "C" {}
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_network_info() -> Result<NetworkInfo, String> {
     let mut info = NetworkInfo::default();
 
@@ -130,6 +133,11 @@ unsafe fn cfstring_from_static(s: &[u8]) -> CFStringRef {
     )
 }
 
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cast_sign_loss,
+    reason = "baseline"
+)]
 unsafe fn cfstring_to_string(cf: CFStringRef) -> Option<String> {
     if cf.is_null() {
         return None;

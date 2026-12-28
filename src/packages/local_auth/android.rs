@@ -1,9 +1,12 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{AuthResult, BiometricType};
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
 const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiLocalAuth";
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_device_supported() -> Result<bool, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -26,6 +29,7 @@ pub fn is_device_supported() -> Result<bool, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn can_authenticate() -> Result<bool, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -48,6 +52,7 @@ pub fn can_authenticate() -> Result<bool, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_available_biometrics() -> Result<Vec<BiometricType>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -86,6 +91,7 @@ pub fn get_available_biometrics() -> Result<Vec<BiometricType>, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn authenticate(reason: &str) -> Result<AuthResult, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;

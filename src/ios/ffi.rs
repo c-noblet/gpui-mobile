@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! FFI (Foreign Function Interface) module for iOS.
 //!
 //! This module exposes C-compatible functions that can be called from
@@ -504,7 +506,7 @@ pub extern "C" fn gpui_ios_handle_open_url(url_ptr: *mut c_void) {
 /// On iOS all UI work happens on the main thread.  The FFI entry points
 /// (`set_app_callback`, `run_app`, `gpui_ios_run_demo`) are only ever
 /// called from the main thread, so interior-mutable access is safe.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, reason = "baseline")]
 struct AppCallbackCell(std::cell::UnsafeCell<Option<Box<dyn FnOnce(&mut App)>>>);
 
 // Safety: only accessed from the iOS main thread.
@@ -563,7 +565,7 @@ where
     set_app_callback(cb);
 }
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, reason = "baseline")]
 fn take_app_callback() -> Option<Box<dyn FnOnce(&mut App)>> {
     APP_CALLBACK
         .get()

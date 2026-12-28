@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Android platform view implementation.
 //!
 //! Embeds native Android `View` instances in the GPUI render tree using
@@ -19,7 +21,7 @@ pub struct AndroidPlatformView {
     view_type: String,
     /// JNI global reference to the Android View object.
     /// 0 means no view (disposed or not yet created).
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "baseline")]
     java_view_ref: std::sync::atomic::AtomicUsize,
     disposed: AtomicBool,
     bounds: std::sync::Mutex<PlatformViewBounds>,
@@ -48,6 +50,7 @@ impl AndroidPlatformView {
     }
 
     /// Create the native Android View via JNI.
+    #[expect(clippy::cast_possible_wrap, clippy::unwrap_used, reason = "baseline")]
     fn create_native_view(&self, params: &PlatformViewParams) -> Result<(), String> {
         use super::jni::{activity, find_app_class, with_env, JniExt};
         use jni::objects::JValue;
@@ -113,6 +116,7 @@ impl AndroidPlatformView {
     }
 
     /// Update the native view's bounds via JNI.
+    #[expect(clippy::cast_possible_wrap, reason = "baseline")]
     fn update_native_bounds(&self, bounds: &PlatformViewBounds) {
         use super::jni::{find_app_class, with_env};
         use jni::objects::JValue;
@@ -142,6 +146,7 @@ impl AndroidPlatformView {
     }
 
     /// Update the native view's visibility via JNI.
+    #[expect(clippy::cast_possible_wrap, reason = "baseline")]
     fn update_native_visibility(&self, visible: bool) {
         use super::jni::{find_app_class, with_env};
         use jni::objects::JValue;
@@ -165,6 +170,7 @@ impl AndroidPlatformView {
     }
 
     /// Remove and dispose the native view via JNI.
+    #[expect(clippy::cast_possible_wrap, reason = "baseline")]
     fn dispose_native_view(&self) {
         use super::jni::{find_app_class, with_env};
         use jni::objects::JValue;
@@ -197,6 +203,7 @@ impl PlatformView for AndroidPlatformView {
         &self.view_type
     }
 
+    #[expect(clippy::unwrap_used, reason = "baseline")]
     fn set_bounds(&self, bounds: PlatformViewBounds) {
         if self.disposed.load(Ordering::Relaxed) {
             return;
@@ -212,6 +219,7 @@ impl PlatformView for AndroidPlatformView {
         self.update_native_visibility(visible);
     }
 
+    #[expect(clippy::cast_possible_wrap, reason = "baseline")]
     fn set_z_index(&self, z_index: i32) {
         if self.disposed.load(Ordering::Relaxed) {
             return;
@@ -259,6 +267,7 @@ pub struct AndroidPlatformViewFactory {
 }
 
 impl AndroidPlatformViewFactory {
+    #[expect(missing_docs, reason = "baseline")]
     pub fn new(view_type: &str) -> Self {
         Self {
             view_type: view_type.to_string(),

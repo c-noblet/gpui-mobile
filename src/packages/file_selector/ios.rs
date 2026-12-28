@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{OpenFileOptions, SaveFileOptions, SelectedFile, TypeGroup};
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
@@ -33,6 +35,7 @@ fn set_export_result_channel() -> Result<request::Request<'static>, String> {
 static REGISTER_DELEGATE: Once = Once::new();
 static mut DELEGATE_CLASS: *const AnyClass = std::ptr::null();
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn delegate_class() -> &'static AnyClass {
     REGISTER_DELEGATE.call_once(|| {
         let superclass = class!(NSObject);
@@ -58,6 +61,7 @@ fn delegate_class() -> &'static AnyClass {
     unsafe { &*DELEGATE_CLASS }
 }
 
+#[expect(clippy::too_many_lines, reason = "baseline")]
 unsafe extern "C" fn did_pick_documents(
     this: *mut AnyObject,
     _: Sel,
@@ -455,6 +459,7 @@ fn url_to_selected_file(url_string: &str) -> SelectedFile {
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, String> {
     let request = set_result_channel()?;
     let options = options.clone();
@@ -478,6 +483,7 @@ pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, Stri
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String> {
     let request = set_result_channel()?;
     let options = options.clone();
@@ -495,6 +501,7 @@ pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String> {
     let request = set_export_result_channel()?;
     let suggested_name = options
@@ -545,6 +552,7 @@ pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_directory_path(_initial_directory: Option<&str>) -> Result<Option<String>, String> {
     let request = set_export_result_channel()?;
     dispatch_to_main(request.token.clone(), move |token| unsafe {

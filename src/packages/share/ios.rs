@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use crate::ios::util::nsstring;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, AnyProtocol, ClassBuilder, Sel};
@@ -10,6 +12,7 @@ use std::sync::OnceLock;
 #[link(name = "LinkPresentation", kind = "framework")]
 extern "C" {}
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn share_text(text: &str, subject: Option<&str>, title: Option<&str>) -> Result<(), String> {
     unsafe {
         let item = if subject.is_none() && title.is_none() {
@@ -37,6 +40,7 @@ struct ItemSource {
 
 const STATE_IVAR: &std::ffi::CStr = c"gpui_share_state";
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn item_source_class() -> &'static AnyClass {
     static CLASS: OnceLock<&'static AnyClass> = OnceLock::new();
     CLASS.get_or_init(|| {
@@ -85,6 +89,7 @@ fn item_source_class() -> &'static AnyClass {
     })
 }
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 unsafe fn state_slot(this: *mut AnyObject) -> *mut *mut c_void {
     let object = &*this;
     object

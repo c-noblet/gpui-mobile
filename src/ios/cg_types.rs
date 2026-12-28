@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Local wrappers for CoreGraphics geometry types with objc2::Encode impls.
 //!
 //! `core-graphics` types (CGRect, CGPoint, CGSize) do not implement
@@ -15,6 +17,7 @@ use objc2::encode::{Encode, Encoding, RefEncode};
 /// Layout: `{ origin: { x: f64, y: f64 }, size: { width: f64, height: f64 } }`
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
+#[expect(unreachable_pub, reason = "baseline")]
 pub struct ObjcCGRect {
     pub x: f64,
     pub y: f64,
@@ -37,7 +40,8 @@ unsafe impl RefEncode for ObjcCGRect {
 }
 
 impl ObjcCGRect {
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "baseline")]
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn from_cg(r: CGRect) -> Self {
         Self {
             x: r.origin.x,
@@ -47,7 +51,8 @@ impl ObjcCGRect {
         }
     }
 
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "baseline")]
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn to_cg(self) -> CGRect {
         CGRect {
             origin: CGPoint {
@@ -61,6 +66,7 @@ impl ObjcCGRect {
         }
     }
 
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn new(x: f64, y: f64, width: f64, height: f64) -> Self {
         Self {
             x,
@@ -82,6 +88,7 @@ impl From<crate::platform_view::PlatformViewBounds> for ObjcCGRect {
 /// objc2-encodable mirror of `core_graphics::geometry::CGPoint`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
+#[expect(unreachable_pub, reason = "baseline")]
 pub struct ObjcCGPoint {
     pub x: f64,
     pub y: f64,
@@ -96,7 +103,8 @@ unsafe impl RefEncode for ObjcCGPoint {
 }
 
 impl ObjcCGPoint {
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "baseline")]
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn to_cg(self) -> CGPoint {
         CGPoint {
             x: self.x,
@@ -110,6 +118,7 @@ impl ObjcCGPoint {
 /// objc2-encodable mirror of `core_graphics::geometry::CGSize`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
+#[expect(unreachable_pub, reason = "baseline")]
 pub struct ObjcCGSize {
     pub width: f64,
     pub height: f64,
@@ -124,7 +133,8 @@ unsafe impl RefEncode for ObjcCGSize {
 }
 
 impl ObjcCGSize {
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "baseline")]
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn to_cg(self) -> CGSize {
         CGSize {
             width: self.width,

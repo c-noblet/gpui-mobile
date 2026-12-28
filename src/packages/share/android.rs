@@ -1,6 +1,9 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::{JObject, JValue};
 
+#[expect(clippy::too_many_lines, unreachable_pub, reason = "baseline")]
 pub fn share_text(text: &str, subject: Option<&str>, title: Option<&str>) -> Result<(), String> {
     let text = text.to_owned();
     let subject = subject.map(|s| s.to_owned());

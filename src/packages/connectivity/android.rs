@@ -1,7 +1,10 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::ConnectivityStatus;
 use crate::android::jni as jni_helpers;
 use jni::objects::JValue;
 
+#[expect(clippy::too_many_lines, unreachable_pub, reason = "baseline")]
 pub fn check_connectivity() -> ConnectivityStatus {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;

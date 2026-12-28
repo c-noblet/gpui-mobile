@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{AuthResult, BiometricType};
 use objc2::runtime::{AnyObject, Bool};
 use objc2::{class, msg_send};
@@ -26,6 +28,7 @@ unsafe fn create_la_context() -> *mut AnyObject {
     context
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_device_supported() -> Result<bool, String> {
     unsafe {
         let context = create_la_context();
@@ -49,6 +52,7 @@ pub fn is_device_supported() -> Result<bool, String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn can_authenticate() -> Result<bool, String> {
     unsafe {
         let context = create_la_context();
@@ -67,6 +71,7 @@ pub fn can_authenticate() -> Result<bool, String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_available_biometrics() -> Result<Vec<BiometricType>, String> {
     unsafe {
         let context = create_la_context();
@@ -95,6 +100,7 @@ pub fn get_available_biometrics() -> Result<Vec<BiometricType>, String> {
     }
 }
 
+#[expect(clippy::too_many_lines, unreachable_pub, reason = "baseline")]
 pub fn authenticate(reason: &str) -> Result<AuthResult, String> {
     unsafe {
         let context = create_la_context();

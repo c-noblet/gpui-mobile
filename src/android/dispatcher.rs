@@ -32,7 +32,7 @@
 //! `AndroidDispatcher` implements `gpui::PlatformDispatcher` so it can be
 //! used to construct `BackgroundExecutor` and `ForegroundExecutor` instances.
 
-#![allow(unsafe_code)]
+#![allow(unsafe_code, reason = "baseline")]
 
 use std::{
     collections::VecDeque,
@@ -77,6 +77,7 @@ struct ThreadPool {
 }
 
 impl ThreadPool {
+    #[expect(clippy::excessive_nesting, reason = "baseline")]
     fn new(threads: usize) -> Self {
         let (sender, receiver) = std::sync::mpsc::channel::<BoxedTask>();
         let receiver = Arc::new(Mutex::new(receiver));
@@ -259,6 +260,7 @@ impl AndroidDispatcher {
     }
 
     /// Enqueue a task on the **background** thread-pool after `delay`.
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     pub fn dispatch_after<F>(&self, delay: Duration, f: F)
     where
         F: FnOnce() + Send + 'static,
@@ -355,6 +357,7 @@ impl Drop for AndroidDispatcher {
 }
 
 impl Default for AndroidDispatcher {
+    #[expect(clippy::panic, reason = "baseline")]
     fn default() -> Self {
         panic!(
             "AndroidDispatcher must be constructed via `AndroidDispatcher::new()` \
@@ -386,6 +389,7 @@ impl PlatformDispatcher for AndroidDispatcher {
         }));
     }
 
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn dispatch_after(&self, duration: Duration, runnable: RunnableVariant) {
         if self.shutdown.load(Ordering::Relaxed) {
             return;

@@ -1,6 +1,10 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use std::sync::{mpsc, Arc, Mutex};
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub type PickerResult = Result<Vec<String>, String>;
+#[expect(unreachable_pub, reason = "baseline")]
 pub struct Slot(Mutex<bool>);
 struct State {
     claimed: bool,
@@ -9,8 +13,10 @@ struct State {
     sender: Option<mpsc::Sender<PickerResult>>,
 }
 #[derive(Clone)]
+#[expect(unreachable_pub, reason = "baseline")]
 pub struct Token(Arc<Mutex<State>>);
 impl Token {
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn finish_incomplete_dismissal(&self, result: PickerResult) {
         let owns_paths = self.0.lock().map(|state| state.owns_paths).unwrap_or(true);
         if owns_paths {
@@ -22,20 +28,24 @@ impl Token {
             self.finish(result);
         }
     }
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn discard_owned(&self, paths: &[String]) {
         if self.0.lock().map(|state| state.owns_paths).unwrap_or(false) {
             discard(paths);
         }
     }
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn is_open(&self) -> bool {
         self.0
             .lock()
             .map(|state| state.sender.is_some())
             .unwrap_or(false)
     }
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn is_dismissing(&self) -> bool {
         self.0.lock().map(|state| state.dismissing).unwrap_or(false)
     }
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn begin_dismissal(&self) -> bool {
         let Ok(mut state) = self.0.lock() else {
             return false;
@@ -47,6 +57,7 @@ impl Token {
         true
     }
     // Claim before importing. Duplicate/stale callbacks must not create files.
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn claim(&self) -> bool {
         let Ok(mut state) = self.0.lock() else {
             return false;
@@ -57,6 +68,7 @@ impl Token {
         state.claimed = true;
         true
     }
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn finish(&self, result: PickerResult) {
         // Publish while holding the same lock Request::drop acquires before
         // draining. Otherwise a send can race between its drain and receiver drop.
@@ -74,6 +86,7 @@ impl Token {
 }
 
 // Only request-owned private import paths may be passed here.
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn discard(paths: &[String]) {
     for path in paths {
         let _ = std::fs::remove_file(path);
@@ -82,14 +95,18 @@ pub fn discard(paths: &[String]) {
         }
     }
 }
+#[expect(unreachable_pub, reason = "baseline")]
 pub struct Imports(Vec<String>);
 impl Imports {
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn new() -> Self {
         Self(Vec::new())
     }
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn push(&mut self, path: String) {
         self.0.push(path);
     }
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn take(mut self) -> Vec<String> {
         std::mem::take(&mut self.0)
     }
@@ -100,12 +117,15 @@ impl Drop for Imports {
     }
 }
 impl Slot {
+    #[expect(unreachable_pub, reason = "baseline")]
     pub const fn new() -> Self {
         Self(Mutex::new(false))
     }
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn begin(&self) -> Result<Request<'_>, String> {
         self.begin_with_ownership(true)
     }
+    #[expect(unreachable_pub, reason = "baseline")]
     pub fn begin_export(&self) -> Result<Request<'_>, String> {
         self.begin_with_ownership(false)
     }
@@ -128,6 +148,7 @@ impl Slot {
         })
     }
 }
+#[expect(unreachable_pub, reason = "baseline")]
 pub struct Request<'a> {
     slot: &'a Slot,
     pub receiver: mpsc::Receiver<PickerResult>,
@@ -206,6 +227,7 @@ mod tests {
         assert!(!root.exists());
     }
     #[test]
+    #[expect(clippy::shadow_unrelated, reason = "baseline")]
     fn abandoned_export_never_deletes_the_destination() {
         let root =
             std::env::temp_dir().join(format!("gpui-export-request-test-{}", std::process::id()));

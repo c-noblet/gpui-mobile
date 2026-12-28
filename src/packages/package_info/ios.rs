@@ -1,8 +1,11 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::PackageInfo;
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 use std::ffi::CStr;
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_package_info() -> Result<PackageInfo, String> {
     unsafe {
         let bundle: *mut AnyObject = msg_send![class!(NSBundle), mainBundle];

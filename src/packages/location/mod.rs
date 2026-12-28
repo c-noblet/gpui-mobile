@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Location services for GPS/network position.
 //!
 //! Provides a cross-platform location API backed by:
@@ -13,6 +15,7 @@ mod ios;
 
 /// GPS position data.
 #[derive(Debug, Clone, Copy)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct Position {
     pub latitude: f64,
     pub longitude: f64,
@@ -27,6 +30,7 @@ pub struct Position {
 
 /// Location accuracy setting.
 #[derive(Debug, Clone, Copy, Default)]
+#[expect(missing_docs, reason = "baseline")]
 pub enum LocationAccuracy {
     Lowest,
     Low,
@@ -39,6 +43,7 @@ pub enum LocationAccuracy {
 
 /// Location settings for requests.
 #[derive(Debug, Clone)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct LocationSettings {
     pub accuracy: LocationAccuracy,
     pub distance_filter: f64, // meters, minimum displacement to report
@@ -70,7 +75,7 @@ pub fn is_location_service_enabled() -> Result<bool, String> {
 }
 
 /// Get the current position (one-shot).
-#[allow(unused_variables)]
+#[allow(unused_variables, reason = "baseline")]
 pub fn get_current_position(settings: &LocationSettings) -> Result<Position, String> {
     #[cfg(target_os = "ios")]
     {

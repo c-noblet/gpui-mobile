@@ -1,6 +1,9 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn launch_url(url: &str) -> Result<bool, String> {
     unsafe {
         let nsurl = nsurl_from_str(url)?;
@@ -13,6 +16,7 @@ pub fn launch_url(url: &str) -> Result<bool, String> {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn can_launch_url(url: &str) -> Result<bool, String> {
     unsafe {
         let nsurl = nsurl_from_str(url)?;

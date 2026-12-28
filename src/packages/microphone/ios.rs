@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{AudioFormat, Recording, RecordingConfig};
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
@@ -16,11 +18,19 @@ unsafe impl Send for RecorderState {}
 
 static STATE: Mutex<Option<RecorderState>> = Mutex::new(None);
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_available() -> bool {
     // AVAudioRecorder is available on all iOS versions we support
     true
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::too_many_lines,
+    clippy::unwrap_used,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn start_recording(config: &RecordingConfig) -> Result<String, String> {
     let mut guard = STATE.lock().unwrap();
     if guard.is_some() {
@@ -124,6 +134,12 @@ pub fn start_recording(config: &RecordingConfig) -> Result<String, String> {
     }
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::unwrap_used,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn stop_recording() -> Result<Recording, String> {
     let mut guard = STATE.lock().unwrap();
     let state = guard.take().ok_or("Not recording")?;
@@ -147,6 +163,7 @@ pub fn stop_recording() -> Result<Recording, String> {
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn is_recording() -> bool {
     let guard = STATE.lock().unwrap();
     if let Some(state) = guard.as_ref() {
@@ -156,6 +173,7 @@ pub fn is_recording() -> bool {
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn pause_recording() -> Result<(), String> {
     let guard = STATE.lock().unwrap();
     let state = guard.as_ref().ok_or("Not recording")?;
@@ -165,6 +183,7 @@ pub fn pause_recording() -> Result<(), String> {
     Ok(())
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn resume_recording() -> Result<(), String> {
     let guard = STATE.lock().unwrap();
     let state = guard.as_ref().ok_or("Not recording")?;
@@ -178,6 +197,7 @@ pub fn resume_recording() -> Result<(), String> {
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn get_amplitude() -> Result<f64, String> {
     let guard = STATE.lock().unwrap();
     let state = guard.as_ref().ok_or("Not recording")?;

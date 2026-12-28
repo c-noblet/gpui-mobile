@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::{
     CameraDescription, CameraHandle, CameraLensDirection, CapturedImage, ExposureMode, FlashMode,
     FocusMode, RecordedVideo, ResolutionPreset,
@@ -32,6 +34,7 @@ unsafe impl Send for SessionState {}
 static SESSIONS: Mutex<Option<HashMap<usize, SessionState>>> = Mutex::new(None);
 static mut NEXT_ID: usize = 1;
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn sessions() -> std::sync::MutexGuard<'static, Option<HashMap<usize, SessionState>>> {
     let mut guard = SESSIONS.lock().unwrap();
     if guard.is_none() {
@@ -40,6 +43,7 @@ fn sessions() -> std::sync::MutexGuard<'static, Option<HashMap<usize, SessionSta
     guard
 }
 
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn next_id() -> usize {
     unsafe {
         let id = NEXT_ID;
@@ -49,6 +53,7 @@ fn next_id() -> usize {
 }
 
 /// Get the raw AVCaptureSession pointer for a given session ID.
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_session_ptr(id: usize) -> Option<*mut AnyObject> {
     let guard = sessions();
     guard
@@ -63,6 +68,7 @@ static PHOTO_RESULT: Mutex<Option<mpsc::Sender<Result<CapturedImage, String>>>> 
 static REGISTER_PHOTO_DELEGATE: Once = Once::new();
 static mut PHOTO_DELEGATE_CLASS: *const AnyClass = std::ptr::null();
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn photo_delegate_class() -> &'static AnyClass {
     REGISTER_PHOTO_DELEGATE.call_once(|| {
         let superclass = class!(NSObject);
@@ -88,6 +94,11 @@ fn photo_delegate_class() -> &'static AnyClass {
     unsafe { &*PHOTO_DELEGATE_CLASS }
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::unwrap_used,
+    reason = "baseline"
+)]
 extern "C" fn photo_did_finish(
     _this: *mut AnyObject,
     _sel: Sel,
@@ -162,6 +173,7 @@ static VIDEO_RESULT: Mutex<Option<mpsc::Sender<Result<RecordedVideo, String>>>> 
 static REGISTER_VIDEO_DELEGATE: Once = Once::new();
 static mut VIDEO_DELEGATE_CLASS: *const AnyClass = std::ptr::null();
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 fn video_delegate_class() -> &'static AnyClass {
     REGISTER_VIDEO_DELEGATE.call_once(|| {
         let superclass = class!(NSObject);
@@ -188,6 +200,7 @@ fn video_delegate_class() -> &'static AnyClass {
     unsafe { &*VIDEO_DELEGATE_CLASS }
 }
 
+#[expect(clippy::unwrap_used, reason = "baseline")]
 extern "C" fn video_did_finish(
     _this: *mut AnyObject,
     _sel: Sel,
@@ -289,6 +302,7 @@ unsafe fn find_device_by_name(name: &str) -> *mut AnyObject {
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
+#[expect(clippy::shadow_unrelated, unreachable_pub, reason = "baseline")]
 pub fn available_cameras() -> Result<Vec<CameraDescription>, String> {
     unsafe {
         // AVCaptureDeviceType is an NSString typedef, not an ObjC class.
@@ -353,6 +367,12 @@ pub fn available_cameras() -> Result<Vec<CameraDescription>, String> {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    clippy::unwrap_used,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn create_camera(
     camera: &CameraDescription,
     resolution: ResolutionPreset,
@@ -466,6 +486,7 @@ pub fn create_camera(
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn stop_preview_session(handle: &CameraHandle) -> Result<(), String> {
     unsafe {
         let mut guard = sessions();
@@ -480,6 +501,7 @@ pub fn stop_preview_session(handle: &CameraHandle) -> Result<(), String> {
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn take_picture(handle: &CameraHandle) -> Result<CapturedImage, String> {
     let (tx, rx) = mpsc::channel();
     *PHOTO_RESULT.lock().unwrap() = Some(tx);
@@ -515,6 +537,7 @@ pub fn take_picture(handle: &CameraHandle) -> Result<CapturedImage, String> {
         .map_err(|_| "Photo capture channel closed".to_string())?
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn start_video_recording(handle: &CameraHandle) -> Result<(), String> {
     unsafe {
         let guard = sessions();
@@ -554,6 +577,7 @@ pub fn start_video_recording(handle: &CameraHandle) -> Result<(), String> {
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn stop_video_recording(handle: &CameraHandle) -> Result<RecordedVideo, String> {
     let (tx, rx) = mpsc::channel();
     *VIDEO_RESULT.lock().unwrap() = Some(tx);
@@ -577,6 +601,7 @@ pub fn stop_video_recording(handle: &CameraHandle) -> Result<RecordedVideo, Stri
         .map_err(|_| "Video recording channel closed".to_string())?
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn set_flash_mode(handle: &CameraHandle, mode: FlashMode) -> Result<(), String> {
     unsafe {
         let guard = sessions();
@@ -625,6 +650,7 @@ pub fn set_flash_mode(handle: &CameraHandle, mode: FlashMode) -> Result<(), Stri
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn set_focus_mode(handle: &CameraHandle, mode: FocusMode) -> Result<(), String> {
     unsafe {
         let guard = sessions();
@@ -658,6 +684,7 @@ pub fn set_focus_mode(handle: &CameraHandle, mode: FocusMode) -> Result<(), Stri
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn set_exposure_mode(handle: &CameraHandle, mode: ExposureMode) -> Result<(), String> {
     unsafe {
         let guard = sessions();
@@ -691,11 +718,13 @@ pub fn set_exposure_mode(handle: &CameraHandle, mode: ExposureMode) -> Result<()
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn get_min_zoom(_handle: &CameraHandle) -> Result<f64, String> {
     // AVCaptureDevice minimum zoom is always 1.0
     Ok(1.0)
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn get_max_zoom(handle: &CameraHandle) -> Result<f64, String> {
     unsafe {
         let guard = sessions();
@@ -710,6 +739,7 @@ pub fn get_max_zoom(handle: &CameraHandle) -> Result<f64, String> {
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn set_zoom(handle: &CameraHandle, zoom: f64) -> Result<(), String> {
     unsafe {
         let guard = sessions();
@@ -736,6 +766,7 @@ pub fn set_zoom(handle: &CameraHandle, zoom: f64) -> Result<(), String> {
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn set_camera(handle: &CameraHandle, camera: &CameraDescription) -> Result<(), String> {
     unsafe {
         let new_device = find_device_by_name(&camera.name);
@@ -789,6 +820,7 @@ pub fn set_camera(handle: &CameraHandle, camera: &CameraDescription) -> Result<(
     }
 }
 
+#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn dispose(handle: CameraHandle) -> Result<(), String> {
     let state = {
         let mut guard = sessions();

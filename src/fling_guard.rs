@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Keeps a touch that lands during a fling from inheriting the fling's axis.
 //!
 //! GPUI's touch recognizer stops scroll momentum when a new contact begins
@@ -83,6 +85,7 @@ impl FlingGuard {
         self.relay_at(event, Instant::now(), next_id, &mut emit);
     }
 
+    #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
     fn relay_at(
         &mut self,
         event: TouchEvent,
@@ -155,6 +158,11 @@ mod tests {
 
     /// Relays `events` at `now`, returning what reached GPUI as
     /// `(id, phase, position)`.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::shadow_unrelated,
+        reason = "baseline"
+    )]
     fn relay_all(
         guard: &mut FlingGuard,
         now: Instant,
@@ -312,6 +320,12 @@ mod tests {
     /// contact that catches a fling as a touch drag, so a control that claims
     /// drags (a scrollbar thumb) cannot be grabbed while its content coasts.
     #[gpui::test]
+    #[expect(
+        clippy::arithmetic_side_effects,
+        clippy::shadow_unrelated,
+        clippy::too_many_lines,
+        reason = "baseline"
+    )]
     fn a_contact_that_lands_on_a_fling_is_still_offered_as_a_drag(cx: &mut gpui::TestAppContext) {
         use gpui::{
             canvas, div, Context, IntoElement, ParentElement, Render, Styled, TouchDragEvent,
@@ -328,6 +342,7 @@ mod tests {
         const THUMB_LEFT: Pixels = px(90.);
 
         impl Render for DragClaimer {
+            #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 let claimed = self.claimed.clone();
                 div().size_full().child(

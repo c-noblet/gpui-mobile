@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::*;
 use objc2::runtime::{AnyObject, Bool};
 use objc2::{class, msg_send};
@@ -39,6 +41,7 @@ use crate::ios::util::nsstring;
 
 // ── Check permission ────────────────────────────────────────────────────────
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn check_permission(permission: Permission) -> Result<PermissionStatus, String> {
     unsafe {
         match permission {
@@ -197,6 +200,7 @@ unsafe fn check_tracking_authorization() -> Result<PermissionStatus, String> {
 
 // ── Request permission ──────────────────────────────────────────────────────
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn request_permission(permission: Permission) -> Result<PermissionStatus, String> {
     // First check current status
     let current = check_permission(permission)?;
@@ -420,6 +424,7 @@ unsafe fn request_tracking_authorization() -> Result<PermissionStatus, String> {
 
 // ── Batch request ───────────────────────────────────────────────────────────
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn request_permissions(
     permissions: &[Permission],
 ) -> Result<Vec<(Permission, PermissionStatus)>, String> {
@@ -433,6 +438,7 @@ pub fn request_permissions(
 
 // ── Service status ──────────────────────────────────────────────────────────
 
+#[expect(clippy::wildcard_enum_match_arm, unreachable_pub, reason = "baseline")]
 pub fn service_status(permission: Permission) -> Result<ServiceStatus, String> {
     unsafe {
         match permission {
@@ -455,6 +461,7 @@ pub fn service_status(permission: Permission) -> Result<ServiceStatus, String> {
 
 // ── Open app settings ───────────────────────────────────────────────────────
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_app_settings() -> Result<bool, String> {
     unsafe {
         let url_string = nsstring("app-settings:");

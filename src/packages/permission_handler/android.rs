@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use super::*;
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
@@ -32,6 +34,7 @@ fn permission_to_android_string(permission: Permission) -> &'static str {
     }
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn check_permission(permission: Permission) -> Result<PermissionStatus, String> {
     let perm_string = permission_to_android_string(permission);
     if perm_string.is_empty() {
@@ -60,6 +63,7 @@ pub fn check_permission(permission: Permission) -> Result<PermissionStatus, Stri
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn request_permission(permission: Permission) -> Result<PermissionStatus, String> {
     let perm_string = permission_to_android_string(permission);
     if perm_string.is_empty() {
@@ -88,6 +92,7 @@ pub fn request_permission(permission: Permission) -> Result<PermissionStatus, St
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn request_permissions(
     permissions: &[Permission],
 ) -> Result<Vec<(Permission, PermissionStatus)>, String> {
@@ -142,6 +147,7 @@ pub fn request_permissions(
     })
 }
 
+#[expect(clippy::wildcard_enum_match_arm, unreachable_pub, reason = "baseline")]
 pub fn service_status(permission: Permission) -> Result<ServiceStatus, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -176,6 +182,7 @@ pub fn service_status(permission: Permission) -> Result<ServiceStatus, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_app_settings() -> Result<bool, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
@@ -198,6 +205,7 @@ pub fn open_app_settings() -> Result<bool, String> {
     })
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn should_show_request_rationale(permission: Permission) -> Result<bool, String> {
     let perm_string = permission_to_android_string(permission);
     if perm_string.is_empty() {

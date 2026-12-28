@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Contacts access for reading the device address book.
 //!
 //! Provides a cross-platform contacts API backed by:
@@ -13,6 +15,7 @@ mod ios;
 
 /// A phone number entry.
 #[derive(Debug, Clone)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct PhoneNumber {
     pub number: String,
     /// Label such as "mobile", "home", "work".
@@ -21,6 +24,7 @@ pub struct PhoneNumber {
 
 /// An email entry.
 #[derive(Debug, Clone)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct EmailAddress {
     pub address: String,
     /// Label such as "home", "work".

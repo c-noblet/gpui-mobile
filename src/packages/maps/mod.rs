@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Embedded maps for Android and iOS.
 //!
 //! Provides a cross-platform embedded map view backed by:
@@ -21,6 +23,7 @@ use std::sync::Arc;
 
 /// Geographic coordinate.
 #[derive(Debug, Clone, Copy)]
+#[expect(missing_docs, reason = "baseline")]
 pub struct LatLng {
     pub latitude: f64,
     pub longitude: f64,

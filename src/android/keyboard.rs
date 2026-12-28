@@ -21,154 +21,783 @@ use gpui::{DispatchEventResult, KeyDownEvent, Keystroke, Modifiers, PlatformInpu
 // ── Android meta-state flags (from <android/input.h>) ────────────────────────
 
 /// No meta keys pressed.
-#[allow(dead_code)]
+#[allow(dead_code, reason = "baseline")]
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub const AMETA_NONE: i32 = 0;
 /// Shift key is pressed.
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub const AMETA_SHIFT_ON: i32 = 0x01;
 /// Alt key is pressed.
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub const AMETA_ALT_ON: i32 = 0x02;
 /// Ctrl key is pressed.
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub const AMETA_CTRL_ON: i32 = 0x1000;
 /// Meta (Windows/Command) key is pressed.
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub const AMETA_META_ON: i32 = 0x10000;
 /// Caps Lock is on.
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub const AMETA_CAPS_LOCK_ON: i32 = 0x100000;
 /// Function key is pressed.
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub const AMETA_FUNCTION_ON: i32 = 0x08;
 
 // ── Android key codes (from <android/keycodes.h>) ────────────────────────────
 // Only the subset GPUI cares about is listed here.
 
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_UNKNOWN: i32 = 0;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(dead_code, unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_SOFT_LEFT: i32 = 1;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(dead_code, unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_SOFT_RIGHT: i32 = 2;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_HOME: i32 = 3;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_BACK: i32 = 4;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_0: i32 = 7;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_1: i32 = 8;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_2: i32 = 9;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_3: i32 = 10;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_4: i32 = 11;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_5: i32 = 12;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_6: i32 = 13;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_7: i32 = 14;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_8: i32 = 15;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_9: i32 = 16;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_STAR: i32 = 17;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_POUND: i32 = 18;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_DPAD_UP: i32 = 19;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_DPAD_DOWN: i32 = 20;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_DPAD_LEFT: i32 = 21;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_DPAD_RIGHT: i32 = 22;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_DPAD_CENTER: i32 = 23;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_A: i32 = 29;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_B: i32 = 30;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_C: i32 = 31;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_D: i32 = 32;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_E: i32 = 33;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F: i32 = 34;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_G: i32 = 35;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_H: i32 = 36;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_I: i32 = 37;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_J: i32 = 38;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_K: i32 = 39;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_L: i32 = 40;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_M: i32 = 41;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_N: i32 = 42;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_O: i32 = 43;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_P: i32 = 44;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_Q: i32 = 45;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_R: i32 = 46;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_S: i32 = 47;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_T: i32 = 48;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_U: i32 = 49;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_V: i32 = 50;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_W: i32 = 51;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_X: i32 = 52;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_Y: i32 = 53;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_Z: i32 = 54;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_COMMA: i32 = 55;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_PERIOD: i32 = 56;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_ALT_LEFT: i32 = 57;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_ALT_RIGHT: i32 = 58;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_SHIFT_LEFT: i32 = 59;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_SHIFT_RIGHT: i32 = 60;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_TAB: i32 = 61;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_SPACE: i32 = 62;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_ENTER: i32 = 66;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_DEL: i32 = 67; // Backspace
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_GRAVE: i32 = 68;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_MINUS: i32 = 69;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_EQUALS: i32 = 70;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_LEFT_BRACKET: i32 = 71;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_RIGHT_BRACKET: i32 = 72;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_BACKSLASH: i32 = 73;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_SEMICOLON: i32 = 74;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_APOSTROPHE: i32 = 75;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_SLASH: i32 = 76;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_AT: i32 = 77;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_ESCAPE: i32 = 111;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_FORWARD_DEL: i32 = 112; // Delete
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_CTRL_LEFT: i32 = 113;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_CTRL_RIGHT: i32 = 114;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_CAPS_LOCK: i32 = 115;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_SCROLL_LOCK: i32 = 116;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_META_LEFT: i32 = 117;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_META_RIGHT: i32 = 118;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_FUNCTION: i32 = 119;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_SYSRQ: i32 = 120;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_BREAK: i32 = 121;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_MOVE_HOME: i32 = 122;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_MOVE_END: i32 = 123;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_INSERT: i32 = 124;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_PAGE_UP: i32 = 92;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_PAGE_DOWN: i32 = 93;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F1: i32 = 131;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F2: i32 = 132;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F3: i32 = 133;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F4: i32 = 134;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F5: i32 = 135;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F6: i32 = 136;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F7: i32 = 137;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F8: i32 = 138;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F9: i32 = 139;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F10: i32 = 140;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F11: i32 = 141;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_F12: i32 = 142;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUM_LOCK: i32 = 143;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_0: i32 = 144;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_1: i32 = 145;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_2: i32 = 146;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_3: i32 = 147;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_4: i32 = 148;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_5: i32 = 149;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_6: i32 = 150;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_7: i32 = 151;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_8: i32 = 152;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_9: i32 = 153;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_DIVIDE: i32 = 154;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_MULTIPLY: i32 = 155;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_SUBTRACT: i32 = 156;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_ADD: i32 = 157;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_DOT: i32 = 158;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_NUMPAD_ENTER: i32 = 160;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_VOLUME_UP: i32 = 24;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_VOLUME_DOWN: i32 = 25;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_VOLUME_MUTE: i32 = 164;
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
+#[cfg_attr(target_os = "android", expect(missing_docs, reason = "baseline"))]
 pub const AKEYCODE_MENU: i32 = 82;
 
 // ── Android key actions ──────────────────────────────────────────────────────
 
 /// `AKEY_EVENT_ACTION_DOWN`
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(dead_code, unreachable_pub, reason = "baseline")
+)]
 pub const AKEY_EVENT_ACTION_DOWN: i32 = 0;
 /// `AKEY_EVENT_ACTION_UP`
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(dead_code, unreachable_pub, reason = "baseline")
+)]
 pub const AKEY_EVENT_ACTION_UP: i32 = 1;
 /// `AKEY_EVENT_ACTION_MULTIPLE` — used for character repeat.
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(dead_code, unreachable_pub, reason = "baseline")
+)]
 pub const AKEY_EVENT_ACTION_MULTIPLE: i32 = 2;
 
 // ── Conversion helpers ───────────────────────────────────────────────────────
 
 /// Convert an Android `meta_state` bitmask to GPUI [`Modifiers`].
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub fn android_meta_to_modifiers(meta_state: i32) -> Modifiers {
     Modifiers {
         control: meta_state & AMETA_CTRL_ON != 0,
@@ -180,6 +809,10 @@ pub fn android_meta_to_modifiers(meta_state: i32) -> Modifiers {
 }
 
 /// Check whether Caps Lock is active from a meta-state bitmask.
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub fn android_meta_caps_lock(meta_state: i32) -> bool {
     meta_state & AMETA_CAPS_LOCK_ON != 0
 }
@@ -188,6 +821,11 @@ pub fn android_meta_caps_lock(meta_state: i32) -> bool {
 ///
 /// Returns `None` for key codes that should be ignored (e.g. pure modifier
 /// keys, volume buttons, etc.).
+#[expect(clippy::too_many_lines, reason = "baseline")]
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub fn android_keycode_to_key(key_code: i32) -> Option<String> {
     let key = match key_code {
         // Letters
@@ -320,6 +958,11 @@ pub fn android_keycode_to_key(key_code: i32) -> Option<String> {
 ///
 /// `unicode_char` — the Unicode character produced by the key event
 /// (from `AKeyEvent_getUnicodeChar()` or similar JNI call). Pass `0` if none.
+#[expect(clippy::unwrap_used, reason = "baseline")]
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub fn android_key_to_keystroke(
     key_code: i32,
     meta_state: i32,
@@ -356,6 +999,10 @@ pub fn android_key_to_keystroke(
 /// Software keyboards on Android deliver text as strings rather than
 /// individual key events.  This helper creates a keystroke for a single
 /// character.
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub fn character_to_keystroke(c: char) -> Keystroke {
     Keystroke {
         modifiers: Modifiers::default(),
@@ -376,6 +1023,10 @@ pub(crate) fn backspaces_without_text(text: Option<&str>, before: usize) -> usiz
 }
 
 /// Create a backspace [`Keystroke`].
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub fn backspace_keystroke() -> Keystroke {
     Keystroke {
         modifiers: Modifiers::default(),
@@ -406,6 +1057,11 @@ pub(super) fn press_done(input: &mut dyn FnMut(PlatformInput) -> DispatchEventRe
 
 /// Android offers deletion in either UTF-16 units or Unicode code points.
 /// Round UTF-16 endpoints outwards so a surrogate pair is never split.
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::unwrap_used,
+    reason = "baseline"
+)]
 pub(super) fn deletion_range(
     text: &str,
     selection: std::ops::Range<usize>,
@@ -504,12 +1160,20 @@ fn editor_action(action: gpui::TextInputAction) -> i32 {
 ///
 /// Analogous to `LinuxKeyboardLayout` in `gpui_linux`.
 #[derive(Clone, Debug)]
+#[cfg_attr(
+    not(target_os = "android"),
+    expect(unreachable_pub, reason = "baseline")
+)]
 pub struct AndroidKeyboardLayout {
     name: String,
 }
 
 impl AndroidKeyboardLayout {
     /// Create a new keyboard layout with the given name.
+    #[cfg_attr(
+        not(target_os = "android"),
+        expect(unreachable_pub, reason = "baseline")
+    )]
     pub fn new(name: impl Into<String>) -> Self {
         Self { name: name.into() }
     }

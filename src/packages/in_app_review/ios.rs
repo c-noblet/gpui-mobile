@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 use std::ffi::CString;
@@ -5,11 +7,13 @@ use std::ffi::CString;
 #[link(name = "StoreKit", kind = "framework")]
 extern "C" {}
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn is_available() -> Result<bool, String> {
     // SKStoreReviewController is available on all supported iOS versions (10.3+).
     Ok(true)
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn request_review() -> Result<(), String> {
     unsafe {
         let cls = class!(SKStoreReviewController);
@@ -18,6 +22,7 @@ pub fn request_review() -> Result<(), String> {
     Ok(())
 }
 
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn open_store_listing(app_id: &str) -> Result<(), String> {
     unsafe {
         let url_str = format!("https://apps.apple.com/app/id{}", app_id);

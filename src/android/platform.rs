@@ -79,14 +79,17 @@ pub struct AndroidClipboard {
 }
 
 impl AndroidClipboard {
+    #[expect(missing_docs, reason = "baseline")]
     pub fn read(&self) -> Option<String> {
         self.contents.clone()
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn write(&mut self, text: String) {
         self.contents = Some(text);
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn clear(&mut self) {
         self.contents = None;
     }
@@ -103,6 +106,7 @@ pub struct AndroidCredentialStore {
 }
 
 impl AndroidCredentialStore {
+    #[expect(missing_docs, reason = "baseline")]
     pub fn write(&mut self, service: &str, username: &str, password: &[u8]) -> Result<()> {
         self.store.insert(
             (service.to_string(), username.to_string()),
@@ -111,6 +115,7 @@ impl AndroidCredentialStore {
         Ok(())
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn read(&self, service: &str, username: &str) -> Result<Option<Vec<u8>>> {
         Ok(self
             .store
@@ -118,6 +123,7 @@ impl AndroidCredentialStore {
             .cloned())
     }
 
+    #[expect(missing_docs, reason = "baseline")]
     pub fn delete(&mut self, service: &str, username: &str) -> Result<()> {
         self.store
             .remove(&(service.to_string(), username.to_string()));
@@ -210,6 +216,7 @@ pub struct AndroidPlatform {
 ///
 /// Returns `false` for COLR-only fonts (v0 or v1), SVG-only fonts, or if the
 /// file is too small / malformed to parse the table directory.
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn font_has_cbdt_tables(data: &[u8]) -> bool {
     // Minimum size: 12-byte offset table header.
     if data.len() < 12 {
@@ -296,6 +303,7 @@ impl AndroidPlatform {
     ///
     /// Panics if called from a thread that is not the Android main thread
     /// (i.e. `ALooper_forThread()` returns null) — unless `headless` is `true`.
+    #[expect(clippy::excessive_nesting, clippy::too_many_lines, reason = "baseline")]
     pub fn new(headless: bool) -> Self {
         crate::android::init_logger();
 
@@ -568,6 +576,7 @@ impl AndroidPlatform {
     ///
     /// Sets the `should_quit` flag; the main loop will exit on the next tick.
     /// Invokes the registered quit callback before returning.
+    #[expect(clippy::unnecessary_map_or, reason = "baseline")]
     pub fn quit(&self) {
         log::info!("AndroidPlatform::quit");
         // GPUI may defer shutdown while its App is borrowed. Take the callback
@@ -944,7 +953,7 @@ impl AndroidPlatform {
     /// - 6 = THERMAL_STATUS_SHUTDOWN
     ///
     /// Returns -1 on failure (JNI unavailable, API < 29, etc.).
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "baseline")]
     fn query_thermal_status_via_jni(&self) -> i32 {
         use crate::android::jni as jni_helpers;
         use jni::objects::JValue;
@@ -1450,6 +1459,7 @@ impl PlatformKeyboardMapper for AndroidKeyboardMapper {
 pub struct SharedPlatform(pub Arc<AndroidPlatform>);
 
 impl SharedPlatform {
+    #[expect(missing_docs, reason = "baseline")]
     pub fn new(inner: Arc<AndroidPlatform>) -> Self {
         Self(inner)
     }

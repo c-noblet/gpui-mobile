@@ -56,6 +56,7 @@ pub(super) fn ui_keyboard_type(keyboard_type: crate::KeyboardType) -> isize {
 ///
 /// # Safety
 /// `view` must be a live UITextView, accessed on the UIKit main thread.
+#[expect(clippy::wildcard_enum_match_arm, reason = "baseline")]
 pub(super) unsafe fn configure_field_traits(
     view: *mut objc2::runtime::AnyObject,
     keyboard_type: crate::KeyboardType,
@@ -114,6 +115,12 @@ unsafe impl objc2::encode::Encode for ObjcNSRange {
 /// Convert a key code from UIKeyboardHIDUsage to a GPUI key string.
 ///
 /// UIKeyboardHIDUsage values are based on the USB HID specification.
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cast_possible_truncation,
+    unreachable_pub,
+    reason = "baseline"
+)]
 pub fn key_code_to_string(code: u32) -> String {
     match code {
         // Letters (0x04-0x1D = a-z)
@@ -183,6 +190,7 @@ pub fn key_code_to_string(code: u32) -> String {
 /// - alternate (option): 1 << 19
 /// - command: 1 << 20
 /// - numericPad: 1 << 21
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn modifier_flags_to_modifiers(flags: u32) -> Modifiers {
     const SHIFT: u32 = 1 << 17;
     const CONTROL: u32 = 1 << 18;
@@ -199,6 +207,7 @@ pub fn modifier_flags_to_modifiers(flags: u32) -> Modifiers {
 }
 
 /// Create a key down event from a key code and modifiers.
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn key_code_to_key_down(key_code: u32, modifier_flags: u32) -> PlatformInput {
     let modifiers = modifier_flags_to_modifiers(modifier_flags);
     let key = key_code_to_string(key_code);
@@ -221,6 +230,7 @@ pub fn key_code_to_key_down(key_code: u32, modifier_flags: u32) -> PlatformInput
 }
 
 /// Create a key up event from a key code and modifiers.
+#[expect(unreachable_pub, reason = "baseline")]
 pub fn key_code_to_key_up(key_code: u32, modifier_flags: u32) -> PlatformInput {
     let modifiers = modifier_flags_to_modifiers(modifier_flags);
     let key = key_code_to_string(key_code);

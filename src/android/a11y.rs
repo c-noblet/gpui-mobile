@@ -120,6 +120,7 @@ pub(crate) fn with_root_bounds(update: TreeUpdate) -> TreeUpdate {
 
 /// [`with_root_bounds`] without the statics: `size` is the window in physical
 /// pixels, `offset` the host view's position in the window.
+#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn fix_root(mut update: TreeUpdate, size: Option<(f64, f64)>, (dx, dy): (f64, f64)) -> TreeUpdate {
     let Some(root) = update.tree.as_ref().map(|tree| tree.root) else {
         return update;
@@ -197,6 +198,7 @@ impl ActionHandler for Action {
 /// view is not available, for example when the activity does not provide
 /// `gpuiA11yHost` (it does not extend `GpuiInputActivity`). Called from the
 /// GPUI thread when the window opens.
+#[expect(clippy::too_many_lines, reason = "baseline")]
 pub(crate) fn install(callbacks: A11yCallbacks) -> Option<InjectingAdapter> {
     let vm_ptr = super::jni::java_vm();
     let activity_ptr = super::jni::activity_as_ptr();
