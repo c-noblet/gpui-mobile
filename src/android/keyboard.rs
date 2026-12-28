@@ -398,7 +398,7 @@ fn key_press(key: &str) -> PlatformInput {
 
 /// The keyboard's Done action: Enter for an input that submits on it, Escape for
 /// one that does not.
-pub(crate) fn press_done(input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult) {
+pub(super) fn press_done(input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult) {
     if input(key_press("enter")).propagate {
         input(key_press("escape"));
     }
@@ -406,7 +406,7 @@ pub(crate) fn press_done(input: &mut dyn FnMut(PlatformInput) -> DispatchEventRe
 
 /// Android offers deletion in either UTF-16 units or Unicode code points.
 /// Round UTF-16 endpoints outwards so a surrogate pair is never split.
-pub(crate) fn deletion_range(
+pub(super) fn deletion_range(
     text: &str,
     selection: std::ops::Range<usize>,
     before: usize,
@@ -440,7 +440,7 @@ pub(crate) fn deletion_range(
 }
 
 /// The keyboard number understood by `GpuiInputActivity.gpuiShowKeyboard`.
-pub(crate) fn android_keyboard_kind(keyboard_type: crate::KeyboardType) -> i32 {
+fn android_keyboard_kind(keyboard_type: crate::KeyboardType) -> i32 {
     match keyboard_type {
         crate::KeyboardType::Default => 0,
         crate::KeyboardType::EmailAddress => 1,
@@ -454,22 +454,22 @@ pub(crate) fn android_keyboard_kind(keyboard_type: crate::KeyboardType) -> i32 {
 
 /// What the focused field asks of the soft keyboard.
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) struct KeyboardTraits {
-    pub(crate) keyboard_type: crate::KeyboardType,
-    pub(crate) secure: bool,
-    pub(crate) action: gpui::TextInputAction,
+pub(super) struct KeyboardTraits {
+    pub(super) keyboard_type: crate::KeyboardType,
+    pub(super) secure: bool,
+    pub(super) action: gpui::TextInputAction,
 }
 
 /// The arguments of `GpuiInputActivity.gpuiShowKeyboard`.
-pub(crate) struct KeyboardRequest {
-    pub(crate) kind: i32,
-    pub(crate) secure: bool,
-    pub(crate) action: i32,
+pub(super) struct KeyboardRequest {
+    pub(super) kind: i32,
+    pub(super) secure: bool,
+    pub(super) action: i32,
 }
 
 /// What to ask of Android for a field with these traits. A terminal takes no
 /// action, so that Enter stays a newline.
-pub(crate) fn android_keyboard_request(traits: KeyboardTraits) -> KeyboardRequest {
+pub(super) fn android_keyboard_request(traits: KeyboardTraits) -> KeyboardRequest {
     let action = match traits.keyboard_type {
         crate::KeyboardType::Terminal => gpui::TextInputAction::Unspecified,
         crate::KeyboardType::Default
