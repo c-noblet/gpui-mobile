@@ -6,9 +6,10 @@ Read by the `code-review` skill's Standards axis. Edit freely per-repo; these ar
 
 These rules override the defaults below.
 
-- The code was written by the origin project under other conventions. The lint preset is on (`[lints]` in `Cargo.toml` and `example/Cargo.toml`, thresholds in `clippy.toml`) and older violations are frozen; ticket 08 of `.scratch/one-main/` covers cleaning them up.
+- The code was written by the origin project under other conventions. The lint preset is on (`[lints]` in `Cargo.toml` and `example/Cargo.toml`, thresholds in `clippy.toml`) and older violations are frozen: remove them from the code you touch.
 - Functions stay within 60 lines and depth 4 (`too-many-lines-threshold = 60`, `excessive-nesting-threshold = 5`), and every `allow`/`expect` has a `reason`. `#[expect(..., reason = "baseline")]` marks code older than the rule: remove it when you fix the item, never add one for new code.
-- Clippy runs with `-D warnings` for the host, `aarch64-linux-android` and `aarch64-apple-ios`, with Rust 1.101 or later. `example/` is not covered on iOS unless built on macOS.
+- Clippy runs as in `.github/workflows/ci.yml`, with the Rust version in its `RUST_VERSION`: `cargo clippy --all-targets -- -D warnings` for the host, and with `--target aarch64-linux-android`, `aarch64-apple-ios` or `aarch64-apple-ios-sim`. Run it in the root and in `example/`; `example/` is not covered on iOS.
+- `cargo fmt --all` formats with `rustfmt.toml` and leaves `vendor/` alone. `cargo deny check` covers the crate, not `example/`.
 - Lint clean-up and behaviour changes never share a commit.
 - Android and iOS code is only checked when built for its own target. A green host build says nothing about it.
 
