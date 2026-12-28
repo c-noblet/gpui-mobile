@@ -6,10 +6,14 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Archipel's AGENTS.md, spec and Android ticket name `branch = "main"`. The plan for an `archipel` branch made from `pill` is gone
-- [ ] Papagei's spec and Android ticket name `branch = "main"` instead of a pinned commit
-- [ ] The first Android ticket of each app asks for a `gpui-update` recipe with the six steps of this spec, and for Back bound to `back`
-- [ ] Changes these apps need in the fork (QR reading, receiving shared text) are described as commits on `main`
-- [ ] Nothing is pushed
+- [x] Archipel's AGENTS.md, spec and Android ticket name `branch = "main"`. The plan for an `archipel` branch made from `pill` is gone
+- [x] Papagei's spec and Android ticket name `branch = "main"` instead of a pinned commit
+- [x] The first Android ticket of each app asks for a `gpui-update` recipe with the six steps of this spec, and for Back bound to `back`
+- [x] Changes these apps need in the fork (QR reading, receiving shared text) are described as commits on `main`
+- [x] Nothing is pushed
+
+## Comments
+
+In Archipel, the `gpui-update` recipe and the `back` binding are asked for in ticket 20, the first Android ticket that builds the real app. Tickets 01 and 02 are throwaway prototypes.
