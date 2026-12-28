@@ -141,7 +141,9 @@ public class GpuiInputActivity extends NativeActivity {
                                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
                 options |= EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
             }
-            if (input.terminal) options |= EditorInfo.IME_FLAG_NO_ENTER_ACTION;
+            if (input.terminal) {
+                options |= EditorInfo.IME_FLAG_NO_ENTER_ACTION;
+            }
             // A password variation, the terminal's included, must not make a password manager
             // offer to save the input.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
