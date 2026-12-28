@@ -299,7 +299,9 @@ pub fn show_keyboard_with_type(keyboard_type: KeyboardType) {
 ///
 /// Call it before the field takes focus (GPUI then opens the keyboard itself),
 /// or while the keyboard is up to change it in place. The setting stays until
-/// the next call, or the next [`show_keyboard`] or [`show_keyboard_with_type`].
+/// the next call. On Android, the next [`show_keyboard`] or
+/// [`show_keyboard_with_type`] also resets it; on iOS those change the keyboard
+/// type and leave secure entry and the return key as they are.
 /// A secure field gets a password input type, which keyboards neither learn from
 /// nor offer suggestions for. On Android, [`KeyboardType::Terminal`] ignores
 /// `action`, so that Enter stays a newline. On desktop this is a no-op.
@@ -329,8 +331,9 @@ pub fn set_keyboard_input(
     }
 }
 
-/// Show the soft keyboard with the traits last set by [`set_keyboard_input`],
-/// where [`show_keyboard`] resets them to the default.
+/// Show the soft keyboard with the traits last set by [`set_keyboard_input`].
+/// On Android, [`show_keyboard`] resets them to the default first; on iOS it
+/// keeps secure entry and the return key.
 ///
 /// On iOS this makes the text input view first responder. On Android this opens
 /// the input method editor. On other platforms this is [`show_keyboard`].
