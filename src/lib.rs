@@ -301,8 +301,8 @@ pub fn show_keyboard_with_type(keyboard_type: KeyboardType) {
 /// or while the keyboard is up to change it in place. The setting stays until
 /// the next call, or the next [`show_keyboard`] or [`show_keyboard_with_type`].
 /// A secure field gets a password input type, which keyboards neither learn from
-/// nor offer suggestions for. [`KeyboardType::Terminal`] ignores `action`: Enter
-/// stays a newline. On desktop this is a no-op.
+/// nor offer suggestions for. On Android, [`KeyboardType::Terminal`] ignores
+/// `action`, so that Enter stays a newline. On desktop this is a no-op.
 pub fn set_keyboard_input(
     keyboard_type: KeyboardType,
     secure: bool,
