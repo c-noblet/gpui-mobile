@@ -1,3 +1,4 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
 //! Host-driven Android entry point: a plain Java `Activity` owns a `SurfaceView`,
 //! and GPUI runs on a **process-lived** render thread of our own.
 //!
