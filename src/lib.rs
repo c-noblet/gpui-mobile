@@ -1,3 +1,4 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 //! GPUI Mobile Platform Support
 //!
 //! This crate provides mobile platform support for GPUI, enabling GPUI applications
@@ -248,6 +249,12 @@ pub enum KeyboardType {
     URL,
     /// Decimal number pad (digits and decimal point).
     Decimal,
+    /// Text keyboard without autocorrect or suggestions, for terminals and code.
+    /// Composition, glide typing and dictation are still delivered.
+    ///
+    /// GPUI opens the keyboard by itself when a text input takes focus, so ask
+    /// for this one with [`set_keyboard_input`], not only [`show_keyboard_with_type`].
+    Terminal,
 }
 
 /// Show the software keyboard with the default keyboard type.
@@ -290,9 +297,10 @@ pub fn show_keyboard_with_type(keyboard_type: KeyboardType) {
 /// Set what the focused text field asks of the soft keyboard: its layout,
 /// whether the entry is secure and the action of the return key.
 ///
-/// On iOS this configures the text input view; call it before the field takes
-/// focus (GPUI then opens the keyboard itself), or while the keyboard is up to
-/// change it in place. On other platforms this is a no-op.
+/// Call it before the field takes focus (GPUI then opens the keyboard itself),
+/// or while the keyboard is up to change it in place. The setting stays until
+/// the next call, so set [`KeyboardType::Default`] again for ordinary fields.
+/// Android uses only `keyboard_type`. On desktop this is a no-op.
 pub fn set_keyboard_input(
     keyboard_type: KeyboardType,
     secure: bool,
@@ -309,7 +317,12 @@ pub fn set_keyboard_input(
             }
         }
     }
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(target_os = "android")]
+    {
+        let _ = (secure, action);
+        android::jni::set_keyboard_type_android(keyboard_type);
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
         let _ = (keyboard_type, secure, action);
     }
@@ -318,8 +331,8 @@ pub fn set_keyboard_input(
 /// Show the soft keyboard with the traits last set by [`set_keyboard_input`],
 /// where [`show_keyboard`] resets them to the default.
 ///
-/// On iOS this makes the text input view first responder. On other platforms
-/// this is [`show_keyboard`].
+/// On iOS this makes the text input view first responder. On Android this opens
+/// the input method editor. On other platforms this is [`show_keyboard`].
 pub fn show_keyboard_as_configured() {
     #[cfg(target_os = "ios")]
     {
@@ -332,7 +345,9 @@ pub fn show_keyboard_as_configured() {
             }
         }
     }
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(target_os = "android")]
+    android::jni::show_configured_keyboard_android();
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
     show_keyboard();
 }
 
@@ -419,6 +434,31 @@ pub mod ios;
 
 #[cfg(target_os = "android")]
 pub mod android;
+
+/// Reads the data of an incoming intent only when the `deeplink` feature consumes it.
+#[cfg(any(target_os = "android", test))]
+pub(crate) fn read_deep_link(read: impl FnOnce() -> String) -> Option<String> {
+    cfg!(feature = "deeplink").then(read)
+}
+
+#[cfg(test)]
+mod deep_link_tests {
+    #[test]
+    fn intent_data_is_read_only_with_the_deeplink_feature() {
+        let mut read = false;
+        let url = super::read_deep_link(|| {
+            read = true;
+            "gpui://secret".into()
+        });
+        assert_eq!(read, cfg!(feature = "deeplink"));
+        assert_eq!(url.is_some(), cfg!(feature = "deeplink"));
+    }
+}
+
+// The key mapping is plain data, so its tests also run on the host.
+#[cfg(all(test, not(target_os = "android")))]
+#[path = "android/keyboard.rs"]
+mod android_keyboard_host_tests;
 
 // ── public re-exports ────────────────────────────────────────────────────────
 

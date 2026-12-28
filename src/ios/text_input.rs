@@ -1,3 +1,4 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 //! iOS text input handling.
 //!
 //! This module provides keyboard input support for iOS.
@@ -42,6 +43,7 @@ pub(super) fn ui_keyboard_type(keyboard_type: crate::KeyboardType) -> isize {
         KeyboardType::NumberPad => 4,    // UIKeyboardTypeNumberPad
         KeyboardType::URL => 3,          // UIKeyboardTypeURL
         KeyboardType::Decimal => 8,      // UIKeyboardTypeDecimalPad
+        KeyboardType::Terminal => 1,     // UIKeyboardTypeASCIICapable
     }
 }
 

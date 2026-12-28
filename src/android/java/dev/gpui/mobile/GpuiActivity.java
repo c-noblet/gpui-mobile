@@ -1,3 +1,4 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 package dev.gpui.mobile;
 
 import android.app.NativeActivity;
@@ -159,7 +160,8 @@ public class GpuiActivity extends GpuiInputActivity {
         Uri data = intent.getData();
         if (data != null) {
             String url = data.toString();
-            Log.i("GpuiActivity", "onNewIntent deeplink: " + url);
+            // The URL comes from another app and may hold private data: never log it.
+            Log.i("GpuiActivity", "onNewIntent: deeplink received");
             try {
                 nativeOnDeepLink(url);
             } catch (UnsatisfiedLinkError e) {

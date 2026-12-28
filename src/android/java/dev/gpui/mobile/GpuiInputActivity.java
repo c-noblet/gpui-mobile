@@ -1,7 +1,9 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 package dev.gpui.mobile;
 
 import android.app.NativeActivity;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
@@ -120,9 +122,19 @@ public class GpuiInputActivity extends NativeActivity {
                 case 3: type = InputType.TYPE_CLASS_NUMBER; break;
                 case 4: type = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI; break;
                 case 5: type = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL; break;
+                // Terminal: what Termux asks for to turn autocorrect off.
+                case 6: type = InputType.TYPE_CLASS_TEXT
+                        | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                        | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; break;
+            }
+            input.terminal = keyboardType == 6;
+            // A password variation must not make a password manager offer to save the input.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
             }
             input.setInputType(type);
-            input.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            input.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    | (input.terminal ? EditorInfo.IME_FLAG_NO_ENTER_ACTION : 0));
             input.requestFocus();
             InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             // A proxy added and focused in this same pass has not been laid out, and the IME
@@ -162,6 +174,7 @@ public class GpuiInputActivity extends NativeActivity {
         private long session;
         private int depth;
         private boolean marked;
+        private boolean terminal;
 
         InputProxy() {
             super(GpuiInputActivity.this);
@@ -207,13 +220,6 @@ public class GpuiInputActivity extends NativeActivity {
                     depth--;
                 }
             }
-        }
-
-        @Override public boolean onKeyPreIme(int code, KeyEvent event) {
-            if (code == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
-                nativeIme(session, 4, "", 0, 0);
-            }
-            return super.onKeyPreIme(code, event);
         }
 
         @Override public InputConnection onCreateInputConnection(EditorInfo info) {
@@ -296,7 +302,8 @@ public class GpuiInputActivity extends NativeActivity {
                 }
                 @Override public boolean performEditorAction(int action) {
                     if (connectionSession != session) return false;
-                    if (action == EditorInfo.IME_ACTION_DONE) {
+                    // A single-line field gets "Done" for Enter; a terminal needs the newline.
+                    if (action == EditorInfo.IME_ACTION_DONE && !terminal) {
                         finishComposingText();
                         nativeIme(session, 4, "", 0, 0);
                         return true;

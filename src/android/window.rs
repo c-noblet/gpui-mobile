@@ -1,3 +1,4 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 //! Android window implementation.
 //!
 //! `AndroidWindow` wraps an `ANativeWindow *` (handed to us by the system via
@@ -1507,10 +1508,20 @@ impl PlatformWindow for AndroidPlatformWindow {
         }
     }
 
+    // The system can hide the keyboard (back gesture) while the field keeps focus,
+    // so no new `FocusGained` follows a second tap on it.
+    fn show_soft_keyboard(&self) {
+        super::jni::show_configured_keyboard_android();
+    }
+
+    fn hide_soft_keyboard(&self) {
+        super::jni::hide_keyboard_android();
+    }
+
     fn text_input_state_changed(&self, change: gpui::TextInputStateChange) {
         match change {
             gpui::TextInputStateChange::FocusGained => {
-                super::jni::show_keyboard_android(crate::KeyboardType::Default);
+                super::jni::show_configured_keyboard_android();
             }
             gpui::TextInputStateChange::FocusLost => super::jni::hide_keyboard_android(),
             _ => {}

@@ -1,3 +1,4 @@
+// Modified by the Pill fork (c-noblet/gpui-mobile).
 //! Android keyboard handling.
 //!
 //! This module provides keyboard input support for Android, mapping
@@ -297,7 +298,7 @@ pub fn android_keycode_to_key(key_code: i32) -> Option<String> {
 
         // Menu key (context menu on some keyboards)
         AKEYCODE_MENU => "menu",
-        AKEYCODE_BACK => "escape", // Map Android back button to escape
+        AKEYCODE_BACK => "back", // never "escape": apps act on Escape
 
         // Ignore pure modifier keys, volume, etc.
         AKEYCODE_SHIFT_LEFT | AKEYCODE_SHIFT_RIGHT | AKEYCODE_CTRL_LEFT | AKEYCODE_CTRL_RIGHT
@@ -363,12 +364,36 @@ pub fn character_to_keystroke(c: char) -> Keystroke {
     }
 }
 
+/// How many Backspace key presses a soft-keyboard deletion stands for when the
+/// input handler holds no text to delete from, as in a terminal. Zero when it has text.
+pub(crate) fn backspaces_without_text(text: Option<&str>, before: usize) -> usize {
+    // The count comes from the input method; bound it.
+    const MAX: usize = 1024;
+    match text {
+        Some(text) if !text.is_empty() => 0,
+        _ => before.min(MAX),
+    }
+}
+
 /// Create a backspace [`Keystroke`].
 pub fn backspace_keystroke() -> Keystroke {
     Keystroke {
         modifiers: Modifiers::default(),
         key: "backspace".to_string(),
         key_char: None,
+    }
+}
+
+/// The keyboard number understood by `GpuiInputActivity.gpuiShowKeyboard`.
+pub(crate) fn android_keyboard_kind(keyboard_type: crate::KeyboardType) -> i32 {
+    match keyboard_type {
+        crate::KeyboardType::Default => 0,
+        crate::KeyboardType::EmailAddress => 1,
+        crate::KeyboardType::Phone => 2,
+        crate::KeyboardType::NumberPad => 3,
+        crate::KeyboardType::URL => 4,
+        crate::KeyboardType::Decimal => 5,
+        crate::KeyboardType::Terminal => 6,
     }
 }
 
@@ -402,6 +427,12 @@ impl gpui::PlatformKeyboardLayout for AndroidKeyboardLayout {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_keyboard_has_the_number_java_expects() {
+        assert_eq!(android_keyboard_kind(crate::KeyboardType::Default), 0);
+        assert_eq!(android_keyboard_kind(crate::KeyboardType::Terminal), 6);
+    }
 
     #[test]
     fn meta_to_modifiers_none() {
@@ -529,9 +560,22 @@ mod tests {
     }
 
     #[test]
-    fn back_button_maps_to_escape() {
+    fn backspace_becomes_a_key_only_without_text() {
+        assert_eq!(backspaces_without_text(None, 1), 1);
+        assert_eq!(backspaces_without_text(Some(""), 3), 3);
+        assert_eq!(backspaces_without_text(Some("a"), 1), 0);
+        assert_eq!(backspaces_without_text(None, 0), 0);
+        assert_eq!(backspaces_without_text(None, usize::MAX), 1024);
+    }
+
+    #[test]
+    fn back_button_is_distinct_from_escape() {
         assert_eq!(
             android_keycode_to_key(AKEYCODE_BACK),
+            Some("back".to_string())
+        );
+        assert_eq!(
+            android_keycode_to_key(AKEYCODE_ESCAPE),
             Some("escape".to_string())
         );
     }
