@@ -16,7 +16,7 @@
 //! `AKeyEvent_getMetaState()` returns a bitmask of
 //! `AMETA_*` flags defined in `<android/input.h>`.
 
-use gpui::{Keystroke, Modifiers};
+use gpui::{DispatchEventResult, KeyDownEvent, Keystroke, Modifiers, PlatformInput};
 
 // ── Android meta-state flags (from <android/input.h>) ────────────────────────
 
@@ -384,6 +384,61 @@ pub fn backspace_keystroke() -> Keystroke {
     }
 }
 
+fn key_press(key: &str) -> PlatformInput {
+    PlatformInput::KeyDown(KeyDownEvent {
+        keystroke: Keystroke {
+            key: key.into(),
+            key_char: None,
+            modifiers: Modifiers::default(),
+        },
+        is_held: false,
+        prefer_character_input: false,
+    })
+}
+
+/// The keyboard's Done action: Enter for an input that submits on it, Escape for
+/// one that does not.
+pub(crate) fn press_done(input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult) {
+    if input(key_press("enter")).propagate {
+        input(key_press("escape"));
+    }
+}
+
+/// Android offers deletion in either UTF-16 units or Unicode code points.
+/// Round UTF-16 endpoints outwards so a surrogate pair is never split.
+pub(crate) fn deletion_range(
+    text: &str,
+    selection: std::ops::Range<usize>,
+    before: usize,
+    after: usize,
+    code_points: bool,
+) -> std::ops::Range<usize> {
+    let mut boundaries = vec![0];
+    for ch in text.chars() {
+        boundaries.push(boundaries.last().unwrap() + ch.len_utf16());
+    }
+    let length = *boundaries.last().unwrap();
+    // Delete pressed once on a selection removes the selection alone. The proxy
+    // holds no committed text, so the keyboard cannot do this itself.
+    if before == 1 && after == 0 && !selection.is_empty() {
+        return selection;
+    }
+    if code_points {
+        let start_index = boundaries.partition_point(|offset| *offset < selection.start);
+        let end_index = boundaries.partition_point(|offset| *offset < selection.end);
+        boundaries[start_index.saturating_sub(before)]
+            ..boundaries[end_index.saturating_add(after).min(boundaries.len() - 1)]
+    } else {
+        let start = selection.start.saturating_sub(before);
+        let end = selection.end.saturating_add(after).min(length);
+        let start_index = boundaries
+            .partition_point(|offset| *offset <= start)
+            .saturating_sub(1);
+        let end_index = boundaries.partition_point(|offset| *offset < end);
+        boundaries[start_index]..boundaries[end_index]
+    }
+}
+
 /// The keyboard number understood by `GpuiInputActivity.gpuiShowKeyboard`.
 pub(crate) fn android_keyboard_kind(keyboard_type: crate::KeyboardType) -> i32 {
     match keyboard_type {
@@ -533,6 +588,42 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn done_sends_escape_only_when_enter_is_not_handled() {
+        let keys_sent = |enter_handled: bool| {
+            let mut keys = Vec::new();
+            press_done(&mut |event| {
+                if let gpui::PlatformInput::KeyDown(down) = event {
+                    keys.push(down.keystroke.key);
+                }
+                gpui::DispatchEventResult {
+                    propagate: !enter_handled,
+                    ..Default::default()
+                }
+            });
+            keys
+        };
+
+        assert_eq!(keys_sent(true), ["enter"]);
+        assert_eq!(keys_sent(false), ["enter", "escape"]);
+    }
+
+    #[test]
+    fn delete_on_a_selection_removes_the_selection_alone() {
+        assert_eq!(deletion_range("abcd", 1..3, 1, 0, false), 1..3);
+        assert_eq!(deletion_range("abcd", 1..3, 1, 0, true), 1..3);
+        assert_eq!(deletion_range("abcd", 2..2, 1, 0, false), 1..2);
+    }
+
+    #[test]
+    fn deletion_preserves_surrogate_pairs() {
+        assert_eq!(deletion_range("你😀好", 3..3, 1, 0, false), 1..3);
+        assert_eq!(deletion_range("你😀好", 1..1, 0, 1, false), 1..3);
+        assert_eq!(deletion_range("你😀好", 3..3, 2, 0, true), 0..3);
+        assert_eq!(deletion_range("你😀好", 1..1, 0, 2, true), 1..4);
+        assert_eq!(deletion_range("你😀好", 0..0, 99, 99, true), 0..4);
     }
 
     #[test]
