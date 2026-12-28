@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! Accessibility on Android: GPUI's AccessKit tree, exposed through
 //! `accesskit_android`'s injecting adapter.
 //!
@@ -252,8 +254,9 @@ pub(crate) fn install(callbacks: A11yCallbacks) -> Option<InjectingAdapter> {
         building: AtomicBool::new(false),
     });
     // `InjectingAdapter::new` panics when its Java helper class cannot be
-    // loaded (an `InMemoryDexClassLoader` failure seen on Android 8.1). A
-    // panic here would take the whole app down, so keep accessibility off.
+    // loaded (the Android 8 case is fixed in vendor/accesskit_android). Catching
+    // it keeps the app running with accessibility off, but only in an app built
+    // with `panic = "unwind"`: with "abort" the process dies here.
     let created = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         InjectingAdapter::new(&mut env, &host, Activation(shared.clone()), Action(action))
     }));

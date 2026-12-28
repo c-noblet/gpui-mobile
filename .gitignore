@@ -1,3 +1,5 @@
+# Modified by the shared fork (c-noblet/gpui-mobile).
+
 # Rust
 target/
 Cargo.lock
@@ -31,6 +33,8 @@ xcuserdata/
 *.apk
 *.ap_
 *.dex
+# The vendored AccessKit adapter embeds this prebuilt dex.
+!vendor/accesskit_android/classes.dex
 *.class
 bin/
 gen/

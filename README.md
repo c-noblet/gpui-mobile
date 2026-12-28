@@ -1,3 +1,5 @@
+<!-- Modified by the shared fork (c-noblet/gpui-mobile). -->
+
 # GPUI Mobile
 
 Mobile platform layer for [GPUI](https://github.com/zed-industries/zed) — run Rust UI apps natively on **iOS** and **Android**.
@@ -29,7 +31,8 @@ filesystem paths; it does not require broad storage permissions.
 
 GPUI's accessibility tree is exposed to TalkBack and to UiAutomator (`uiautomator dump`,
 Appium) through [`accesskit_android`](https://crates.io/crates/accesskit_android); there is
-nothing to enable in Rust. A GPUI element becomes a node only when it has an id and a role,
+nothing to enable in Rust. The crate used is a patched copy of 0.7.5 in
+`vendor/accesskit_android` (see its `MODIFICATIONS.md`). A GPUI element becomes a node only when it has an id and a role,
 for example `div().id("pay").role(gpui::Role::Button).aria_label("Pay")`. The tree is built
 only while an accessibility client is connected, so it costs nothing otherwise.
 
