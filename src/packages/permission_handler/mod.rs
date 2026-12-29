@@ -6,7 +6,7 @@
 //! app permissions backed by:
 //! - iOS: `AVFoundation`, `CoreLocation`, `Photos`, `Contacts`, `EventKit`,
 //!   `UserNotifications`, `CoreBluetooth`, `CoreMotion`, `Speech` frameworks
-//! - Android: `ActivityCompat.requestPermissions` / `ContextCompat.checkSelfPermission` via JNI
+//! - Android: `Activity.requestPermissions` / `Context.checkSelfPermission` via JNI
 //!
 //! Inspired by [permission_handler](https://pub.dev/packages/permission_handler).
 //!
@@ -16,6 +16,8 @@
 mod android;
 #[cfg(target_os = "ios")]
 mod ios;
+#[cfg(any(target_os = "android", test))]
+mod rules;
 
 /// A permission that can be requested from the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -120,6 +122,10 @@ pub enum ServiceStatus {
 }
 
 /// Check the current status of a permission without prompting the user.
+///
+/// Android only tells that a permission is refused for good in answer to a request,
+/// so there a refused one reads `Denied` here. `Limited` is a coarse location, or a
+/// selection of pictures (Android 14).
 pub fn check_permission(permission: Permission) -> Result<PermissionStatus, String> {
     #[cfg(target_os = "ios")]
     {
@@ -141,6 +147,7 @@ pub fn check_permission(permission: Permission) -> Result<PermissionStatus, Stri
 /// If the permission has already been granted, returns `Granted` immediately.
 /// If the permission was permanently denied, returns `PermanentlyDenied`.
 /// Otherwise, shows the system permission dialog and returns the user's choice.
+/// On Android it waits for that choice, so it is an error on GPUI's and the UI thread.
 pub fn request_permission(permission: Permission) -> Result<PermissionStatus, String> {
     #[cfg(target_os = "ios")]
     {

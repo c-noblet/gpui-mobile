@@ -266,7 +266,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `permission_handler`
 
 - Steps: with nothing granted, Check camera; Camera rationale; Request camera and refuse; Camera rationale; Request camera and microphone and accept; Check camera; Location service; Open settings.
-- See: `Denied`; the system dialogs; `Granted`; `Enabled` or `Disabled`; the app's settings page.
+- See: `Denied`; the system dialogs; `Granted` (refused twice, a request answers `PermanentlyDenied` without a dialog); `Enabled` or `Disabled`; the app's settings page.
 - Cannot prove: the other permissions.
 - Needs: CAMERA, RECORD_AUDIO. The dialogs are by hand; revoke in settings to run again.
 

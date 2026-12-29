@@ -30,6 +30,15 @@ class GpuiRequestActivity : Activity() {
         if (!orphan) nativeResult(requestCode, resultCode, data)
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (!orphan) nativePermissions(grantResults.isNotEmpty())
+    }
+
     override fun onDestroy() {
         if (isFinishing && !orphan) nativeDestroyed()
         super.onDestroy()
@@ -41,6 +50,8 @@ class GpuiRequestActivity : Activity() {
     private external fun nativeCreated(restored: Boolean)
 
     private external fun nativeResult(requestCode: Int, resultCode: Int, data: Intent?)
+
+    private external fun nativePermissions(answered: Boolean)
 
     private external fun nativeDestroyed()
 }

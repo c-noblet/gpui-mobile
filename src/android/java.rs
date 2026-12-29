@@ -177,3 +177,33 @@ pub(crate) fn package_name(env: &mut Env<'_>, context: &JObject<'_>) -> JavaResu
         .l()?;
     Ok(opt_string(env, &name).ok_or("the app has no package name")?)
 }
+
+/// `Build.VERSION.SDK_INT`.
+pub(crate) fn sdk_int(env: &mut Env<'_>) -> JavaResult<i32> {
+    Ok(env
+        .get_static_field(
+            jni::jni_str!("android/os/Build$VERSION"),
+            jni::jni_str!("SDK_INT"),
+            jni::jni_sig!("I"),
+        )?
+        .i()?)
+}
+
+/// Whether the app holds the permission `name`.
+pub(crate) fn has_permission(
+    env: &mut Env<'_>,
+    context: &JObject<'_>,
+    name: &str,
+) -> JavaResult<bool> {
+    let name = env.new_string(name)?;
+    let result = env
+        .call_method(
+            context,
+            jni::jni_str!("checkSelfPermission"),
+            jni::jni_sig!("(Ljava/lang/String;)I"),
+            &[JValue::Object(&name)],
+        )?
+        .i()?;
+    // `PackageManager.PERMISSION_GRANTED`.
+    Ok(result == 0)
+}

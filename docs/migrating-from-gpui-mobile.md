@@ -12,6 +12,7 @@
 10. Components: `gpui_mobile::components` is gone. Material, Glass and shared are in the gpui-pocket-ui crate. `components::platform_view_element` is now `gpui_pocket::platform_view_element`.
 11. Manifest: `GpuiPathPicker` is now `GpuiRequestActivity` (not exported, translucent, same `configChanges`), and it is the class behind GPUI's file prompt.
 12. A Package call that waits for the user returns an error on GPUI's thread and on the UI thread. It used to freeze the app there.
+13. `permission_handler`: `GpuiPermissionActivity` and `GpuiPermissions` are gone; remove the former from the manifest, `GpuiRequestActivity` takes its place. A request waits, so call it off GPUI's thread. `Photos`, `Videos`, `Audio` and `MediaLibrary` ask for `READ_EXTERNAL_STORAGE` below Android 13; on 14 declare `READ_MEDIA_VISUAL_USER_SELECTED` too and expect `Limited`. `LocationWhenInUse` asks for fine and coarse together and answers `Limited` for a coarse grant alone.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 

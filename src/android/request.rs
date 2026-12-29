@@ -27,6 +27,12 @@ pub(crate) enum Answer {
         data: Option<Global<JObject<'static>>>,
         screen: Screen,
     },
+    /// `onRequestPermissionsResult`; not `answered` when Android dropped the dialog.
+    #[cfg_attr(
+        not(feature = "permission_handler"),
+        allow(dead_code, reason = "only permission requests read it")
+    )]
+    Permissions { answered: bool },
     /// The Activity went away with no result: the request was cancelled.
     Cancelled,
     /// Nothing could be asked.
@@ -76,6 +82,21 @@ fn take(id: u64) -> Option<Pending> {
     PENDING.lock().take(id)
 }
 
+/// Whether this thread may wait for an answer. The UI thread delivers it, and GPUI's
+/// thread answers the pause the request's Activity causes: either would wait forever.
+#[allow(dead_code, reason = "only the Packages that wait call it")]
+pub(crate) fn refuse_blocking() -> Result<(), String> {
+    // SAFETY: both calls only read the ids of this process and thread.
+    let on_ui_thread = unsafe { libc::gettid() == libc::getpid() };
+    if on_ui_thread || jni_helpers::on_gpui_thread() {
+        return Err(
+            "this call waits for Android: make it from a background thread, not from GPUI's or the UI thread"
+                .into(),
+        );
+    }
+    Ok(())
+}
+
 /// Starts `class`, which runs `launch` once it exists. `done` is called once.
 pub(crate) fn open(
     class: &str,
@@ -95,6 +116,26 @@ pub(crate) fn open(
         take(id);
     }
     started
+}
+
+/// Opens a request and waits on this thread for its answer.
+#[allow(dead_code, reason = "only the Packages that wait call it")]
+pub(crate) fn wait(
+    class: &str,
+    launch: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> JavaResult<()> + Send + 'static,
+) -> Result<Answer, String> {
+    refuse_blocking()?;
+    let (sender, receiver) = std::sync::mpsc::channel();
+    open(class, launch, move |_, answer| {
+        // The receiver only goes with the thread that waits.
+        let _ = sender.send(answer);
+    })?;
+    match receiver.recv().map_err(|error| error.to_string())? {
+        Answer::Failed(error) => Err(error),
+        answer @ (Answer::Result { .. } | Answer::Permissions { .. } | Answer::Cancelled) => {
+            Ok(answer)
+        }
+    }
 }
 
 #[expect(clippy::cast_possible_wrap, reason = "ids count requests from 1")]
@@ -215,6 +256,15 @@ pub(crate) fn answered(screen: *mut c_void, result: i32, data: *mut c_void) {
     });
 }
 
+pub(crate) fn permissions_answered(screen: *mut c_void, answered: bool) {
+    native(screen, |env, screen, id| {
+        if let Some(pending) = take(id) {
+            (pending.done)(env, Answer::Permissions { answered });
+        }
+        finish(env, screen)
+    });
+}
+
 pub(crate) fn destroyed(screen: *mut c_void) {
     native(screen, |env, _, id| {
         if let Some(pending) = take(id) {
@@ -252,6 +302,19 @@ pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiReques
     if request == REQUEST_CODE {
         answered(screen, result, data);
     }
+}
+
+/// `GpuiRequestActivity.onRequestPermissionsResult`.
+///
+/// # Safety
+/// Called by JNI on the UI thread with the Activity.
+#[unsafe(no_mangle)]
+pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiRequestActivity_nativePermissions(
+    _env: *mut c_void,
+    screen: *mut c_void,
+    answered: bool,
+) {
+    permissions_answered(screen, answered);
 }
 
 /// `GpuiRequestActivity.onDestroy`, when it is finishing.

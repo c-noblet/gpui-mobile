@@ -269,6 +269,11 @@ impl<T> JniExt<T> for jni::errors::Result<T> {
     }
 }
 
+/// Whether this thread is an `android_main`: GPUI's thread.
+pub(crate) fn on_gpui_thread() -> bool {
+    OWN_PLATFORM.with(Cell::get).is_some()
+}
+
 /// Find an application class by name using the Activity's classloader.
 ///
 /// From native threads, `JNIEnv::FindClass` uses the system classloader
