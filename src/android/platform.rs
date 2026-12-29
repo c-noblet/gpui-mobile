@@ -705,12 +705,24 @@ impl AndroidPlatform {
             transparent,
         )?;
         state.windows.push(Arc::clone(&window));
+        drop(state);
         log::info!(
             "AndroidPlatform::open_window — id={:#x} scale={:.1}",
             window.id(),
             scale_factor
         );
+        self.refresh_appearance();
         Ok(window)
+    }
+
+    /// Read the system's light or dark mode again and hand a change to the window.
+    pub(crate) fn refresh_appearance(&self) {
+        let Some(window) = self.primary_window() else {
+            return;
+        };
+        if let Some(system) = super::jni::query_system_appearance() {
+            window.follow_system_appearance(system);
+        }
     }
 
     /// Remove and return the window identified by `id`.
@@ -1244,8 +1256,13 @@ impl Platform for AndroidPlatform {
         )))
     }
 
+    // The window's value is the system's, unless the app has set its own.
     fn window_appearance(&self) -> WindowAppearance {
-        WindowAppearance::Dark
+        self.primary_window()
+            .map(|window| window.appearance())
+            .or_else(super::jni::query_system_appearance)
+            .unwrap_or_default()
+            .to_gpui()
     }
 
     // A URL may carry a token, so it stays out of every log here.

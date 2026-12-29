@@ -532,23 +532,57 @@ const AMOTION_EVENT_ACTION_UP: u32 = 1;
 const AMOTION_EVENT_ACTION_MOVE: u32 = 2;
 const AMOTION_EVENT_ACTION_CANCEL: u32 = 3;
 
-// ── night mode query via NDK Configuration ───────────────────────────────────
+// ── night mode query ─────────────────────────────────────────────────────────
 
-/// Query the current night mode using the NDK Configuration API.
+/// `Configuration.UI_MODE_NIGHT_MASK` and `Configuration.UI_MODE_NIGHT_YES`.
+const UI_MODE_NIGHT_MASK: i32 = 0x30;
+const UI_MODE_NIGHT_YES: i32 = 0x20;
+
+/// The system's light or dark mode, as the current Activity's resources see it.
+///
+/// Read through the Activity so that it works on both entry points. `None` when
+/// there is no Activity to ask.
+pub(crate) fn query_system_appearance() -> Option<crate::android::window::WindowAppearance> {
+    use crate::android::window::WindowAppearance;
+
+    let ui_mode = with_env(|env| {
+        let activity_obj = activity(env)?;
+        let resources = call_obj(
+            env,
+            &activity_obj,
+            jni::jni_str!("getResources"),
+            jni::jni_sig!("()Landroid/content/res/Resources;"),
+        )
+        .ok_or("getResources returned null")?;
+        let config = call_obj(
+            env,
+            &resources,
+            jni::jni_str!("getConfiguration"),
+            jni::jni_sig!("()Landroid/content/res/Configuration;"),
+        )
+        .ok_or("getConfiguration returned null")?;
+        env.get_field(&config, jni::jni_str!("uiMode"), jni::jni_sig!("I"))
+            .and_then(|v| v.i())
+            .e()
+    });
+
+    match ui_mode {
+        Ok(ui_mode) if ui_mode & UI_MODE_NIGHT_MASK == UI_MODE_NIGHT_YES => {
+            Some(WindowAppearance::Dark)
+        }
+        Ok(_) => Some(WindowAppearance::Light),
+        Err(err) => {
+            log::warn!("night mode query failed: {err}");
+            None
+        }
+    }
+}
+
+/// Query the current night mode.
 ///
 /// Returns `true` if the system is in dark mode.
 pub fn query_night_mode_via_jni() -> bool {
-    let app = match android_app() {
-        Some(app) => app,
-        None => return false,
-    };
-
-    // Build an ndk::configuration::Configuration from the app's asset manager.
-    let config = ndk::configuration::Configuration::from_asset_manager(&app.asset_manager());
-    let is_dark = config.ui_mode_night() == ndk::configuration::UiModeNight::Yes;
-
-    log::debug!("query_night_mode (ndk): is_dark={}", is_dark);
-    is_dark
+    query_system_appearance() == Some(crate::android::window::WindowAppearance::Dark)
 }
 
 // ── input event processing ────────────────────────────────────────────────────
@@ -972,15 +1006,7 @@ pub fn run_event_loop(app: &AndroidApp) {
             }
             if let Some(platform) = platform() {
                 platform.notify_keyboard_layout_change();
-                let is_dark = query_night_mode_via_jni();
-                if let Some(win) = platform.primary_window() {
-                    let appearance = if is_dark {
-                        crate::android::window::WindowAppearance::Dark
-                    } else {
-                        crate::android::window::WindowAppearance::Light
-                    };
-                    win.set_appearance(appearance);
-                }
+                platform.refresh_appearance();
             }
         }
 
@@ -1005,6 +1031,7 @@ pub fn run_event_loop(app: &AndroidApp) {
             }
             if let Some(platform) = platform() {
                 platform.did_become_active();
+                platform.refresh_appearance();
                 if let Some(win) = platform.primary_window() {
                     win.set_active(true);
                     // The root insets may only be known once the window has focus.

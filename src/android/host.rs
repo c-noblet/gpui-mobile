@@ -29,7 +29,9 @@
 //!    after the first call).
 //! 2. From `SurfaceHolder.Callback`: [`surface_created`] in both `surfaceCreated` and
 //!    `surfaceChanged`, [`surface_destroyed`] in `surfaceDestroyed`.
-//! 3. From `onResume` / `onPause`: [`resumed`] / [`paused`].
+//! 3. From `onResume` / `onPause`: [`resumed`] / [`paused`]. An Activity that lists
+//!    `uiMode` in `android:configChanges` also calls [`configuration_changed`] from
+//!    `onConfigurationChanged`.
 //! 4. From `onTouchEvent`, `dispatchKeyEvent` and the `InputConnection`:
 //!    [`motion_event`], [`key`], [`ime_event`].
 //!
@@ -99,6 +101,7 @@ enum Command {
     SurfaceDestroyed,
     Resumed,
     Paused,
+    ConfigurationChanged,
     /// Input arrives on the Java UI thread but GPUI may only be touched from the
     /// render thread, so both go through the queue like everything else.
     Touch(TouchPoint),
@@ -234,8 +237,10 @@ fn render_thread(launch: Launch) {
                     CURRENT_SURFACE.store(std::ptr::null_mut(), Ordering::SeqCst);
                     SURFACE_RELEASED.store(true, Ordering::SeqCst);
                 }
+                Command::ConfigurationChanged => platform.refresh_appearance(),
                 Command::Resumed => {
                     platform.did_become_active();
+                    platform.refresh_appearance();
                     if let Some(win) = platform.primary_window() {
                         win.set_active(true);
                     }
@@ -318,6 +323,8 @@ fn on_surface_created(
                 // The Java `InputProxy` died with the old Activity while GPUI still
                 // considers the same field focused; ask the new Activity for the IME.
                 super::jni::restore_keyboard();
+                // The mode may have changed along with the Activity.
+                platform.refresh_appearance();
             }
             Err(err) => log::error!("gpui-main: init_window failed: {err:#}"),
         }
@@ -453,6 +460,12 @@ pub fn ime_event(session: u64, kind: i32, text: String, start: usize, end: usize
         start,
         end,
     });
+}
+
+/// Tell GPUI the Activity's configuration changed, so it reads the night mode again.
+/// Call from `Activity.onConfigurationChanged`.
+pub fn configuration_changed() {
+    post(Command::ConfigurationChanged);
 }
 
 #[expect(missing_docs, reason = "baseline")]

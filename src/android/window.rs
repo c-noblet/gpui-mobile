@@ -272,6 +272,16 @@ pub enum WindowAppearance {
     HighContrastDark,
 }
 
+impl WindowAppearance {
+    pub(crate) fn to_gpui(self) -> gpui::WindowAppearance {
+        match self {
+            Self::Dark => gpui::WindowAppearance::Dark,
+            Self::HighContrastDark => gpui::WindowAppearance::VibrantDark,
+            Self::Light | Self::HighContrastLight => gpui::WindowAppearance::Light,
+        }
+    }
+}
+
 // ── window state (interior-mutable) ──────────────────────────────────────────
 
 /// Safe area insets in physical (device) pixels.
@@ -333,6 +343,9 @@ struct WindowState {
 
     /// Current appearance.
     appearance: WindowAppearance,
+
+    /// The system's appearance as last read, to tell a change from a repeat.
+    system_appearance: WindowAppearance,
 
     /// Whether the window is currently visible / active.
     is_active: bool,
@@ -457,6 +470,7 @@ impl AndroidWindow {
             safe_area_insets: SafeAreaInsets::default(),
             ime_bottom: 0.0,
             appearance: WindowAppearance::Light,
+            system_appearance: WindowAppearance::Light,
             is_active: true,
             transparent,
             surface_window_addr,
@@ -494,6 +508,7 @@ impl AndroidWindow {
             safe_area_insets: SafeAreaInsets::default(),
             ime_bottom: 0.0,
             appearance: WindowAppearance::Light,
+            system_appearance: WindowAppearance::Light,
             is_active: false,
             transparent: false,
             surface_window_addr: 0,
@@ -942,6 +957,21 @@ impl AndroidWindow {
                 }
             }
         }
+    }
+
+    /// Take the system's appearance, only when it differs from the last one read:
+    /// what the app set with [`Self::set_appearance`] then holds until the system's
+    /// own mode changes.
+    pub(crate) fn follow_system_appearance(&self, system: WindowAppearance) {
+        {
+            let mut state = self.state.lock();
+            if state.system_appearance == system {
+                return;
+            }
+            state.system_appearance = system;
+        }
+        log::info!("system appearance is now {system:?}");
+        self.set_appearance(system);
     }
 
     /// Returns the current appearance.
@@ -1512,14 +1542,7 @@ impl PlatformWindow for AndroidPlatformWindow {
     }
 
     fn appearance(&self) -> gpui::WindowAppearance {
-        let local_appearance = self.window.appearance();
-        match local_appearance {
-            WindowAppearance::Dark => gpui::WindowAppearance::Dark,
-            WindowAppearance::HighContrastDark => gpui::WindowAppearance::VibrantDark,
-            WindowAppearance::Light | WindowAppearance::HighContrastLight => {
-                gpui::WindowAppearance::Light
-            }
-        }
+        self.window.appearance().to_gpui()
     }
 
     fn display(&self) -> Option<Rc<dyn PlatformDisplay>> {
@@ -2367,6 +2390,33 @@ mod tests {
     fn window_set_appearance_dark() {
         let w = AndroidWindow::headless(1080, 1920, 2.0);
         w.set_appearance(WindowAppearance::Dark);
+        assert_eq!(w.appearance(), WindowAppearance::Dark);
+    }
+
+    #[test]
+    fn a_system_mode_is_reported_to_observers_only_when_it_changes() {
+        let w = AndroidWindow::headless(1080, 1920, 2.0);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let seen_clone = Arc::clone(&seen);
+        w.on_appearance_changed(move |appearance| seen_clone.lock().push(appearance));
+
+        w.follow_system_appearance(WindowAppearance::Light);
+        w.follow_system_appearance(WindowAppearance::Dark);
+        w.follow_system_appearance(WindowAppearance::Dark);
+        assert_eq!(*seen.lock(), [WindowAppearance::Dark]);
+    }
+
+    #[test]
+    fn a_forced_appearance_holds_until_the_system_mode_changes() {
+        let w = AndroidWindow::headless(1080, 1920, 2.0);
+        w.follow_system_appearance(WindowAppearance::Dark);
+        w.set_appearance(WindowAppearance::Light);
+
+        w.follow_system_appearance(WindowAppearance::Dark);
+        assert_eq!(w.appearance(), WindowAppearance::Light);
+
+        w.follow_system_appearance(WindowAppearance::Light);
+        w.follow_system_appearance(WindowAppearance::Dark);
         assert_eq!(w.appearance(), WindowAppearance::Dark);
     }
 
