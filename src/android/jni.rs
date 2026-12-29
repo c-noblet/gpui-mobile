@@ -99,13 +99,14 @@ static BACK_DOWN_CONSUMED: AtomicBool = AtomicBool::new(false);
 
 /// Who answers a key event: GPUI or the Activity.
 ///
-/// Every key stays with GPUI except Back when nothing in the app consumed it:
+/// Android's system keys (volume, media and the like) always fall through. Every
+/// other key stays with GPUI, except Back when nothing in the app consumed it:
 /// that one falls through so the Activity leaves the app as Android expects.
 /// The Activity only acts when it sees both halves of the press, so the key-up
 /// follows what happened to its key-down.
 fn key_falls_through_to_activity(key_code: i32, is_down: bool, consumed_by_gpui: bool) -> bool {
     if key_code != super::keyboard::AKEYCODE_BACK {
-        return false;
+        return super::keyboard::is_left_to_android(key_code);
     }
     if is_down {
         BACK_DOWN_CONSUMED.store(consumed_by_gpui, Ordering::Release);
@@ -2292,6 +2293,10 @@ mod tests {
         // Every other key stays with GPUI, consumed or not.
         assert!(!key_falls_through_to_activity(66, true, false));
         assert!(!key_falls_through_to_activity(66, false, false));
+
+        // Volume up is Android's, on both halves.
+        assert!(key_falls_through_to_activity(24, true, false));
+        assert!(key_falls_through_to_activity(24, false, false));
     }
 
     #[test]
