@@ -87,7 +87,7 @@ fn create_view_intent<'local>(
         .and_then(|v| v.l())
         .e()?;
     if uri.is_null() {
-        return Err(format!("Uri.parse returned null for: {url}"));
+        return Err("Uri.parse returned null".into());
     }
 
     // new Intent(ACTION_VIEW, uri)

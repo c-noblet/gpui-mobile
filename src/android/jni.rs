@@ -54,7 +54,7 @@ use std::{
     ffi::c_void,
     sync::{
         Arc, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -92,6 +92,11 @@ static TERM_WINDOW_PENDING: AtomicBool = AtomicBool::new(false);
 static INIT_WINDOW_PENDING: AtomicBool = AtomicBool::new(false);
 static WINDOW_RESIZED_PENDING: AtomicBool = AtomicBool::new(false);
 static CONFIG_CHANGED_PENDING: AtomicBool = AtomicBool::new(false);
+/// What the soft keyboard covers, in physical pixels, until the window has taken it.
+static IME_BOTTOM: AtomicI32 = AtomicI32::new(0);
+static IME_PENDING: AtomicBool = AtomicBool::new(false);
+/// Backs the system's dispatcher reported and the loop has not delivered yet.
+static BACK_PENDING: AtomicU32 = AtomicU32::new(0);
 
 /// GPUI consumed the key-down of the Back press in flight, so its key-up is
 /// GPUI's too.
@@ -99,19 +104,68 @@ static BACK_DOWN_CONSUMED: AtomicBool = AtomicBool::new(false);
 
 /// Who answers a key event: GPUI or the Activity.
 ///
-/// Every key stays with GPUI except Back when nothing in the app consumed it:
+/// Android's system keys (volume, media and the like) always fall through. Every
+/// other key stays with GPUI, except Back when nothing in the app consumed it:
 /// that one falls through so the Activity leaves the app as Android expects.
 /// The Activity only acts when it sees both halves of the press, so the key-up
 /// follows what happened to its key-down.
 fn key_falls_through_to_activity(key_code: i32, is_down: bool, consumed_by_gpui: bool) -> bool {
     if key_code != super::keyboard::AKEYCODE_BACK {
-        return false;
+        return super::keyboard::is_left_to_android(key_code);
     }
     if is_down {
         BACK_DOWN_CONSUMED.store(consumed_by_gpui, Ordering::Release);
         !consumed_by_gpui
     } else {
         !BACK_DOWN_CONSUMED.swap(false, Ordering::AcqRel)
+    }
+}
+
+/// Deliver one Back that did not arrive as a key event, as both halves of a press
+/// of the key `back`. Returns whether GPUI consumed it.
+fn press_back(mut deliver: impl FnMut(super::AndroidKeyEvent) -> bool) -> bool {
+    let key = |action| super::AndroidKeyEvent {
+        key_code: super::keyboard::AKEYCODE_BACK,
+        action,
+        meta_state: 0,
+        unicode_char: 0,
+    };
+    let consumed = deliver(key(0));
+    deliver(key(1));
+    consumed
+}
+
+/// Hand the pending Backs to GPUI, and leave the Activity for one nothing took.
+fn apply_back() {
+    let Some(win) = platform().and_then(|p| p.primary_window()) else {
+        return;
+    };
+    for _ in 0..BACK_PENDING.swap(0, Ordering::AcqRel) {
+        let consumed = press_back(|event| {
+            super::window::LAST_KEY_CONSUMED.store(false, Ordering::Release);
+            win.handle_key_event(event);
+            super::window::LAST_KEY_CONSUMED.load(Ordering::Acquire)
+        });
+        if !consumed {
+            leave_activity();
+        }
+    }
+}
+
+fn leave_activity() {
+    let left = with_env(|env| {
+        let activity = activity(env)?;
+        let result = env.call_method(
+            &activity,
+            jni::jni_str!("gpuiLeave"),
+            jni::jni_sig!("()V"),
+            &[],
+        );
+        env.exception_clear();
+        result.map(|_| ()).map_err(|e| e.to_string())
+    });
+    if let Err(error) = left {
+        log::warn!("could not leave the Activity on Back: {error}");
     }
 }
 
@@ -208,7 +262,7 @@ impl<T> JniExt<T> for jni::errors::Result<T> {
 /// which doesn't know about application classes.  This helper uses the
 /// Activity's classloader via `activity.getClass().getClassLoader().loadClass(name)`.
 ///
-/// `class_name` uses Java dot notation (e.g. `"dev.gpui.mobile.GpuiHelper"`).
+/// `class_name` uses Java dot notation (e.g. `"io.github.c_noblet.gpui_pocket.GpuiHelper"`).
 pub fn find_app_class<'local>(
     env: &mut jni::Env<'local>,
     class_name: &str,
@@ -234,7 +288,7 @@ pub fn find_app_class<'local>(
             msg
         })?;
 
-    // classLoader.loadClass("dev.gpui.mobile.GpuiHelper")
+    // classLoader.loadClass("io.github.c_noblet.gpui_pocket.GpuiHelper")
     let jname = env.new_string(class_name).e()?;
     let loaded = env
         .call_method(
@@ -528,23 +582,57 @@ const AMOTION_EVENT_ACTION_UP: u32 = 1;
 const AMOTION_EVENT_ACTION_MOVE: u32 = 2;
 const AMOTION_EVENT_ACTION_CANCEL: u32 = 3;
 
-// ── night mode query via NDK Configuration ───────────────────────────────────
+// ── night mode query ─────────────────────────────────────────────────────────
 
-/// Query the current night mode using the NDK Configuration API.
+/// `Configuration.UI_MODE_NIGHT_MASK` and `Configuration.UI_MODE_NIGHT_YES`.
+const UI_MODE_NIGHT_MASK: i32 = 0x30;
+const UI_MODE_NIGHT_YES: i32 = 0x20;
+
+/// The system's light or dark mode, as the current Activity's resources see it.
+///
+/// Read through the Activity so that it works on both entry points. `None` when
+/// there is no Activity to ask.
+pub(crate) fn query_system_appearance() -> Option<crate::android::window::WindowAppearance> {
+    use crate::android::window::WindowAppearance;
+
+    let ui_mode = with_env(|env| {
+        let activity_obj = activity(env)?;
+        let resources = call_obj(
+            env,
+            &activity_obj,
+            jni::jni_str!("getResources"),
+            jni::jni_sig!("()Landroid/content/res/Resources;"),
+        )
+        .ok_or("getResources returned null")?;
+        let config = call_obj(
+            env,
+            &resources,
+            jni::jni_str!("getConfiguration"),
+            jni::jni_sig!("()Landroid/content/res/Configuration;"),
+        )
+        .ok_or("getConfiguration returned null")?;
+        env.get_field(&config, jni::jni_str!("uiMode"), jni::jni_sig!("I"))
+            .and_then(|v| v.i())
+            .e()
+    });
+
+    match ui_mode {
+        Ok(ui_mode) if ui_mode & UI_MODE_NIGHT_MASK == UI_MODE_NIGHT_YES => {
+            Some(WindowAppearance::Dark)
+        }
+        Ok(_) => Some(WindowAppearance::Light),
+        Err(err) => {
+            log::warn!("night mode query failed: {err}");
+            None
+        }
+    }
+}
+
+/// Query the current night mode.
 ///
 /// Returns `true` if the system is in dark mode.
 pub fn query_night_mode_via_jni() -> bool {
-    let app = match android_app() {
-        Some(app) => app,
-        None => return false,
-    };
-
-    // Build an ndk::configuration::Configuration from the app's asset manager.
-    let config = ndk::configuration::Configuration::from_asset_manager(&app.asset_manager());
-    let is_dark = config.ui_mode_night() == ndk::configuration::UiModeNight::Yes;
-
-    log::debug!("query_night_mode (ndk): is_dark={}", is_dark);
-    is_dark
+    query_system_appearance() == Some(crate::android::window::WindowAppearance::Dark)
 }
 
 // ── input event processing ────────────────────────────────────────────────────
@@ -591,6 +679,17 @@ fn process_input_events(app: &AndroidApp) {
                                 action,
                                 pointer_count,
                             );
+
+                            // Touch exploration (TalkBack) arrives as hover, which only
+                            // the accessibility listener on the Java view can use.
+                            if matches!(
+                                action,
+                                MotionAction::HoverEnter
+                                    | MotionAction::HoverMove
+                                    | MotionAction::HoverExit
+                            ) {
+                                return android_activity::InputStatus::Unhandled;
+                            }
 
                             // Check if this touch lands on a platform view.
                             //
@@ -947,6 +1046,9 @@ pub fn run_event_loop(app: &AndroidApp) {
             }
         }
 
+        apply_ime_inset();
+        apply_back();
+
         // 4. ConfigChanged
         if CONFIG_CHANGED_PENDING.swap(false, Ordering::Relaxed) {
             log::debug!("deferred: ConfigChanged");
@@ -955,15 +1057,7 @@ pub fn run_event_loop(app: &AndroidApp) {
             }
             if let Some(platform) = platform() {
                 platform.notify_keyboard_layout_change();
-                let is_dark = query_night_mode_via_jni();
-                if let Some(win) = platform.primary_window() {
-                    let appearance = if is_dark {
-                        crate::android::window::WindowAppearance::Dark
-                    } else {
-                        crate::android::window::WindowAppearance::Light
-                    };
-                    win.set_appearance(appearance);
-                }
+                platform.refresh_appearance();
             }
         }
 
@@ -988,6 +1082,7 @@ pub fn run_event_loop(app: &AndroidApp) {
             }
             if let Some(platform) = platform() {
                 platform.did_become_active();
+                platform.refresh_appearance();
                 if let Some(win) = platform.primary_window() {
                     win.set_active(true);
                     // The root insets may only be known once the window has focus.
@@ -1281,10 +1376,23 @@ fn refresh_safe_area(app: &AndroidApp, win: &super::window::AndroidWindow) {
     );
 }
 
+/// Hand a new keyboard inset to the window. The safe area is not read again: the
+/// keyboard must not move it.
+fn apply_ime_inset() {
+    let Some(win) = platform().and_then(|p| p.primary_window()) else {
+        return;
+    };
+    if IME_PENDING.swap(false, Ordering::AcqRel) {
+        win.update_ime_inset(IME_BOTTOM.load(Ordering::Acquire));
+    }
+}
+
 /// Pause all platform views when the app goes to background.
 fn pause_platform_views() {
     let _ = with_env(|env| {
-        if let Ok(helper_class) = find_app_class(env, "dev.gpui.mobile.GpuiPlatformView") {
+        if let Ok(helper_class) =
+            find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")
+        {
             let _ = env.call_static_method(
                 &helper_class,
                 jni::jni_str!("pauseAll"),
@@ -1300,7 +1408,9 @@ fn pause_platform_views() {
 /// Resume all platform views when the app returns to foreground.
 fn resume_platform_views() {
     let _ = with_env(|env| {
-        if let Ok(helper_class) = find_app_class(env, "dev.gpui.mobile.GpuiPlatformView") {
+        if let Ok(helper_class) =
+            find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")
+        {
             let _ = env.call_static_method(
                 &helper_class,
                 jni::jni_str!("resumeAll"),
@@ -1316,7 +1426,9 @@ fn resume_platform_views() {
 /// Dispose all platform views during app shutdown.
 fn dispose_all_platform_views() {
     let _ = with_env(|env| {
-        if let Ok(helper_class) = find_app_class(env, "dev.gpui.mobile.GpuiPlatformView") {
+        if let Ok(helper_class) =
+            find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")
+        {
             let _ = env.call_static_method(
                 &helper_class,
                 jni::jni_str!("disposeAll"),
@@ -1466,6 +1578,7 @@ pub fn poll_events(timeout_ms: i32) -> bool {
     });
 
     process_input_events(&app);
+    apply_back();
 
     // Drive the GPUI rendering pipeline (same as run_event_loop).
     if let Some(platform) = platform() {
@@ -1568,6 +1681,7 @@ pub fn init_platform(app: &AndroidApp) -> &'static Arc<AndroidPlatform> {
         earlier.foreground_executor().wake_looper();
     }
     wait_for_earlier_main_threads();
+    reset_keyboard_state();
     platform
 }
 
@@ -1957,12 +2071,19 @@ fn set_system_bar_appearance(
 
 // ── software keyboard (IME) control ───────────────────────────────────────────
 
-/// The traits last asked for, applied whenever the keyboard opens.
-static KEYBOARD_TRAITS: std::sync::Mutex<KeyboardTraits> = std::sync::Mutex::new(KeyboardTraits {
+const DEFAULT_KEYBOARD_TRAITS: KeyboardTraits = KeyboardTraits {
     keyboard_type: crate::KeyboardType::Default,
     secure: false,
     action: gpui::TextInputAction::Unspecified,
-});
+};
+
+/// The traits last asked for, applied whenever the keyboard opens.
+static KEYBOARD_TRAITS: std::sync::Mutex<KeyboardTraits> =
+    std::sync::Mutex::new(DEFAULT_KEYBOARD_TRAITS);
+
+/// The action the focused field configures, see [`set_field_action`].
+static FIELD_ACTION: std::sync::Mutex<gpui::TextInputAction> =
+    std::sync::Mutex::new(gpui::TextInputAction::Unspecified);
 
 /// Whether the keyboard is currently requested.
 ///
@@ -1971,6 +2092,16 @@ static KEYBOARD_TRAITS: std::sync::Mutex<KeyboardTraits> = std::sync::Mutex::new
 /// never asks for the keyboard again. Remembering the request lets a new Activity put
 /// the IME back; see [`restore_keyboard`].
 static KEYBOARD_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// Forget what the previous `android_main` asked of the keyboard: its GPUI `App` and
+/// focused field are gone. The host-driven path keeps both, so it never calls this.
+fn reset_keyboard_state() {
+    KEYBOARD_SHOWN.store(false, Ordering::Release);
+    *lock(&KEYBOARD_TRAITS) = DEFAULT_KEYBOARD_TRAITS;
+    *lock(&FIELD_ACTION) = gpui::TextInputAction::Unspecified;
+    IME_PENDING.store(false, Ordering::Release);
+    BACK_PENDING.store(0, Ordering::Release);
+}
 
 /// Re-request the keyboard on the current Activity if one was showing.
 ///
@@ -1994,9 +2125,31 @@ pub(crate) fn set_keyboard_traits(
         secure,
         action,
     };
-    let previous = std::mem::replace(&mut *KEYBOARD_TRAITS.lock().expect("poisoned"), traits);
+    let previous = effective_traits();
+    *lock(&KEYBOARD_TRAITS) = traits;
     // Showing again restarts the input, which would drop a composition for nothing.
-    if previous != traits && KEYBOARD_SHOWN.load(Ordering::Acquire) {
+    if previous != effective_traits() && KEYBOARD_SHOWN.load(Ordering::Acquire) {
+        show_configured_keyboard_android();
+    }
+}
+
+/// The traits to show: those asked for, completed by the focused field's action.
+fn effective_traits() -> KeyboardTraits {
+    let asked = *lock(&KEYBOARD_TRAITS);
+    let configured = *lock(&FIELD_ACTION);
+    KeyboardTraits {
+        action: crate::return_key_action(asked.action, configured),
+        ..asked
+    }
+}
+
+/// Store the action the focused field configures. A keyboard that is up changes
+/// its key, unless no field is left (`focused` false): GPUI hides it next.
+pub(crate) fn set_field_action(action: gpui::TextInputAction, focused: bool) {
+    let previous = effective_traits();
+    *lock(&FIELD_ACTION) = action;
+    // Showing again restarts the input, which would drop a composition for nothing.
+    if focused && previous != effective_traits() && KEYBOARD_SHOWN.load(Ordering::Acquire) {
         show_configured_keyboard_android();
     }
 }
@@ -2019,7 +2172,7 @@ pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
 #[expect(clippy::cast_possible_wrap, reason = "baseline")]
 pub(crate) fn show_configured_keyboard_android() {
     KEYBOARD_SHOWN.store(true, Ordering::Release);
-    let request = android_keyboard_request(*KEYBOARD_TRAITS.lock().expect("poisoned"));
+    let request = android_keyboard_request(effective_traits());
     let session = super::text_input::new_session();
     if let Err(error) = with_env(|env| {
         let activity = activity(env)?;
@@ -2093,7 +2246,7 @@ pub(super) fn reset_keyboard_composition() {
 /// Called by JNI with a valid Java string and JNI call frame.
 #[unsafe(no_mangle)]
 #[expect(clippy::cast_sign_loss, reason = "baseline")]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeIme(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeIme(
     _env: *mut c_void,
     _class: *mut c_void,
     session: i64,
@@ -2122,12 +2275,41 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeIme(
 /// # Safety
 /// Called by JNI on the UI thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeA11yClients(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeA11yClients(
     _env: *mut c_void,
     _class: *mut c_void,
     connected: u8,
 ) {
     super::a11y::clients_changed(connected != 0);
+}
+
+/// `GpuiInputActivity`'s window insets listener: how much of the window the soft
+/// keyboard covers, in physical pixels.
+///
+/// # Safety
+/// Called by JNI on the UI thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeImeInset(
+    _env: *mut c_void,
+    _class: *mut c_void,
+    bottom: i32,
+) {
+    IME_BOTTOM.store(bottom, Ordering::Release);
+    IME_PENDING.store(true, Ordering::Release);
+    super::frame_source::wake();
+}
+
+/// `GpuiInputActivity`'s `OnBackInvokedCallback`: Android's Back under predictive Back.
+///
+/// # Safety
+/// Called by JNI on the UI thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeBack(
+    _env: *mut c_void,
+    _class: *mut c_void,
+) {
+    BACK_PENDING.fetch_add(1, Ordering::AcqRel);
+    super::frame_source::wake();
 }
 
 /// `GpuiInputActivity`'s layout listener on the accessibility host view: where
@@ -2136,7 +2318,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeA11yClient
 /// # Safety
 /// Called by JNI on the UI thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeA11yHostOffset(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeA11yHostOffset(
     _env: *mut c_void,
     _class: *mut c_void,
     x: i32,
@@ -2158,7 +2340,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeA11yHostOf
 /// # Safety
 /// Must only be called from the JVM on a valid JNI thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeIsInitialized(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiActivity_nativeIsInitialized(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) -> u8 {
@@ -2179,7 +2361,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeIsInitialized(
 /// Must only be called from the JVM on a valid JNI thread with a valid `url` jobject.
 #[unsafe(no_mangle)]
 #[expect(clippy::shadow_unrelated, reason = "baseline")]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeOnDeepLink(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiActivity_nativeOnDeepLink(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     url: *mut std::ffi::c_void,
@@ -2217,7 +2399,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeOnDeepLink(
 /// Must only be called from the JVM on a valid JNI thread with a valid `action` jobject.
 #[cfg(feature = "media_session")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiMediaSession_nativeMediaAction(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiMediaSession_nativeMediaAction(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     action: *mut std::ffi::c_void,
@@ -2252,7 +2434,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiMediaSession_nativeMediaAction
 #[cfg(feature = "media_session")]
 #[unsafe(no_mangle)]
 #[expect(clippy::cast_sign_loss, reason = "baseline")]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiMediaSession_nativeMediaSeek(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiMediaSession_nativeMediaSeek(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     position_ms: i64,
@@ -2274,6 +2456,36 @@ mod tests {
     }
 
     #[test]
+    fn a_restart_forgets_the_keyboard_asked_for() {
+        KEYBOARD_SHOWN.store(true, Ordering::Release);
+        KEYBOARD_TRAITS.lock().expect("poisoned").secure = true;
+        *FIELD_ACTION.lock().expect("poisoned") = gpui::TextInputAction::Send;
+
+        reset_keyboard_state();
+
+        assert!(!KEYBOARD_SHOWN.load(Ordering::Acquire));
+        assert!(*KEYBOARD_TRAITS.lock().expect("poisoned") == DEFAULT_KEYBOARD_TRAITS);
+        assert_eq!(
+            *FIELD_ACTION.lock().expect("poisoned"),
+            gpui::TextInputAction::Unspecified
+        );
+    }
+
+    #[test]
+    fn a_system_back_is_a_whole_press_of_back() {
+        let mut seen = Vec::new();
+        let consumed = press_back(|event| {
+            seen.push((event.key_code, event.action));
+            event.action == 0
+        });
+
+        let back = super::super::keyboard::AKEYCODE_BACK;
+        assert_eq!(seen, [(back, 0), (back, 1)]);
+        assert!(consumed, "the key-down decides");
+        assert!(!press_back(|_| false));
+    }
+
+    #[test]
     fn back_falls_through_only_when_gpui_ignores_it() {
         let back = super::super::keyboard::AKEYCODE_BACK;
 
@@ -2292,6 +2504,10 @@ mod tests {
         // Every other key stays with GPUI, consumed or not.
         assert!(!key_falls_through_to_activity(66, true, false));
         assert!(!key_falls_through_to_activity(66, false, false));
+
+        // Volume up is Android's, on both halves.
+        assert!(key_falls_through_to_activity(24, true, false));
+        assert!(key_falls_through_to_activity(24, false, false));
     }
 
     #[test]

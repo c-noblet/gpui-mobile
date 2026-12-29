@@ -1,4 +1,5 @@
 @echo off
+:: Modified by gpui-pocket (c-noblet/gpui-pocket).
 setlocal enabledelayedexpansion
 
 :: ──────────────────────────────────────────────────────────────────────────────
@@ -173,10 +174,10 @@ if %ERRORLEVEL% NEQ 0 (
 
 echo [INFO] Launching app...
 :: Use direct command, no complex line continuation
-adb shell am start -n "dev.gpui.mobile.example/android.app.NativeActivity" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
+adb shell am start -n "io.github.c_noblet.gpui_pocket.example/android.app.NativeActivity" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
 
 echo [INFO] App launched on Android!
-echo [INFO] View logs with: adb logcat -s gpui-mobile-example:D
+echo [INFO] View logs with: adb logcat -s gpui-pocket-example:D
 
 :done
 echo.

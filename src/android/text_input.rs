@@ -1,7 +1,9 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 //! UI-thread IME events are queued, then applied on GPUI's native thread.
 
-use super::keyboard::{backspace_keystroke, backspaces_without_text, deletion_range, press_done};
+use super::keyboard::{
+    backspace_keystroke, backspaces_without_text, deletion_range, press_done, press_enter,
+};
 use gpui::{DispatchEventResult, KeyDownEvent, PlatformInput, PlatformInputHandler};
 use parking_lot::Mutex;
 use std::{
@@ -10,6 +12,10 @@ use std::{
     rc::Rc,
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
 };
+
+// Event kinds `GpuiInputActivity` sends besides composing, committing and deleting.
+const IME_DONE: i32 = 5;
+const IME_ENTER: i32 = 6;
 
 static SESSION: AtomicU64 = AtomicU64::new(0);
 static COMPOSING: AtomicBool = AtomicBool::new(false);
@@ -44,14 +50,23 @@ pub(super) fn drain(
     input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult,
 ) {
     let events = std::mem::take(&mut *EVENTS.lock());
-    for event in events {
+    for mut event in events {
         if event.session != SESSION.load(Ordering::Acquire) {
             continue;
         }
-        if event.kind == 5 {
+        if event.kind == IME_DONE {
             finish_composition(slot);
             press_done(input);
             continue;
+        }
+        if event.kind == IME_ENTER {
+            finish_composition(slot);
+            // The key press may move focus: the line break belongs to the old field.
+            if !press_enter(input) || event.session != SESSION.load(Ordering::Acquire) {
+                continue;
+            }
+            // Nothing took the key: commit the line break it stands for.
+            event.kind = 1;
         }
         let mut backspaces = 0;
         // No RefCell borrow spans a GPUI update (which may replace the handler).

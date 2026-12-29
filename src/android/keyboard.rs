@@ -952,6 +952,25 @@ pub fn android_keycode_to_key(key_code: i32) -> Option<String> {
     Some(key.to_string())
 }
 
+/// Whether the key is Android's to answer: the list of `KeyEvent.isSystemKey`
+/// (volume, media, camera and the like). Back and Menu are on it too, but reach the app.
+pub(super) fn is_left_to_android(key_code: i32) -> bool {
+    matches!(
+        key_code,
+        // Soft right, Home, Call, End call
+        2 | 3 | 5 | 6
+        // Volume up, down and mute, microphone mute, Power
+        | AKEYCODE_VOLUME_UP | AKEYCODE_VOLUME_DOWN | AKEYCODE_VOLUME_MUTE | 91 | 26
+        // Camera, focus, headset hook, search
+        | 27 | 80 | 79 | 84
+        // Media: play/pause, stop, next, previous, rewind, fast forward, play, pause,
+        // record, audio track
+        | 85..=90 | 126 | 127 | 130 | 222
+        // Brightness, system navigation, recent apps, keyboard backlight
+        | 220 | 221 | 280..=283 | 312 | 305..=307
+    )
+}
+
 /// Build a GPUI [`Keystroke`] from an Android key event.
 ///
 /// Returns `None` if the key code should be ignored (modifier-only keys, etc.).
@@ -1047,10 +1066,16 @@ fn key_press(key: &str) -> PlatformInput {
     })
 }
 
+/// The soft keyboard's Enter, as a key press first. True when nothing handled it: the
+/// caller then types the line break.
+pub(super) fn press_enter(input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult) -> bool {
+    input(key_press("enter")).propagate
+}
+
 /// The keyboard's Done action: Enter for an input that submits on it, Escape for
 /// one that does not.
 pub(super) fn press_done(input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult) {
-    if input(key_press("enter")).propagate {
+    if press_enter(input) {
         input(key_press("escape"));
     }
 }
@@ -1272,6 +1297,39 @@ mod tests {
 
         assert_eq!(keys_sent(true), ["enter"]);
         assert_eq!(keys_sent(false), ["enter", "escape"]);
+    }
+
+    #[test]
+    fn soft_enter_types_a_line_break_only_when_the_key_is_not_handled() {
+        let press = |handled: bool| {
+            let mut keys = Vec::new();
+            let line_break = press_enter(&mut |event| {
+                if let gpui::PlatformInput::KeyDown(down) = event {
+                    keys.push(down.keystroke.key);
+                }
+                gpui::DispatchEventResult {
+                    propagate: !handled,
+                    ..Default::default()
+                }
+            });
+            (keys, line_break)
+        };
+
+        assert_eq!(press(true), (vec!["enter".to_string()], false));
+        assert_eq!(press(false), (vec!["enter".to_string()], true));
+    }
+
+    #[test]
+    fn android_keeps_its_system_keys_except_back_and_menu() {
+        // KEYCODE_* numbers: volume up, down, mute, headset hook, media play/pause,
+        // next, camera, search, brightness up.
+        for key in [24, 25, 164, 79, 85, 87, 27, 84, 221] {
+            assert!(is_left_to_android(key), "{key}");
+        }
+        // Back, Menu, a letter, space, Enter, Delete, Tab, D-pad up, Escape, numpad 0.
+        for key in [4, 82, 29, 62, 66, 67, 61, 19, 111, 144] {
+            assert!(!is_left_to_android(key), "{key}");
+        }
     }
 
     #[test]

@@ -1,0 +1,39 @@
+gpui-pocket
+Copyright 2026 c-noblet and the contributors listed below.
+Licensed under the Apache License, Version 2.0.
+
+This project was made from gpui-mobile
+(https://github.com/itsbalamurali/gpui-mobile) by Balamurali Pandranki, which is
+offered under GPL-3.0-or-later, AGPL-3.0-or-later or Apache-2.0 at the choice of
+the recipient. It is taken here under Apache-2.0.
+
+Author of gpui-mobile:
+  Balamurali Pandranki
+
+Contributors to gpui-mobile:
+  4rna-y
+  ChanYub Park
+  Fardad Mohammadi
+  Flint6872
+  Fredrik Söderström
+  Ihor Filimonov
+  Jason Lee
+  Karl Mikkelsen
+  Lumine
+  Mms
+  Nicolas Mazzon
+  Ricardo Sierra
+  Sheng-Hao Liao
+  m0hamadreza
+  mengh04
+  yuanzhuang-svg
+  涂阳川
+
+Changes adapted from longbridge's gpui-mobile
+(https://github.com/longbridge/gpui-mobile), under Apache-2.0:
+  Lorenzo
+  tuyc
+
+Parts under their own terms:
+  vendor/accesskit_android: the AccessKit Authors, MIT or Apache-2.0, with code
+    from Chromium and Flutter under the BSD licence in LICENSE.chromium there.

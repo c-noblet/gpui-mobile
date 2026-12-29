@@ -272,6 +272,16 @@ pub enum WindowAppearance {
     HighContrastDark,
 }
 
+impl WindowAppearance {
+    pub(crate) fn to_gpui(self) -> gpui::WindowAppearance {
+        match self {
+            Self::Dark => gpui::WindowAppearance::Dark,
+            Self::HighContrastDark => gpui::WindowAppearance::VibrantDark,
+            Self::Light | Self::HighContrastLight => gpui::WindowAppearance::Light,
+        }
+    }
+}
+
 // ── window state (interior-mutable) ──────────────────────────────────────────
 
 /// Safe area insets in physical (device) pixels.
@@ -328,8 +338,14 @@ struct WindowState {
     /// and the bottom inset accounts for the navigation bar / gesture area.
     safe_area_insets: SafeAreaInsets,
 
+    /// What the soft keyboard covers from the bottom, in physical pixels.
+    ime_bottom: f32,
+
     /// Current appearance.
     appearance: WindowAppearance,
+
+    /// The system's appearance as last read, to tell a change from a repeat.
+    system_appearance: WindowAppearance,
 
     /// Whether the window is currently visible / active.
     is_active: bool,
@@ -452,7 +468,9 @@ impl AndroidWindow {
             height,
             scale_factor,
             safe_area_insets: SafeAreaInsets::default(),
+            ime_bottom: 0.0,
             appearance: WindowAppearance::Light,
+            system_appearance: WindowAppearance::Light,
             is_active: true,
             transparent,
             surface_window_addr,
@@ -488,7 +506,9 @@ impl AndroidWindow {
             height,
             scale_factor,
             safe_area_insets: SafeAreaInsets::default(),
+            ime_bottom: 0.0,
             appearance: WindowAppearance::Light,
+            system_appearance: WindowAppearance::Light,
             is_active: false,
             transparent: false,
             surface_window_addr: 0,
@@ -565,7 +585,9 @@ impl AndroidWindow {
             let config = WgpuSurfaceConfig {
                 size: gpui::size(gpui::DevicePixels(width), gpui::DevicePixels(height)),
                 transparent,
-                preferred_present_mode: Some(wgpu::PresentMode::Mailbox),
+                // Keeps the mode chosen at creation: `replace_surface` does not check
+                // support, and a GL surface has no Mailbox.
+                preferred_present_mode: None,
             };
             let instance = state
                 .gpu_context
@@ -609,14 +631,14 @@ impl AndroidWindow {
         state.native_window = Some(native_window);
         state.width = width;
         state.height = height;
-        state.is_active = true;
-        self.active
-            .store(true, std::sync::atomic::Ordering::Relaxed);
         // The swapchain behind this surface is empty — make the next frame repaint
         // everything instead of only what GPUI currently considers dirty.
         self.force_render_once
             .store(true, std::sync::atomic::Ordering::Relaxed);
         drop(state);
+        // Through `set_active`, so GPUI hears of it: a new surface can arrive before
+        // `Resume`, which then sees no change and runs no callback.
+        self.set_active(true);
         // That repaint is not something GPUI knows it wants: ask the loop for
         // the frame ourselves.
         super::frame_source::resume();
@@ -679,8 +701,10 @@ impl AndroidWindow {
         state.native_window = None;
 
         state.is_active = false;
-        self.active
-            .store(false, std::sync::atomic::Ordering::Relaxed);
+        drop(state);
+        // Through `set_active`, so GPUI hears of it even when `Pause` comes later
+        // in the same pass and then sees no change.
+        self.set_active(false);
 
         // NOTE: We intentionally do NOT fire the close callback here.
         // On Android, term_window means the surface is being destroyed
@@ -937,6 +961,21 @@ impl AndroidWindow {
         }
     }
 
+    /// Take the system's appearance, only when it differs from the last one read:
+    /// what the app set with [`Self::set_appearance`] then holds until the system's
+    /// own mode changes.
+    pub(crate) fn follow_system_appearance(&self, system: WindowAppearance) {
+        {
+            let mut state = self.state.lock();
+            if state.system_appearance == system {
+                return;
+            }
+            state.system_appearance = system;
+        }
+        log::info!("system appearance is now {system:?}");
+        self.set_appearance(system);
+    }
+
     /// Returns the current appearance.
     pub fn appearance(&self) -> WindowAppearance {
         self.state.lock().appearance
@@ -1113,10 +1152,40 @@ impl AndroidWindow {
             insets.left,
             insets.right,
         );
-        // Fire the callback outside the lock: it calls back into GPUI.
+        self.notify_insets(logical);
+    }
+
+    /// What the soft keyboard covers from the bottom of the window, in logical pixels.
+    pub(crate) fn ime_inset_logical(&self) -> f32 {
+        let state = self.state.lock();
+        let physical = SafeAreaInsets {
+            bottom: state.ime_bottom,
+            ..Default::default()
+        };
+        physical.to_logical(state.scale_factor).bottom
+    }
+
+    /// Store what the soft keyboard covers, in physical pixels, 0 while it is hidden.
+    /// A change fires the safe-area callback, with the safe area as it was.
+    pub(crate) fn update_ime_inset(&self, bottom: i32) {
+        let bottom = bottom.max(0) as f32;
+        let safe_area = {
+            let mut state = self.state.lock();
+            if bottom == state.ime_bottom {
+                return;
+            }
+            state.ime_bottom = bottom;
+            state.safe_area_insets.to_logical(state.scale_factor)
+        };
+        log::info!("ime inset updated: bottom={bottom:.0} (physical px)");
+        self.notify_insets(safe_area);
+    }
+
+    /// Fire the insets callback outside the lock: it calls back into GPUI.
+    fn notify_insets(&self, safe_area: SafeAreaInsets) {
         let cb = self.state.lock().safe_area_callback.take();
         if let Some(mut cb) = cb {
-            cb(logical);
+            cb(safe_area);
             let mut state = self.state.lock();
             if state.safe_area_callback.is_none() {
                 state.safe_area_callback = Some(cb);
@@ -1206,7 +1275,8 @@ impl AndroidWindow {
         self.state.lock().appearance_callback = Some(Box::new(cb));
     }
 
-    /// Register a callback invoked when the safe area changes.
+    /// Register a callback invoked when the safe area changes. It also runs, with
+    /// the safe area unchanged, when the soft keyboard's inset changes.
     pub fn on_safe_area_change<F>(&self, cb: F)
     where
         F: FnMut(SafeAreaInsets) + Send + 'static,
@@ -1318,9 +1388,14 @@ fn merge_safe_area(
     }
 }
 
-/// The safe area as GPUI's window insets.
-fn window_insets(safe_area: SafeAreaInsets) -> gpui::WindowInsets {
+/// The safe area and the keyboard's inset as GPUI's window insets. The keyboard may
+/// also be part of the safe area: `WindowInsets::effective` takes the larger.
+fn window_insets(safe_area: SafeAreaInsets, ime_bottom: f32) -> gpui::WindowInsets {
     gpui::WindowInsets {
+        ime: gpui::Edges {
+            bottom: gpui::px(ime_bottom),
+            ..Default::default()
+        },
         safe_area: gpui::Edges {
             top: gpui::px(safe_area.top),
             right: gpui::px(safe_area.right),
@@ -1469,14 +1544,7 @@ impl PlatformWindow for AndroidPlatformWindow {
     }
 
     fn appearance(&self) -> gpui::WindowAppearance {
-        let local_appearance = self.window.appearance();
-        match local_appearance {
-            WindowAppearance::Dark => gpui::WindowAppearance::Dark,
-            WindowAppearance::HighContrastDark => gpui::WindowAppearance::VibrantDark,
-            WindowAppearance::Light | WindowAppearance::HighContrastLight => {
-                gpui::WindowAppearance::Light
-            }
-        }
+        self.window.appearance().to_gpui()
     }
 
     fn display(&self) -> Option<Rc<dyn PlatformDisplay>> {
@@ -1520,6 +1588,11 @@ impl PlatformWindow for AndroidPlatformWindow {
             // The root node needs the window's bounds (see `with_root_bounds`).
             adapter.update_if_active(|| super::a11y::with_root_bounds(tree_update));
         }
+    }
+
+    fn set_text_input_configuration(&mut self, configuration: gpui::TextInputConfiguration) {
+        let focused = self.input_handler.borrow().is_some();
+        super::jni::set_field_action(configuration.input_action, focused);
     }
 
     // The system can hide the keyboard (back gesture) while the field keeps focus,
@@ -1929,7 +2002,10 @@ impl PlatformWindow for AndroidPlatformWindow {
     }
 
     fn insets(&self) -> gpui::WindowInsets {
-        window_insets(self.window.safe_area_insets_logical())
+        window_insets(
+            self.window.safe_area_insets_logical(),
+            self.window.ime_inset_logical(),
+        )
     }
 
     fn on_insets_changed(&self, callback: Box<dyn FnMut(gpui::WindowInsets)>) {
@@ -1937,9 +2013,14 @@ impl PlatformWindow for AndroidPlatformWindow {
         let send_callback: Box<dyn FnMut(gpui::WindowInsets) + Send> =
             unsafe { std::mem::transmute(callback) };
         let send_callback = Mutex::new(send_callback);
+        // Weak: the window owns this callback.
+        let window = Arc::downgrade(&self.window);
         self.window.on_safe_area_change(move |safe_area| {
+            let Some(window) = window.upgrade() else {
+                return;
+            };
             let mut cb = send_callback.lock();
-            cb(window_insets(safe_area));
+            cb(window_insets(safe_area, window.ime_inset_logical()));
         });
     }
 
@@ -2315,6 +2396,33 @@ mod tests {
     }
 
     #[test]
+    fn a_system_mode_is_reported_to_observers_only_when_it_changes() {
+        let w = AndroidWindow::headless(1080, 1920, 2.0);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let seen_clone = Arc::clone(&seen);
+        w.on_appearance_changed(move |appearance| seen_clone.lock().push(appearance));
+
+        w.follow_system_appearance(WindowAppearance::Light);
+        w.follow_system_appearance(WindowAppearance::Dark);
+        w.follow_system_appearance(WindowAppearance::Dark);
+        assert_eq!(*seen.lock(), [WindowAppearance::Dark]);
+    }
+
+    #[test]
+    fn a_forced_appearance_holds_until_the_system_mode_changes() {
+        let w = AndroidWindow::headless(1080, 1920, 2.0);
+        w.follow_system_appearance(WindowAppearance::Dark);
+        w.set_appearance(WindowAppearance::Light);
+
+        w.follow_system_appearance(WindowAppearance::Dark);
+        assert_eq!(w.appearance(), WindowAppearance::Light);
+
+        w.follow_system_appearance(WindowAppearance::Light);
+        w.follow_system_appearance(WindowAppearance::Dark);
+        assert_eq!(w.appearance(), WindowAppearance::Dark);
+    }
+
+    #[test]
     #[expect(clippy::shadow_unrelated, reason = "baseline")]
     fn safe_area_takes_the_larger_source_per_edge() {
         // Edge-to-edge: the content rect covers the window, the bars say otherwise.
@@ -2329,6 +2437,26 @@ mod tests {
         // A content rect larger than the window never yields a negative inset.
         let insets = merge_safe_area(1080, 2400, (0, 0, 2400, 2400), Some((0, 0, 0, 0)));
         assert_eq!(insets.right, 0.0);
+    }
+
+    #[test]
+    fn keyboard_is_reported_as_ime_and_leaves_the_safe_area_alone() {
+        let w = AndroidWindow::headless(1080, 2400, 2.0);
+        w.update_safe_area((0, 0, 1080, 2400), Some((0, 136, 0, 64)));
+        let seen = Arc::new(Mutex::new(0));
+        let seen_clone = Arc::clone(&seen);
+        w.on_safe_area_change(move |_| *seen_clone.lock() += 1);
+
+        w.update_ime_inset(880);
+        w.update_ime_inset(880);
+        let insets = window_insets(w.safe_area_insets_logical(), w.ime_inset_logical());
+        assert_eq!(insets.ime.bottom, gpui::px(440.0));
+        assert_eq!(insets.safe_area.bottom, gpui::px(32.0));
+        assert_eq!(*seen.lock(), 1);
+
+        w.update_ime_inset(0);
+        assert_eq!(w.ime_inset_logical(), 0.0);
+        assert_eq!(*seen.lock(), 2);
     }
 
     #[test]

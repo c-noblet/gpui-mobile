@@ -1,5 +1,5 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
-//! GPUI Mobile Platform Support
+//! GPUI Pocket Platform Support
 //!
 //! This crate provides mobile platform support for GPUI, enabling GPUI applications
 //! to run on iOS and Android devices with native performance.
@@ -51,7 +51,7 @@
 //! ```rust,no_run
 //! # #[cfg(target_os = "ios")]
 //! # {
-//! use gpui_mobile::current_platform;
+//! use gpui_pocket::current_platform;
 //! let platform = current_platform(false);
 //! // Hand `platform` to GPUI's Application initialiser.
 //! # }
@@ -62,7 +62,7 @@
 //! ```rust,no_run
 //! # #[cfg(target_os = "android")]
 //! # {
-//! use gpui_mobile::current_platform;
+//! use gpui_pocket::current_platform;
 //! let platform = current_platform(false);
 //! # }
 //! ```
@@ -73,7 +73,6 @@ pub use gpui;
 
 // ── shared modules ───────────────────────────────────────────────────────────
 
-pub mod components;
 #[cfg_attr(
     not(any(target_os = "ios", target_os = "android")),
     allow(dead_code, reason = "baseline")
@@ -83,11 +82,16 @@ pub(crate) mod fling_guard;
 pub(crate) mod frame_demand;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
 pub(crate) mod frame_pacer;
+#[cfg(any(target_os = "ios", test))]
+pub(crate) mod handler_slot;
+#[cfg(any(target_os = "android", target_os = "ios", test))]
+mod link;
 pub mod momentum;
 pub mod packages;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
 pub(crate) mod pinch;
 pub mod platform_view;
+pub mod platform_view_element;
 pub mod target_platform;
 
 // ── System chrome (status bar / navigation bar) styling ──────────────────────
@@ -305,6 +309,11 @@ pub fn show_keyboard_with_type(keyboard_type: KeyboardType) {
 /// the next call. On Android, the next [`show_keyboard`] or
 /// [`show_keyboard_with_type`] also resets it; on iOS those change the keyboard
 /// type and leave secure entry and the return key as they are.
+/// An `action` other than `Unspecified` wins over the one the focused field
+/// configures through GPUI's `TextInputConfiguration`, of which only `Go`,
+/// `Search`, `Send`, `Next` and `Previous` are honoured. The other preferences
+/// there (autocorrect, capitalisation, suggestions) are not. iOS honours none of
+/// it: its return key types a line break and sends no `enter` key press.
 /// A secure field gets a password input type, which keyboards neither learn from
 /// nor offer suggestions for. On Android, [`KeyboardType::Terminal`] ignores
 /// `action`, so that Enter stays a newline. On desktop this is a no-op.
@@ -383,6 +392,32 @@ pub fn hide_keyboard() {
     {}
 }
 
+/// The return key to show: what the app asked with [`set_keyboard_input`], else
+/// what the focused field's `TextInputConfiguration` asks.
+///
+/// A configured `Done` is left out. It would send Escape when Enter is not handled,
+/// and component libraries report it for a field that configured nothing.
+#[cfg(any(target_os = "android", test))]
+pub(crate) fn return_key_action(
+    asked: gpui::TextInputAction,
+    configured: gpui::TextInputAction,
+) -> gpui::TextInputAction {
+    use gpui::TextInputAction;
+    if asked != TextInputAction::Unspecified {
+        return asked;
+    }
+    match configured {
+        TextInputAction::Go
+        | TextInputAction::Search
+        | TextInputAction::Send
+        | TextInputAction::Next
+        | TextInputAction::Previous => configured,
+        TextInputAction::Unspecified | TextInputAction::Enter | TextInputAction::Done => {
+            TextInputAction::Unspecified
+        }
+    }
+}
+
 // ── Keyboard height ─────────────────────────────────────────────────────────
 
 use std::sync::atomic::AtomicU32;
@@ -455,6 +490,28 @@ pub(crate) fn read_deep_link(read: impl FnOnce() -> String) -> Option<String> {
 )]
 mod deep_link_tests {
     #[test]
+    fn a_configured_action_fills_only_an_unset_return_key() {
+        use gpui::TextInputAction::{Done, Enter, Go, Next, Previous, Search, Send, Unspecified};
+
+        for configured in [Go, Search, Send, Next, Previous] {
+            assert_eq!(
+                super::return_key_action(Unspecified, configured),
+                configured
+            );
+        }
+        // Done also sends Escape, and component libraries report it for any plain field.
+        for configured in [Unspecified, Enter, Done] {
+            assert_eq!(
+                super::return_key_action(Unspecified, configured),
+                Unspecified
+            );
+        }
+        for asked in [Enter, Done, Send] {
+            assert_eq!(super::return_key_action(asked, Search), asked);
+        }
+    }
+
+    #[test]
     fn intent_data_is_read_only_with_the_deeplink_feature() {
         let mut read = false;
         let url = super::read_deep_link(|| {
@@ -497,7 +554,7 @@ pub use target_platform::{DEFAULT_PLATFORM, TargetPlatform, target_platform};
 )]
 pub fn current_platform(_headless: bool) -> ! {
     panic!(
-        "gpui-mobile: `current_platform` is only available when compiled for \
+        "gpui-pocket: `current_platform` is only available when compiled for \
          `target_os = \"ios\"` or `target_os = \"android\"`."
     );
 }

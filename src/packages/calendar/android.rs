@@ -4,7 +4,7 @@ use super::{Calendar, CalendarEvent};
 use crate::android::jni::{self as jni_helpers, JniExt, get_string};
 use jni::objects::JValue;
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiCalendar";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiCalendar";
 
 #[expect(clippy::cast_possible_truncation, unreachable_pub, reason = "baseline")]
 pub fn get_calendars() -> Result<Vec<Calendar>, String> {

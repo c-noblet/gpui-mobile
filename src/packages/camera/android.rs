@@ -7,7 +7,7 @@ use super::{
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::{JObject, JValue};
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiCamera";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiCamera";
 
 #[expect(unreachable_pub, reason = "baseline")]
 pub fn available_cameras() -> Result<Vec<CameraDescription>, String> {

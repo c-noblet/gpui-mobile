@@ -13,3 +13,7 @@
 - [ ] An installed Caddie updates without losing its data: tried with made-up data, never on the owner's real copy without an export and the owner's agreement
 - [ ] Every awkward or missing point of the API is fixed in Pocket or Pocket UI, or written down as refused with a reason
 - [ ] Nothing is pushed in the app without the owner's agreement
+
+## Notes
+
+Migration steps: `docs/migrating-from-gpui-mobile.md`.

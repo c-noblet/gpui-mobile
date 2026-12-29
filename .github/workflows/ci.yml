@@ -1,10 +1,19 @@
+# Modified by gpui-pocket (c-noblet/gpui-pocket).
 name: CI — Build & Test
 
+# A change of documentation alone starts no run. iOS is built by ios.yml.
 on:
   push:
     branches: [main]
+    paths-ignore: &docs
+      - "**.md"
+      - "docs/**"
+      - ".scratch/**"
+      - "**/LICENSE*"
+      - "NOTICE"
   pull_request:
     branches: [main]
+    paths-ignore: *docs
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,11 +28,11 @@ env:
 
 jobs:
   # ─────────────────────────────────────────────────────────────────────────────
-  # Host check + unit tests (macOS — needed for iOS SDK headers)
+  # Host check + unit tests
   # ─────────────────────────────────────────────────────────────────────────────
   host:
     name: Host Check & Tests
-    runs-on: macos-15-intel # the arm64 pool often has no runner to give; has Xcode + iOS SDKs
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -44,10 +53,10 @@ jobs:
           restore-keys: host-cargo-
 
       - name: cargo check (host)
-        run: cargo check --all-targets
+        run: cargo check --all-targets --all-features
 
       - name: cargo test (unit tests)
-        run: cargo test --lib
+        run: cargo test --lib --all-features
 
       - name: cargo fmt --check
         run: cargo fmt --all -- --check
@@ -57,7 +66,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: cargo clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: cargo clippy (example app)
         working-directory: example
@@ -73,51 +82,6 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: EmbarkStudios/cargo-deny-action@v2
-
-  # ─────────────────────────────────────────────────────────────────────────────
-  # iOS cross-compilation
-  # ─────────────────────────────────────────────────────────────────────────────
-  ios:
-    name: iOS Build (${{ matrix.target }})
-    runs-on: macos-15-intel
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: aarch64-apple-ios
-            label: device
-          - target: aarch64-apple-ios-sim
-            label: simulator
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install Rust toolchain + iOS target
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.RUST_VERSION }}
-          targets: ${{ matrix.target }}
-          components: clippy
-
-      - name: Cache Cargo registry + git deps
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ios-${{ matrix.target }}-cargo-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
-          restore-keys: ios-${{ matrix.target }}-cargo-
-
-      - name: cargo check — gpui-mobile (${{ matrix.label }})
-        run: cargo check --target ${{ matrix.target }}
-
-      # The example app is not linted for iOS (CODING_STANDARDS.md).
-      - name: cargo clippy — gpui-mobile (${{ matrix.label }})
-        run: cargo clippy --target ${{ matrix.target }} --all-targets -- -D warnings
-
-      - name: cargo check — example app (${{ matrix.label }})
-        working-directory: example
-        run: cargo check --target ${{ matrix.target }}
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Android cross-compilation
@@ -173,15 +137,15 @@ jobs:
           key: android-cargo-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
           restore-keys: android-cargo-
 
-      - name: cargo check — gpui-mobile (Android aarch64)
+      - name: cargo check — gpui-pocket (Android aarch64)
         run: cargo check --target aarch64-linux-android
 
       - name: cargo check — example app (Android aarch64)
         working-directory: example
         run: cargo check --target aarch64-linux-android
 
-      - name: cargo clippy — gpui-mobile (Android aarch64)
-        run: cargo clippy --target aarch64-linux-android --all-targets -- -D warnings
+      - name: cargo clippy — gpui-pocket (Android aarch64)
+        run: cargo clippy --target aarch64-linux-android --all-targets --all-features -- -D warnings
 
       - name: cargo clippy — example app (Android aarch64)
         working-directory: example

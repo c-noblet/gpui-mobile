@@ -1,3 +1,5 @@
+// Modified by the shared fork (c-noblet/gpui-mobile).
+
 //! URL launching (open URLs in the system browser or other apps).
 
 #[cfg(target_os = "android")]

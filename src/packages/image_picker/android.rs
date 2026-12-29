@@ -4,7 +4,7 @@ use super::{CameraDevice, ImagePickerOptions, ImageSource, PickedFile};
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::{JObject, JValue};
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiImagePicker";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiImagePicker";
 
 #[expect(unreachable_pub, reason = "baseline")]
 pub fn pick_image(options: &ImagePickerOptions) -> Result<Option<PickedFile>, String> {

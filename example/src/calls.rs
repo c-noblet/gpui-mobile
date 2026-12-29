@@ -1,0 +1,114 @@
+//! The screen most features use: one button per call, one result line.
+
+use std::fmt::Debug;
+use std::sync::Arc;
+
+use gpui::{Context, Window, div, prelude::*, px};
+use gpui_pocket::platform_view::PlatformViewHandle;
+use gpui_pocket::platform_view_element::platform_view_element;
+
+use crate::ui;
+
+pub(crate) type Outcome = Result<String, String>;
+
+pub(crate) struct Call {
+    pub label: &'static str,
+    pub run: fn() -> Outcome,
+}
+
+pub(crate) struct Spec {
+    pub slug: &'static str,
+    pub title: &'static str,
+    pub calls: &'static [Call],
+    /// The native view to show above the buttons, when there is one.
+    pub preview: Option<fn() -> Option<Arc<PlatformViewHandle>>>,
+    /// Releases what the screen holds when it is left.
+    pub leave: Option<fn()>,
+}
+
+impl Spec {
+    pub(crate) const fn new(
+        slug: &'static str,
+        title: &'static str,
+        calls: &'static [Call],
+    ) -> Self {
+        Self {
+            slug,
+            title,
+            calls,
+            preview: None,
+            leave: None,
+        }
+    }
+}
+
+/// Shows any value a call returns.
+pub(crate) fn show<T: Debug, E: ToString>(result: Result<T, E>) -> Outcome {
+    result
+        .map(|value| format!("{value:?}"))
+        .map_err(|error| error.to_string())
+}
+
+/// Shows a value of a call that cannot fail.
+#[expect(clippy::unnecessary_wraps, reason = "every button returns an Outcome")]
+pub(crate) fn value<T: Debug>(value: T) -> Outcome {
+    Ok(format!("{value:?}"))
+}
+
+pub(crate) struct CallScreen {
+    spec: &'static Spec,
+    result: String,
+}
+
+impl CallScreen {
+    pub(crate) fn new(spec: &'static Spec) -> Self {
+        Self {
+            spec,
+            result: "none".into(),
+        }
+    }
+
+    /// Runs a call off GPUI's thread: several wait for the user, and waiting there
+    /// deadlocks the Activity. UIKit on the other hand wants the main thread.
+    fn run(&mut self, call: &'static Call, cx: &mut Context<Self>) {
+        self.result = format!("{}: running", call.label);
+        cx.notify();
+
+        let task = if cfg!(target_os = "ios") {
+            cx.foreground_executor().spawn(async move { (call.run)() })
+        } else {
+            cx.background_executor().spawn(async move { (call.run)() })
+        };
+        cx.spawn(async move |this, async_cx| {
+            let outcome = match task.await {
+                Ok(value) => format!("{}: ok {value}", call.label),
+                Err(error) => format!("{}: error {error}", call.label),
+            };
+            log::info!("{outcome}");
+            // The screen may be gone by now.
+            let _ = this.update(async_cx, |this, screen| {
+                this.result = outcome;
+                screen.notify();
+            });
+        })
+        .detach();
+    }
+}
+
+impl Render for CallScreen {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let preview = self.spec.preview.and_then(|preview| preview());
+        let buttons = self.spec.calls.iter().map(|call| {
+            ui::button(call.label).on_click(cx.listener(move |this, _, _, cx| this.run(call, cx)))
+        });
+
+        ui::page()
+            .child(ui::line("result", format!("result: {}", self.result)))
+            .children(preview.map(|handle| {
+                div()
+                    .flex_none()
+                    .child(platform_view_element(handle).w_full().h(px(200.)))
+            }))
+            .children(buttons)
+    }
+}

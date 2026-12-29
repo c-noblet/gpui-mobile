@@ -55,13 +55,18 @@ fn send_completed_event(env: &mut JNIEnv, host: &JObject, event: JObject) {
         .unwrap()
         .l()
         .unwrap();
-    env.call_method(
+    let sent = env.call_method(
         &parent,
         "requestSendAccessibilityEvent",
         "(Landroid/view/View;Landroid/view/accessibility/AccessibilityEvent;)Z",
         &[host.into(), (&event).into()],
-    )
-    .unwrap();
+    );
+    // Modified by gpui-pocket (c-noblet/gpui-pocket): Android throws `IllegalStateException`
+    // here when the last accessibility client has just left. The event has no reader left.
+    if sent.is_err() {
+        env.exception_describe().unwrap();
+        env.exception_clear().unwrap();
+    }
 }
 
 fn send_simple_event(env: &mut JNIEnv, host: &JObject, virtual_view_id: jint, event_type: jint) {

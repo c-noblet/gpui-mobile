@@ -3,7 +3,7 @@
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiInAppReview";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiInAppReview";
 
 #[expect(unreachable_pub, reason = "baseline")]
 pub fn is_available() -> Result<bool, String> {

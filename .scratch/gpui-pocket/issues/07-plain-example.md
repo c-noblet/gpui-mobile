@@ -8,7 +8,17 @@
 
 **Status:** ready-for-agent
 
-- [ ] Neither repository depends on gpui-kit
-- [ ] Every Package has a screen, except those that cannot be shown, which are listed
+- [x] Neither repository depends on gpui-kit
+- [x] Every Package has a screen, except those that cannot be shown, which are listed
 - [ ] Each screen can be driven by touch and by accessibility labels, so that a check can be scripted
-- [ ] The steps to check each Package are written: they serve as the before and after of tickets 08 to 13
+- [x] The steps to check each Package are written: they serve as the before and after of tickets 08 to 13
+
+## Answer
+
+Branch `pocket/example`.
+
+- gpui-kit: absent from `Cargo.toml` and `example/Cargo.toml` here, and from the two manifests of gpui-pocket-ui (grep).
+- Screens: all 30 Packages have one in `example/src/packages/`, so the list of those that cannot be shown is empty. `docs/checks.md` ends with the parts a screen cannot show.
+- Steps: `docs/checks.md`. Its expected results come from reading the code and still have to be confirmed on a first run.
+- Driven by touch and labels: not proven, the example was never launched (no phone, no Android SDK or AVD). `scripts/phone-check.sh` passes shellcheck and ran to the end against a fake `adb` only.
+- Built: clippy `-D warnings` for host, aarch64-linux-android and both iOS targets (C compilers stubbed), debug APK through Gradle.

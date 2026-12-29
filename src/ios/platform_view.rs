@@ -137,7 +137,10 @@ impl IosPlatformView {
     /// Create a UIView with an AVPlayerLayer for video playback; returns the
     /// view and the layer (null without a known `player_id`).
     #[cfg(target_os = "ios")]
-    #[expect(clippy::excessive_nesting, reason = "baseline")]
+    #[cfg_attr(
+        feature = "video_player",
+        expect(clippy::excessive_nesting, reason = "baseline")
+    )]
     unsafe fn create_video_player_view(
         frame: ObjcCGRect,
         params: &PlatformViewParams,
@@ -236,7 +239,10 @@ impl IosPlatformView {
     /// Create a UIView with AVCaptureVideoPreviewLayer for camera preview;
     /// returns the view and the layer (null without a known `session_id`).
     #[cfg(target_os = "ios")]
-    #[expect(clippy::excessive_nesting, reason = "baseline")]
+    #[cfg_attr(
+        feature = "camera",
+        expect(clippy::excessive_nesting, reason = "baseline")
+    )]
     unsafe fn create_camera_preview_view(
         frame: ObjcCGRect,
         params: &PlatformViewParams,

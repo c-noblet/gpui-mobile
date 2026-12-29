@@ -26,8 +26,8 @@
 //! ## Usage
 //!
 //! ```rust
-//! use gpui_mobile::platform_view::{PlatformViewParams, PlatformViewRegistry};
-//! # use gpui_mobile::platform_view::{
+//! use gpui_pocket::platform_view::{PlatformViewParams, PlatformViewRegistry};
+//! # use gpui_pocket::platform_view::{
 //! #     PlatformView, PlatformViewBounds, PlatformViewFactory, PlatformViewId,
 //! # };
 //! # struct MyVideoFactory;

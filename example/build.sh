@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Modified by gpui-pocket (c-noblet/gpui-pocket).
 # ──────────────────────────────────────────────────────────────────────────────
 # build.sh — Build & run the GPUI example app on iOS or Android
 #
@@ -184,7 +185,7 @@ build_ios() {
         fi
     fi
 
-    # ── Build the example crate (it depends on gpui-mobile, so both are built) ─
+    # ── Build the example crate (it depends on gpui-pocket, so both are built) ─
     step "Building example crate for ${rust_target} (${PROFILE})"
 
     cd "$EXAMPLES_DIR"
@@ -193,7 +194,7 @@ build_ios() {
         $cargo_profile_flag \
         2>&1
 
-    local example_lib="$EXAMPLES_DIR/target/${rust_target}/${cargo_profile_dir}/libgpui_mobile_example.a"
+    local example_lib="$EXAMPLES_DIR/target/${rust_target}/${cargo_profile_dir}/libgpui_pocket_example.a"
     if [[ ! -f "$example_lib" ]]; then
         error "Example static library not found at: $example_lib"
         exit 1
@@ -209,6 +210,7 @@ build_ios() {
     fi
 
     cd "$IOS_DIR"
+    export DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-}"
     xcodegen generate --spec project.yml
     info "Xcode project generated at: $IOS_DIR/GpuiExample.xcodeproj"
 
@@ -316,7 +318,7 @@ _ios_run_simulator() {
     xcrun simctl install "$sim_id" "$app_path"
 
     info "Launching app..."
-    xcrun simctl launch --terminate-running-process "$sim_id" dev.gpui.mobile.example
+    xcrun simctl launch --terminate-running-process "$sim_id" io.github.c-noblet.gpui-pocket.example
     info "App launched on simulator! 🚀"
 }
 
@@ -338,7 +340,7 @@ _ios_run_device() {
 
     if [[ -z "$app_path" ]]; then
         error "Could not find .app bundle in build output."
-        error "Make sure code signing is configured (DEVELOPMENT_TEAM in project.yml)."
+        error "Make sure code signing is configured (set DEVELOPMENT_TEAM to your team id)."
         exit 1
     fi
     info "App bundle: $app_path"
@@ -354,7 +356,7 @@ _ios_run_device() {
         info "Launching app on device..."
         xcrun devicectl device process launch \
             --device "$device_id" \
-            dev.gpui.mobile.example \
+            io.github.c-noblet.gpui-pocket.example \
             2>&1 || true
 
         info "App launched on device! 🚀"
@@ -395,8 +397,14 @@ build_android() {
         fi
     fi
 
-    local rust_target="aarch64-linux-android"
-    local ndk_abi="arm64-v8a"
+    # ANDROID_ABI=x86_64 builds for an emulator on an x86 machine.
+    local ndk_abi="${ANDROID_ABI:-arm64-v8a}"
+    local rust_target
+    case "$ndk_abi" in
+        arm64-v8a) rust_target="aarch64-linux-android" ;;
+        x86_64)    rust_target="x86_64-linux-android" ;;
+        *) error "Unsupported ANDROID_ABI: $ndk_abi (arm64-v8a or x86_64)"; exit 1 ;;
+    esac
 
     local cargo_profile_flag=""
     if [[ "$PROFILE" == "release" ]]; then
@@ -446,7 +454,7 @@ build_android() {
         $cargo_profile_flag \
         2>&1
 
-    local so_path="$jni_libs_dir/${ndk_abi}/libgpui_mobile_example.so"
+    local so_path="$jni_libs_dir/${ndk_abi}/libgpui_pocket_example.so"
     if [[ ! -f "$so_path" ]]; then
         error "Shared library not found at: $so_path"
         exit 1
@@ -457,7 +465,7 @@ build_android() {
     step "Assembling APK (${gradle_task})"
 
     cd "$ANDROID_GRADLE_DIR"
-    ./gradlew "$gradle_task" 2>&1
+    ./gradlew "$gradle_task" "-Pabi=$ndk_abi" 2>&1
 
     local apk_path="$ANDROID_GRADLE_DIR/app/build/outputs/apk/${apk_variant}/app-${apk_variant}.apk"
     if [[ ! -f "$apk_path" ]]; then
@@ -523,7 +531,7 @@ _android_install_and_launch() {
 
     info "Launching app..."
     adb shell am start \
-        -n "dev.gpui.mobile.example/dev.gpui.mobile.GpuiActivity" \
+        -n "io.github.c_noblet.gpui_pocket.example/io.github.c_noblet.gpui_pocket.GpuiActivity" \
         -a android.intent.action.MAIN \
         -c android.intent.category.LAUNCHER \
         2>&1
@@ -531,7 +539,7 @@ _android_install_and_launch() {
     info "App launched on Android! 🚀"
 
     echo ""
-    info "View logs with:  adb logcat -s gpui-mobile-example:D"
+    info "View logs with:  adb logcat -s gpui-pocket-example:D"
 }
 
 # ═════════════════════════════════════════════════════════════════════════════

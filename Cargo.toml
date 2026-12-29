@@ -1,25 +1,24 @@
 # Modified by the shared fork (c-noblet/gpui-mobile).
 
 [package]
-name = "gpui-mobile"
+name = "gpui-pocket"
 version = "0.1.0"
 edition = "2021"
+publish = false
 authors = ["Balamurali Pandranki <balamurali@live.com>"]
-license = "GPL-3.0-or-later OR AGPL-3.0-or-later OR Apache-2.0"
+license = "Apache-2.0"
 description = "Mobile platform support for GPUI — iOS (wgpu/Metal) and Android (wgpu/Vulkan)"
-repository = "https://github.com/itsbalamurali/gpui-mobile"
-homepage = "https://github.com/itsbalamurali/gpui-mobile"
+repository = "https://github.com/c-noblet/gpui-pocket"
+homepage = "https://github.com/c-noblet/gpui-pocket"
 keywords = ["gui", "mobile", "ios", "android", "gpui"]
 categories = ["gui", "os"]
 readme = "README.md"
 
 [features]
-default = ["url_launcher", "shared_preferences", "path_provider",
-           "package_info", "device_info", "connectivity", "network_info", "vibration",
-           "battery", "share", "sensors", "webview", "file_selector", "image_picker", "camera",
-           "permission_handler", "notifications", "location", "audio", "video_player",
-           "clipboard", "local_auth", "in_app_review", "contacts", "maps_launcher",
-           "calendar", "deeplink", "microphone", "maps", "media_session"]
+# No Package is on by default: an app names the ones it uses.
+default = []
+# `clipboard` and `url_launcher` are always built, since GPUI's clipboard and
+# `open_url` go through them. The names stay so that apps can still list them.
 url_launcher = []
 shared_preferences = []
 path_provider = []

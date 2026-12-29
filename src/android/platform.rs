@@ -102,7 +102,7 @@ impl AndroidClipboard {
 /// Stubbed with an in-memory map; replace with a real JNI implementation.
 #[derive(Default)]
 pub struct AndroidCredentialStore {
-    store: std::collections::HashMap<(String, String), Vec<u8>>,
+    store: std::collections::BTreeMap<(String, String), Vec<u8>>,
 }
 
 impl AndroidCredentialStore {
@@ -128,6 +128,18 @@ impl AndroidCredentialStore {
         self.store
             .remove(&(service.to_string(), username.to_string()));
         Ok(())
+    }
+
+    /// The entry of `service`, for GPUI's `read_credentials`, which names no user.
+    fn read_service(&self, service: &str) -> Option<(String, Vec<u8>)> {
+        self.store
+            .iter()
+            .find(|((stored, _), _)| stored == service)
+            .map(|((_, username), password)| (username.clone(), password.clone()))
+    }
+
+    fn delete_service(&mut self, service: &str) {
+        self.store.retain(|(stored, _), _| stored != service);
     }
 }
 
@@ -354,6 +366,9 @@ impl AndroidPlatform {
                     "/system/fonts/NotoSansArabic-Regular.ttf",
                     "/system/fonts/NotoSansHebrew-Regular.ttf",
                     "/system/fonts/NotoSansThai-Regular.ttf",
+                    // Symbols such as ☾ and ⚙, as Android splits them.
+                    "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf",
+                    "/system/fonts/NotoSansSymbols-Regular-Subsetted2.ttf",
                     // Emoji fonts — loaded so glyphs like 🦀 ✅ ❤️ render.
                     // NOTE: On Android 13+ (API 33+) the system NotoColorEmoji.ttf
                     // uses COLR v1 color outlines which swash cannot render.  We
@@ -690,12 +705,24 @@ impl AndroidPlatform {
             transparent,
         )?;
         state.windows.push(Arc::clone(&window));
+        drop(state);
         log::info!(
             "AndroidPlatform::open_window — id={:#x} scale={:.1}",
             window.id(),
             scale_factor
         );
+        self.refresh_appearance();
         Ok(window)
+    }
+
+    /// Read the system's light or dark mode again and hand a change to the window.
+    pub(crate) fn refresh_appearance(&self) {
+        let Some(window) = self.primary_window() else {
+            return;
+        };
+        if let Some(system) = super::jni::query_system_appearance() {
+            window.follow_system_appearance(system);
+        }
     }
 
     /// Remove and return the window identified by `id`.
@@ -745,26 +772,22 @@ impl AndroidPlatform {
 
     // ── clipboard ─────────────────────────────────────────────────────────────
 
-    /// Write `text` to the clipboard: the system one when the `clipboard`
-    /// feature is on (`packages::clipboard::set_text`), and always the
-    /// in-process fallback, so copy and paste keep working inside the app when
-    /// the JNI call fails.
+    /// Write `text` to the system clipboard (`packages::clipboard::set_text`)
+    /// and to the in-process fallback, so copy and paste keep working inside
+    /// the app when the JNI call fails.
     pub fn write_to_clipboard(&self, text: String) {
         // The JNI call runs before taking the state lock: it is a binder
         // transaction and must not hold up the rest of the platform.
-        #[cfg(feature = "clipboard")]
         if let Err(error) = crate::packages::clipboard::set_text(&text) {
             log::warn!("clipboard: set_text failed: {error}");
         }
         self.state.lock().clipboard.write(text);
     }
 
-    /// Read the clipboard's text: the system one when the `clipboard` feature
-    /// is on (`packages::clipboard::get_text`; `None` when it is empty or not
-    /// text), the in-process fallback when that call fails or the feature is
-    /// off.
+    /// Read the system clipboard's text (`packages::clipboard::get_text`;
+    /// `None` when it is empty or not text), or the in-process fallback when
+    /// that call fails.
     pub fn read_from_clipboard(&self) -> Option<String> {
-        #[cfg(feature = "clipboard")]
         match crate::packages::clipboard::get_text() {
             Ok(text) => return text,
             Err(error) => log::debug!("clipboard: get_text failed: {error}"),
@@ -1229,14 +1252,27 @@ impl Platform for AndroidPlatform {
         )))
     }
 
+    // The window's value is the system's, unless the app has set its own.
     fn window_appearance(&self) -> WindowAppearance {
-        WindowAppearance::Dark
+        self.primary_window()
+            .map(|window| window.appearance())
+            .or_else(super::jni::query_system_appearance)
+            .unwrap_or_default()
+            .to_gpui()
     }
 
+    // A URL may carry a token, so it stays out of every log here.
     fn open_url(&self, url: &str) {
-        // A full implementation would call startActivity with an ACTION_VIEW
-        // Intent via JNI.  For now, log the request.
-        log::info!("AndroidPlatform::open_url({url}) — Intent launch not yet implemented");
+        use crate::{link::system_url, packages::url_launcher::launch_url};
+        let Some(url) = system_url(url) else {
+            log::warn!("open_url: refused, only http, https and mailto are opened");
+            return;
+        };
+        match launch_url(&url) {
+            Ok(true) => {}
+            Ok(false) => log::warn!("open_url: no app could open the link"),
+            Err(error) => log::warn!("open_url: {error}"),
+        }
     }
 
     fn on_open_urls(&self, callback: Box<dyn FnMut(Vec<String>)>) {
@@ -1385,26 +1421,21 @@ impl Platform for AndroidPlatform {
         }
     }
 
+    // GPUI reads and deletes by URL alone, so a URL holds one credential: a write
+    // replaces the previous one whatever its username, as the macOS keychain does.
     fn write_credentials(&self, url: &str, username: &str, password: &[u8]) -> Task<Result<()>> {
-        let result = self.state.lock().credentials.write(url, username, password);
-        Task::ready(result)
+        let mut state = self.state.lock();
+        state.credentials.delete_service(url);
+        Task::ready(state.credentials.write(url, username, password))
     }
 
     fn read_credentials(&self, url: &str) -> Task<Result<Option<(String, Vec<u8>)>>> {
-        // The credential store is keyed by (service, username) but the
-        // Platform trait only provides `url`.  Use a fixed username for now.
-        let result = self
-            .state
-            .lock()
-            .credentials
-            .read(url, "default")
-            .map(|opt| opt.map(|pw| ("default".to_string(), pw)));
-        Task::ready(result)
+        Task::ready(Ok(self.state.lock().credentials.read_service(url)))
     }
 
     fn delete_credentials(&self, url: &str) -> Task<Result<()>> {
-        let result = self.state.lock().credentials.delete(url, "default");
-        Task::ready(result)
+        self.state.lock().credentials.delete_service(url);
+        Task::ready(Ok(()))
     }
 
     fn keyboard_layout(&self) -> Box<dyn PlatformKeyboardLayout> {
@@ -1764,6 +1795,21 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn gpui_reads_the_credential_last_written_for_a_url() {
+        let p = headless();
+        for (username, password) in [("alice", b"one"), ("bob", b"two")] {
+            futures::executor::block_on(Platform::write_credentials(&p, "svc", username, password))
+                .unwrap();
+        }
+        let read = futures::executor::block_on(Platform::read_credentials(&p, "svc")).unwrap();
+        assert_eq!(read, Some(("bob".to_string(), b"two".to_vec())));
+
+        futures::executor::block_on(Platform::delete_credentials(&p, "svc")).unwrap();
+        let deleted = futures::executor::block_on(Platform::read_credentials(&p, "svc")).unwrap();
+        assert_eq!(deleted, None);
     }
 
     // ── misc platform queries ─────────────────────────────────────────────────

@@ -1,0 +1,316 @@
+# Checks with the example
+
+This is the "before and after" of the Kotlin conversion: run it on the commit before a conversion and on the commit after, and compare.
+
+**The expected results below come from reading the code. None has been observed yet.** Correct this file on the first run, before converting anything.
+
+## Emulator
+
+`scripts/emulator.sh` runs a headless emulator as `emulator-5580`, one at a time, with 3 GB of RAM and no snapshot. `POCKET_SDK` (default `~/.cache/pocket-sdk`) is an SDK holding `emulator/` and x86_64 system images; the AVD is created there on first use.
+
+```bash
+scripts/emulator.sh start 37.2   # or 26; prints the serial once booted
+(cd example && ANDROID_ABI=x86_64 ./build.sh android --emulator)
+ANDROID_SERIAL=emulator-5580 scripts/phone-check.sh
+scripts/emulator.sh stop
+```
+
+Name the emulator in every `adb` call when phones are attached. Keep the SDK's own `platform-tools` out of the way: an `adb` of another version restarts the server every device hangs off, so make `$POCKET_SDK/platform-tools/adb` a link to the `adb` you use.
+
+## Before you start
+
+- Install the example (`example/build.sh android`, or `adb install -r <apk>`). Its id is `io.github.c_noblet.gpui_pocket.example`.
+- `ANDROID_SERIAL=<serial> scripts/phone-check.sh` runs the scriptable steps and prints `pass`, `fail` or `by hand` per check. It never unlocks the phone or clears app data.
+- To open one screen: `adb shell am force-stop <id>`, then `adb shell am start -n <id>/io.github.c_noblet.gpui_pocket.GpuiActivity -a android.intent.action.VIEW -d gpui://<name>`.
+- A call screen shows `result: <button>: ok <value>` or `result: <button>: error <message>`. It reads `running` while a call waits.
+- `ok` only says the call returned. Many Java helpers swallow exceptions, so an `ok` can hide a failure: look at the phone too.
+- Write down the device, the Android version, the keyboard and the date.
+
+"Needs" lists permissions, accounts and private data. "None" means none of the three.
+
+## System screens
+
+### Index (no link)
+
+- Steps: launch from the home screen; open any screen; press Android Back; press Back again.
+- See: a button per screen; Back returns to the index; Back on the index leaves the app.
+- Cannot prove: anything about a gesture navigation swipe unless you use one.
+- Needs: none.
+
+### `text-input`
+
+Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-line, Done, Go, Search, Send, Next, Previous. The last eight events show above them.
+
+- Steps, per field: tap it, look at the keyboard and its return key, type, delete.
+- See: the keyboard matches the field; the text appears in the field and `commit`, `compose` or `key` lines appear in the log.
+- Steps, on each keyboard at hand (Samsung on Android 8, Gboard on Android 11):
+  1. Plain field: type a word and accept a suggestion; type `é`, `ç` and an emoji; glide or compose a word.
+  2. Delete everything, then press Backspace once more on the empty field. See: a `key backspace` line.
+  3. Select part of the text with the keyboard's cursor controls, then type over it.
+  4. Password field: see dots, no suggestion and no learning. The log shows what was typed, so type made-up text only.
+  5. Terminal field: no suggestion or autocorrect; Enter adds a line.
+  6. Multi-line field: Enter and Shift+Enter add a line.
+  7. Done, Go, Search, Send, Next, Previous fields: the return key shows that action; pressing it logs `key enter`. No field moves the focus by itself.
+  8. Press Back with the keyboard up: the keyboard closes and the screen stays.
+- Script: types `abc` in the Plain field and `secret` in the Password field with `adb shell input text`.
+- Cannot prove: the fields have no caret movement or touch selection, so nothing about selection handles. `input text` sends key events and bypasses the keyboard's input connection.
+- Needs: none.
+
+### `lifecycle`
+
+- Steps: note the values; press Add one; press Show keyboard, then Hide keyboard; press HOME and return; recreate the Activity (`am start -f 0x10008000` with the screen's link, or the developer option "Don't keep activities"); toggle the system dark theme; rotate.
+- See: `count` stays at its value through HOME and recreation; `entry point runs` grows by one at each recreation; `safe area` clears the status and navigation bars; `keyboard inset` is above 0 with the keyboard up and 0 after; `appearance` and the colours follow the theme; `window` swaps on rotation; `window active: true` after returning.
+- Cannot prove: state after the process is killed (the counter is in memory on purpose); an inset on a phone without a cutout.
+- Needs: none. The theme and rotation are phone settings, so they are by hand.
+
+### `links`
+
+- Steps: Open web link; return; Open mail link; return; Open refused link; Copy; Paste; Incoming link. Then, with the app open, send `am start -a android.intent.action.VIEW -d gpui://again <id>` and press Incoming link.
+- See: the browser, then the mail app; nothing for the refused link; `pasted Some("copied from the gpui-pocket example")`; `launch Ok(Some("gpui://links")), latest Some("gpui://links")`, then `gpui://again` in both, with the screen unchanged.
+- Cannot prove: that another app reads the clipboard (paste into one by hand).
+- Needs: a browser and a mail app. No account.
+
+### `accessibility`
+
+- Steps: with TalkBack on, swipe through the screen and activate each control; adjust Level with the volume keys or the TalkBack action menu. With a keyboard (or `input keyevent 61`), press Tab repeatedly, then Shift+Tab, and Enter on a button.
+- See: each control is announced with its name, role and state; `check box true`, `switch true`, `level 1`, `First pressed`. Tab reaches First, Second, Third in that order although Third is drawn first.
+- Cannot prove: speech quality and focus highlight from a script.
+- Needs: TalkBack for the spoken part.
+
+### `pickers`
+
+- Steps: Pick one file; Pick several files; Pick a directory; New path. Cancel one of them.
+- See: names with their size in bytes, which proves the copies can be read; `cancelled` after cancelling; Pick a directory answers `error Android file prompts support files only...`; New path answers `ok None`.
+- Cannot prove: every provider (try Downloads and a cloud one); what happens if the process dies while the picker is up.
+- Needs: a made-up file on the phone. Do not pick a private one.
+
+### `native-view`
+
+- Steps: Create view; rotate; Remove view; Create view; press Back; open the screen again.
+- See: a light grey rectangle under the result line, 200 dp high and as wide as the screen; it follows rotation; it disappears on Remove and on Back.
+- Cannot prove: that a native view receives touches (use `webview`), or z-order with GPUI content.
+- Needs: none.
+
+## Package screens
+
+### `audio`
+
+- Steps: New player; Load tone by path; Loop; Play; Is playing; Position; Duration; State; Half volume; Faster; Seek; Pause; Stop; Load tone by URL; Play; Drop player.
+- See: a beeping tone made by the app; `Load tone by path: ok Some(2000)` or close; `Is playing: ok true`; volume and pitch change by ear.
+- Cannot prove: a network stream; errors, since Java failures still answer `ok`.
+- Needs: none. It makes sound.
+
+### `battery`
+
+- Steps: press the four buttons, unplugged and plugged.
+- See: a level from 0 to 100 matching the status bar; `Charging`, `Discharging` or `Full`; save mode matching the setting.
+- Cannot prove: states the phone is not in.
+- Needs: none.
+
+### `calendar` (emulator only, made-up data)
+
+- The screen refuses on a physical device with `only runs on an emulator with made-up data`.
+- Steps: add a local or test calendar; grant both permissions with `pm grant`; Calendars; Create event; Events; Delete event; Events.
+- See: the calendar's name; an id; `1 events: gpui-pocket example event`; `ok true`; then `0 events`.
+- Cannot prove: synced accounts, recurring or all-day events. Titles holding `|` or a newline are known to break the parsing.
+- Needs: READ_CALENDAR, WRITE_CALENDAR; private data.
+
+### `camera`
+
+- Steps: grant CAMERA; List cameras; Create camera; Start preview; Take picture; Start video; Stop video; Torch on; Flash off; Zoom range; Zoom in; Switch to front; Stop preview; Dispose camera. Then start a preview and press HOME, and again with a recreation.
+- See: the preview above the buttons; a torch; after HOME or Back the camera indicator goes off.
+- Known from the code, confirm: take picture and video may fail on Android 10 and later (no writable destination); Lock focus and Lock exposure do not lock; `Zoom range` always starts at 1; Switch to front does nothing.
+- Cannot prove: picture quality; errors of flash, focus, exposure and zoom, which answer `ok`.
+- Needs: CAMERA.
+
+### `clipboard`
+
+- Steps: Set text; Get text; Has text; paste into another app.
+- See: `Get text: ok Some("set by the clipboard screen")`, `Has text: ok true`, the same text in the other app.
+- Cannot prove: a background read, which Android 10 refuses.
+- Needs: none.
+
+### `connectivity`
+
+- Steps: press the button on Wi-Fi, on mobile data, and in airplane mode.
+- See: `Wifi`, `Cellular`, `None`.
+- Cannot prove: Ethernet or VPN, both reported as `Wifi`.
+- Needs: none.
+
+### `contacts` (emulator only, made-up data)
+
+- The screen refuses on a physical device.
+- Steps: add a contact "Ada Example" with a made-up phone and address; grant READ_CONTACTS; All contacts; Search Ada; First contact.
+- See: the count and names; the phone and address of the first one.
+- Cannot prove: large or synced address books.
+- Needs: READ_CONTACTS; private data.
+
+### `deeplink`
+
+- Steps: open with `gpui://deeplink`; Launch link; Latest link; Count new links; `am start -a android.intent.action.VIEW -d gpui://again <id>`; Links counted; Latest link; Launch link.
+- See: `Some("gpui://deeplink")` twice; `Links counted: ok 1`; Latest link still `gpui://deeplink` (a new link does not update it, a known defect); Launch link then `gpui://again`.
+- Cannot prove: links from a browser or another app.
+- Needs: none.
+
+### `device_info`
+
+- Steps: press the button.
+- See: maker, model and Android version of the device; `physical true` on a phone, `false` on an emulator. The name is the device's code name.
+- Cannot prove: the emulator detection on every image.
+- Needs: none.
+
+### `file_selector`
+
+- Steps: Open file; Open files (pick two); Save path; Directory path; cancel one.
+- See: `<encoded name> at content://...`; `2: ...`; a `content://` address for save and directory; `cancelled` or `ok None`.
+- Cannot prove: that the address can be read or written (Pocket returns it as is).
+- Needs: a made-up file.
+
+### `image_picker`
+
+- Steps: Image from gallery; Several images; Video from gallery; Image from camera; Video from camera; cancel one.
+- See: a file name; a count and names; `cancelled`.
+- Known from the code, confirm: Image from camera answers `cancelled` even after a shot.
+- Cannot prove: the picked content.
+- Needs: made-up pictures; a camera app. The gallery shows the phone's pictures: by hand only, and pick nothing private.
+
+### `in_app_review`
+
+- Steps: Review available; Request review; return; Open store listing.
+- See: `ok true` with the Play Store installed; both open the store page (not the in-app sheet). The listing does not exist, so the store says it is not found.
+- Cannot prove: a review.
+- Needs: Play Store, and a Google account on the phone to see the page.
+
+### `local_auth`
+
+- Steps: Device supported; Can authenticate; Biometrics; Authenticate, once with success and once cancelled.
+- See: booleans matching the phone's enrolled biometrics; the system prompt; `Success`, then `ErrorUserCancelled`.
+- Known from the code, confirm: below Android 10, Can authenticate is `false` and Authenticate shows no prompt.
+- Cannot prove: lockout.
+- Needs: an enrolled fingerprint or face (private). By hand.
+
+### `location`
+
+- Steps: grant both location permissions; Service enabled; Last known position; Current position (outdoors or near a window); Distance; Bearing; turn location off and repeat Service enabled.
+- See: booleans; a position near you, or `error Failed to get current position` after up to 30 s; `Distance: ok 343...` (metres, Paris to London).
+- Cannot prove: accuracy.
+- Needs: ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION; your position is private, do not copy it into a report.
+
+### `maps`
+
+- Steps: Create map; Set center; Set zoom; Satellite; Add marker; Remove marker; Clear markers; Dispose map.
+- See: a grey placeholder (there is no map on Android); `ok` everywhere; the grey view disappears on Dispose.
+- Cannot prove: anything about a map.
+- Needs: none.
+
+### `maps_launcher`
+
+- Steps: Maps available; Open coordinates; Open search; Open directions, returning each time.
+- See: `ok true` and a maps app at the Eiffel Tower.
+- Cannot prove: the behaviour without a maps app.
+- Needs: a maps app.
+
+### `media_session` (Android only)
+
+- Steps: Init session; Set metadata; Say playing; look at the notification shade and lock screen; press a headset key; Last action; Say paused; Release session.
+- Known from the code, confirm: Init session is likely to fail, because it runs on a thread with no Java looper; the other calls then answer `ok` and do nothing.
+- See, if Init works: the title and artist in the media controls; `Last action: ok Some("Play")`; nothing left after Release.
+- Cannot prove: headset keys without a headset.
+- Needs: POST_NOTIFICATIONS on Android 13 and later.
+
+### `microphone`
+
+- Steps: grant RECORD_AUDIO; Microphone available; Start recording; speak; Amplitude; Is recording; Pause; Resume; Stop recording. Start again and press HOME, then Back.
+- See: `ok "<cache path>"`; an amplitude between 0 and 1 that follows your voice; `Stop recording: ok <ms> ms at <path>`; the indicator goes off after Stop and Back.
+- Cannot prove: the sound of the file.
+- Needs: RECORD_AUDIO; the recording is private, keep it on the device.
+
+### `network_info`
+
+- Steps: press the button on Wi-Fi and without.
+- See: the phone's address on Wi-Fi; name and BSSID `None` (they need a location grant); all `None` without Wi-Fi.
+- Cannot prove: the name and BSSID.
+- Needs: none. The address is private, do not copy it into a report.
+
+### `notifications`
+
+- Steps: grant POST_NOTIFICATIONS on Android 13 and later; Initialize; Show notification; look at the shade; Cancel notification; Show; Cancel all.
+- See: "gpui-pocket / Notification from the example", then gone.
+- Cannot prove: tapping it (no payload or action is attached).
+- Needs: POST_NOTIFICATIONS on Android 13 and later.
+
+### `package_info`
+
+- Steps: press the button.
+- See: `GPUI Android io.github.c_noblet.gpui_pocket.example version 1.0.0 build 1`.
+- Cannot prove: nothing else.
+- Needs: none.
+
+### `path_provider`
+
+- Steps: press the four buttons.
+- See: paths under `/data/.../io.github.c_noblet.gpui_pocket.example`; Documents and Support are the same; Temporary is a `tmp` folder that may not exist yet.
+- Cannot prove: that the folders are writable, except Temporary through `audio`.
+- Needs: none.
+
+### `permission_handler`
+
+- Steps: with nothing granted, Check camera; Camera rationale; Request camera and refuse; Camera rationale; Request camera and microphone and accept; Check camera; Location service; Open settings.
+- See: `Denied`; the system dialogs; `Granted`; `Enabled` or `Disabled`; the app's settings page.
+- Cannot prove: the other permissions.
+- Needs: CAMERA, RECORD_AUDIO. The dialogs are by hand; revoke in settings to run again.
+
+### `sensors`
+
+- Steps: press the five buttons.
+- See: availability flags matching the phone; `ok None` for every reading, which is not implemented on Android.
+- Cannot prove: any reading.
+- Needs: none.
+
+### `share`
+
+- Steps: Share text; Share with title; Share address; close the sheet each time.
+- See: the share sheet with the text or address; `ok ()` as soon as the sheet opens.
+- Cannot prove: what the receiving app gets (share into a notes app once).
+- Needs: none.
+
+### `shared_preferences`
+
+- Steps: Clear all; Set string; Set number; Set flag; Get string; Get number; Get flag; Has string; force-stop and reopen; Get string; Remove string; Get string.
+- See: `Some("kept")`, `Some(42)`, `Some(true)`, `true`; the same after the restart; `None` after removing.
+- Cannot prove: a write failure, which answers `ok`.
+- Needs: none.
+
+### `url_launcher`
+
+- Steps: Can launch web link; Can launch unknown scheme; Launch web link.
+- See: `ok true`, `ok false`, then the browser.
+- Cannot prove: every scheme.
+- Needs: a browser.
+
+### `vibration`
+
+- Steps: Can vibrate; Vibrate; each haptic.
+- See: `ok true` on a phone; a vibration felt for each.
+- Cannot prove: from a script, that anything moved. Calls always answer `ok`.
+- Needs: none. Touch feedback must be on in the phone's settings.
+
+### `video_player`
+
+- Steps: New player; Choose video; Load by URL; Play; Position; Duration; Video size; Is playing; Half volume; Faster; Seek; Loop; Pause; Dispose player. Then New player, Load by path, and Show surface, Hide surface.
+- See: the video above the buttons; its duration and size.
+- Known from the code, confirm: Load by path fails, the picker giving a `content://` address; Show surface and Hide surface change nothing visible.
+- Cannot prove: streams.
+- Needs: a made-up video on the phone.
+
+### `webview`
+
+- Steps: Load local page; type in the web field; tap the link; Go back; Run script; Reload; Stop loading; Dismiss; Load web page; rotate; press Back. This is the screen for touches on a native view (ticket 10).
+- See: the page above the buttons; touch, typing and the link work inside it; it disappears on Dismiss and on Back.
+- Known from the code, confirm: Run script, Go back, Reload and Stop loading answer `ok` and do nothing.
+- Cannot prove: media or downloads in the page.
+- Needs: network for the web page.
+
+## Not shown
+
+Every Package has a screen. Parts that cannot be shown from one: a notification's `payload` and scheduling (not implemented), `ShareResult` (never returned), `request.rs` of `file_selector` (iOS only).

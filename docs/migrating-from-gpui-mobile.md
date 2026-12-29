@@ -1,0 +1,20 @@
+# Migrating an app from gpui-mobile
+
+1. `Cargo.toml`: `gpui-mobile = { git = ".../c-noblet/gpui-mobile", ... }` becomes `gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", ... }`. Regenerate `Cargo.lock`. No dependency in the graph may keep the old address: cargo would build two copies.
+2. Features: no Package is on by default. List the ones the app uses, including each one it got from the old defaults. `clipboard` and `url_launcher` are always built.
+3. Rust: `gpui_mobile` becomes `gpui_pocket`, including `extern crate`.
+4. Java and Kotlin imports and manifests: `dev.gpui.mobile.` becomes `io.github.c_noblet.gpui_pocket.`. Class names are unchanged (`GpuiActivity`, `GpuiInputActivity`, `GpuiPathPicker`, `GpuiPickerActivity`, `GpuiPermissionActivity`, `GpuiAuthActivity`).
+5. Gradle: add `src/packages/clipboard/java` to the source set, or copy and paste stay inside the app ([android.md](android.md)).
+6. ProGuard/R8: `-keep class dev.gpui.mobile.** { *; }` must become `-keep class io.github.c_noblet.gpui_pocket.** { *; }`. Forgetting it breaks the release build only, at launch.
+7. Build tooling: scripts that locate the Java sources by the package name `"gpui-mobile"`, update scripts, `allow-git` in `deny.toml`, licence notice templates.
+8. Test scripts that start `dev.gpui.mobile.GpuiActivity` with `adb`: new class name.
+9. Regenerate the licence notices.
+10. Components: `gpui_mobile::components` is gone. Material, Glass and shared are in the gpui-pocket-ui crate. `components::platform_view_element` is now `gpui_pocket::platform_view_element`.
+
+Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
+
+## Launcher icons (untested)
+
+This concerns an app whose launcher activity is `dev.gpui.mobile.GpuiActivity` itself. Renaming it changes the launcher component, so home screen icons and pinned shortcuts can disappear on update. An app that launches its own activity class is not affected.
+
+The proposed fix has not been tried: an `<activity-alias android:name="dev.gpui.mobile.GpuiActivity">` that targets the new class and carries the launcher intent filter and the `android.app.lib_name` meta-data. Keep the meta-data on the activity too, since `NativeActivity` reads it from the component that was started.

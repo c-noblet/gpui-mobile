@@ -7,7 +7,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = UINavigationController(rootViewController: MarkdownContainerController())
+        window.rootViewController = UINavigationController(rootViewController: ContainerController())
         window.makeKeyAndVisible()
         self.window = window
         return true
@@ -23,7 +23,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 /// UIKit owns this view's frame; GPUI owns only the content rendered inside it.
-final class GPUITextView: UIView {
+final class GPUIView: UIView {
     private let gpuiWindow: UnsafeMutableRawPointer
     let contentController: UIViewController
 
@@ -33,7 +33,7 @@ final class GPUITextView: UIView {
         gpui_ios_run_demo()
         guard let window = gpui_ios_get_window(),
               let controller = gpui_ios_view_controller(window) else {
-            fatalError("Could not create the GPUI Markdown view")
+            fatalError("Could not create the GPUI view")
         }
         gpuiWindow = window
         contentController = Unmanaged<UIViewController>.fromOpaque(controller).takeUnretainedValue()
@@ -66,26 +66,25 @@ final class GPUITextView: UIView {
     func drawFrame() { _ = gpui_ios_request_frame(gpuiWindow) }
 }
 
-final class MarkdownContainerController: UIViewController {
-    private var markdown: GPUITextView!
+final class ContainerController: UIViewController {
+    private var content: GPUIView!
     private var displayLink: CADisplayLink?
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "GPUI Kit - TextView"
-        overrideUserInterfaceStyle = .light
+        title = "gpui-pocket example"
         view.backgroundColor = .systemBackground
 
-        markdown = GPUITextView(frame: .zero)
-        markdown.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(markdown)
-        markdown.attach(to: self)
+        content = GPUIView(frame: .zero)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(content)
+        content.attach(to: self)
 
         NSLayoutConstraint.activate([
-            markdown.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            markdown.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            markdown.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            markdown.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            content.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            content.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
 
     }
@@ -108,6 +107,6 @@ final class MarkdownContainerController: UIViewController {
         super.viewWillDisappear(animated)
     }
 
-    @objc private func renderFrame() { markdown.drawFrame() }
+    @objc private func renderFrame() { content.drawFrame() }
 
 }

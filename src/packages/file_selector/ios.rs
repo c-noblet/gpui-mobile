@@ -222,18 +222,21 @@ fn private_import_directory() -> Result<std::path::PathBuf, String> {
                 expand_tilde: bool,
             ) -> *mut AnyObject;
         }
-        let paths = NSSearchPathForDirectoriesInDomains(14, 1, true);
+        // Outside backups, and purged by iOS only when space runs out and the app
+        // is not running, so a copy in use is safe.
+        const NS_CACHES_DIRECTORY: u64 = 13;
+        let paths = NSSearchPathForDirectoriesInDomains(NS_CACHES_DIRECTORY, 1, true);
         if paths.is_null() {
-            return Err("Application Support directory unavailable".into());
+            return Err("Caches directory unavailable".into());
         }
         let count: usize = msg_send![paths, count];
         if count == 0 {
-            return Err("Application Support directory unavailable".into());
+            return Err("Caches directory unavailable".into());
         }
         let value: *mut AnyObject = msg_send![paths, objectAtIndex: 0usize];
         let utf8: *const std::ffi::c_char = msg_send![value, UTF8String];
         if utf8.is_null() {
-            return Err("Application Support path unavailable".into());
+            return Err("Caches path unavailable".into());
         }
         let path =
             std::path::PathBuf::from(std::ffi::CStr::from_ptr(utf8).to_string_lossy().as_ref())
