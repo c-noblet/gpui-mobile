@@ -1444,7 +1444,7 @@ impl AndroidPlatformWindow {
     }
 
     /// Tells the accessibility bridge the window's size in physical pixels: the
-    /// bounds of the tree's root node (see `a11y::with_root_bounds`).
+    /// bounds of the tree's root node (see `a11y::for_adapter`).
     fn a11y_record_root_size(&self) {
         let size = self.window.physical_size();
         super::a11y::set_root_size(f64::from(size.width.0), f64::from(size.height.0));

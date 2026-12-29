@@ -31,7 +31,9 @@
 
 use accesskit_android::{InjectingAdapter, jni as jni21};
 use gpui::A11yCallbacks;
-use gpui::accesskit::{ActionHandler, ActionRequest, ActivationHandler, Affine, Rect, TreeUpdate};
+use gpui::accesskit::{
+    ActionHandler, ActionRequest, ActivationHandler, Affine, Rect, Role, TreeUpdate,
+};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -57,7 +59,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The installed adapter's callbacks, for the activity's native listener.
 static CURRENT: Mutex<Option<Arc<Shared>>> = Mutex::new(None);
 
-/// The window's size in physical pixels, for [`with_root_bounds`].
+/// The window's size in physical pixels, for [`for_adapter`].
 static ROOT_SIZE: Mutex<Option<(f64, f64)>> = Mutex::new(None);
 
 /// Records the window's size in physical pixels. Called when the adapter is
@@ -112,13 +114,62 @@ pub(crate) fn set_host_offset(x: f64, y: f64) {
 ///   view's offset in the window (see [`set_host_offset`]). The transform also
 ///   applies to hit testing, so explore by touch finds the node under the
 ///   finger.
-pub(crate) fn with_root_bounds(update: TreeUpdate) -> TreeUpdate {
+///
+/// Tabs also get their name here, see [`name_tabs`].
+pub(crate) fn for_adapter(update: TreeUpdate) -> TreeUpdate {
     let size = *lock(&ROOT_SIZE);
     let offset = *lock(&HOST_OFFSET);
-    fix_root(update, size, offset)
+    name_tabs(fix_root(update, size, offset), *lock(&TAB_WORD))
 }
 
-/// [`with_root_bounds`] without the statics: `size` is the window in physical
+/// What a screen reader calls a tab in the system's language, once known.
+static TAB_WORD: Mutex<Option<&'static str>> = Mutex::new(None);
+
+/// "tab" in `language` (ISO 639-1), or `None` for a language not listed: a word in
+/// another language would be read with the wrong voice.
+fn tab_word(language: &str) -> Option<&'static str> {
+    Some(match language {
+        "de" | "en" => "Tab",
+        "es" => "Pestaña",
+        "fr" => "Onglet",
+        "it" => "Scheda",
+        "nl" => "Tabblad",
+        "pt" => "Guia",
+        _ => return None,
+    })
+}
+
+/// Android has no view class that screen readers call a tab, so its tabs carry a role
+/// description, which an app cannot give through GPUI.
+fn name_tabs(mut update: TreeUpdate, word: Option<&str>) -> TreeUpdate {
+    let Some(word) = word else {
+        return update;
+    };
+    for (_, node) in &mut update.nodes {
+        if node.role() == Role::Tab && node.role_description().is_none() {
+            node.set_role_description(word);
+        }
+    }
+    update
+}
+
+/// The language of the system, such as `fr`.
+fn system_language(env: &mut jni21::JNIEnv) -> jni21::errors::Result<String> {
+    let locale = env
+        .call_static_method(
+            "java/util/Locale",
+            "getDefault",
+            "()Ljava/util/Locale;",
+            &[],
+        )?
+        .l()?;
+    let language = env
+        .call_method(&locale, "getLanguage", "()Ljava/lang/String;", &[])?
+        .l()?;
+    Ok(env.get_string(&language.into())?.into())
+}
+
+/// [`for_adapter`] without the statics: `size` is the window in physical
 /// pixels, `offset` the host view's position in the window.
 #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 fn fix_root(mut update: TreeUpdate, size: Option<(f64, f64)>, (dx, dy): (f64, f64)) -> TreeUpdate {
@@ -158,7 +209,7 @@ impl ActivationHandler for Activation {
         // hover event (which also asks).
         self.0.adapter_active.store(true, Ordering::SeqCst);
         self.0.building.store(true, Ordering::SeqCst);
-        (lock(&self.0.activation))().map(with_root_bounds)
+        (lock(&self.0.activation))().map(for_adapter)
     }
 }
 
@@ -240,6 +291,14 @@ pub(crate) fn install(callbacks: A11yCallbacks) -> Option<InjectingAdapter> {
             return None;
         }
     };
+
+    match system_language(&mut env) {
+        Ok(language) => *lock(&TAB_WORD) = tab_word(&language),
+        Err(err) => {
+            let _ = env.exception_clear();
+            log::warn!("a11y: no system language ({err:?}), tabs are not named");
+        }
+    }
 
     let A11yCallbacks {
         activation,
@@ -327,7 +386,7 @@ fn describe_pending_exception(env: &mut jni21::JNIEnv) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::accesskit::{Node, NodeId, Point, Role, Tree, TreeId};
+    use gpui::accesskit::{Node, NodeId, Point, Tree, TreeId};
 
     /// A window root with one button, the way GPUI sends it: the root has no bounds.
     fn update(root_transform: Option<Affine>) -> TreeUpdate {
@@ -375,6 +434,24 @@ mod tests {
         // A button drawn 200 px below the window top is 72 px below the host view.
         let t = *root(&fixed).transform().unwrap();
         assert_eq!(t * Point::new(10.0, 200.0), Point::new(10.0, 72.0));
+    }
+
+    #[test]
+    fn only_tabs_without_a_description_are_named() {
+        let name = |role, own: Option<&str>, language| {
+            let mut tree = update(None);
+            let mut node = Node::new(role);
+            if let Some(own) = own {
+                node.set_role_description(own);
+            }
+            tree.nodes[1].1 = node;
+            let named = &name_tabs(tree, tab_word(language)).nodes[1].1;
+            named.role_description().map(str::to_owned)
+        };
+        assert_eq!(name(Role::Tab, None, "fr").as_deref(), Some("Onglet"));
+        assert_eq!(name(Role::Tab, Some("Step"), "fr").as_deref(), Some("Step"));
+        assert_eq!(name(Role::Tab, None, "xx"), None);
+        assert_eq!(name(Role::Button, None, "fr"), None);
     }
 
     #[test]

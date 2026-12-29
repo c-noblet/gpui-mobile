@@ -24,6 +24,43 @@ pub(crate) fn add_action(env: &mut JNIEnv, node_info: &JObject, action: jint) {
         .unwrap();
 }
 
+fn extras<'a>(env: &mut JNIEnv<'a>, node_info: &JObject) -> JObject<'a> {
+    env.call_method(node_info, "getExtras", "()Landroid/os/Bundle;", &[])
+        .unwrap()
+        .l()
+        .unwrap()
+}
+
+/// `setHeading` came with Android 9. Before it, screen readers read the property that
+/// `androidx.core`'s `AccessibilityNodeInfoCompat.setHeading` leaves in the extras.
+fn set_heading(env: &mut JNIEnv, node_info: &JObject) {
+    const ANDROID_9: jint = 28;
+    const IS_HEADING: jint = 1 << 1;
+    let sdk = env
+        .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")
+        .unwrap()
+        .i()
+        .unwrap();
+    if sdk >= ANDROID_9 {
+        env.call_method(node_info, "setHeading", "(Z)V", &[true.into()])
+            .unwrap();
+        return;
+    }
+    let extras = extras(env, node_info);
+    let key = env
+        .new_string(
+            "androidx.view.accessibility.AccessibilityNodeInfoCompat.BOOLEAN_PROPERTY_KEY",
+        )
+        .unwrap();
+    env.call_method(
+        &extras,
+        "putInt",
+        "(Ljava/lang/String;I)V",
+        &[(&key).into(), IS_HEADING.into()],
+    )
+    .unwrap();
+}
+
 pub(crate) struct NodeWrapper<'a>(pub(crate) &'a Node<'a>);
 
 impl NodeWrapper<'_> {
@@ -146,6 +183,12 @@ impl NodeWrapper<'_> {
                 "android.view.MenuItem"
             }
             Role::Label => "android.widget.TextView",
+            Role::SpinButton => "android.widget.NumberPicker",
+            // One that sorts is pressed; Android has no class for a header.
+            Role::ColumnHeader | Role::RowHeader if self.0.is_clickable(&filter) => {
+                "android.widget.Button"
+            }
+            Role::Group => "android.view.ViewGroup",
             _ => "android.view.View",
         }
     }
@@ -321,11 +364,7 @@ impl NodeWrapper<'_> {
         }
 
         if let Some(url) = self.url() {
-            let extras = env
-                .call_method(node_info, "getExtras", "()Landroid/os/Bundle;", &[])
-                .unwrap()
-                .l()
-                .unwrap();
+            let extras = extras(env, node_info);
             let key = env.new_string("AccessibilityNodeInfo.targetUrl").unwrap();
             let value = env.new_string(url).unwrap();
             env.call_method(
@@ -335,6 +374,25 @@ impl NodeWrapper<'_> {
                 &[(&key).into(), (&value).into()],
             )
             .unwrap();
+        }
+
+        if let Some(description) = self.0.role_description() {
+            let extras = extras(env, node_info);
+            let key = env
+                .new_string("AccessibilityNodeInfo.roleDescription")
+                .unwrap();
+            let value = env.new_string(description).unwrap();
+            env.call_method(
+                &extras,
+                "putCharSequence",
+                "(Ljava/lang/String;Ljava/lang/CharSequence;)V",
+                &[(&key).into(), (&value).into()],
+            )
+            .unwrap();
+        }
+
+        if self.0.role() == Role::Heading {
+            set_heading(env, node_info);
         }
 
         let class_name = env.new_string(self.class_name()).unwrap();
