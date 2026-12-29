@@ -50,6 +50,11 @@ pub(super) fn get_initial_link() -> Result<Option<String>, String> {
     Ok(link)
 }
 
+/// A link that reached the running app.
+pub(super) fn received(url: &str) {
+    *latest() = Some(url.into());
+}
+
 pub(super) fn get_latest_link() -> Option<String> {
     latest().clone()
 }

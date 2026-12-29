@@ -155,7 +155,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `deeplink`
 
 - Steps: open with `gpui://deeplink`; Launch link; Latest link; Count new links; `am start -a android.intent.action.VIEW -d gpui://again <id>`; Links counted; Latest link; Launch link.
-- See: `Some("gpui://deeplink")` twice; `Links counted: ok 1`; Latest link still `gpui://deeplink` (a new link does not update it, a known defect); Launch link then `gpui://again`.
+- See: `Some("gpui://deeplink")` twice; `Links counted: ok 1`; Latest link then `gpui://again` (before this fix it stayed `gpui://deeplink`); Launch link then `gpui://again`.
 - Observed: all as above.
 - Cannot prove: links from a browser or another app.
 - Needs: none.
