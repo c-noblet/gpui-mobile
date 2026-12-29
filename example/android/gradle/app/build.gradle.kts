@@ -114,7 +114,7 @@ android {
 }
 
 dependencies {
-    // AndroidX core for NotificationCompat (used by GpuiNotifications)
+    // AndroidX core (used by GpuiMediaSession and GpuiAuthActivity)
     implementation("androidx.core:core:1.12.0")
     // AndroidX SplashScreen compat (used by GpuiActivity to hold splash until native init)
     implementation("androidx.core:core-splashscreen:1.0.1")
