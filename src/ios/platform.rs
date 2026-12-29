@@ -204,9 +204,14 @@ impl Platform for IosPlatform {
     }
 
     #[expect(clippy::shadow_unrelated, reason = "baseline")]
+    // A URL may carry a token, so it stays out of every log here.
     fn open_url(&self, url: &str) {
+        let Some(url) = crate::link::system_url(url) else {
+            log::warn!("open_url: refused, only http, https and mailto are opened");
+            return;
+        };
         unsafe {
-            let url_string = crate::ios::util::nsstring(url);
+            let url_string = crate::ios::util::nsstring(&url);
             let url: *mut AnyObject = msg_send![class!(NSURL), URLWithString: url_string];
             let app: *mut AnyObject = msg_send![class!(UIApplication), sharedApplication];
             let _: () = msg_send![app, openURL: url, options: std::ptr::null::<AnyObject>(), completionHandler: std::ptr::null::<AnyObject>()];

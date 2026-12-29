@@ -85,6 +85,8 @@ pub(crate) mod frame_demand;
 pub(crate) mod frame_pacer;
 #[cfg(any(target_os = "ios", test))]
 pub(crate) mod handler_slot;
+#[cfg(any(target_os = "android", target_os = "ios", test))]
+mod link;
 pub mod momentum;
 pub mod packages;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]

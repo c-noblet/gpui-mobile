@@ -1269,7 +1269,7 @@ impl Platform for AndroidPlatform {
     fn open_url(&self, url: &str) {
         #[cfg(feature = "url_launcher")]
         {
-            use crate::packages::url_launcher::{launch_url, system_url};
+            use crate::{link::system_url, packages::url_launcher::launch_url};
             let Some(url) = system_url(url) else {
                 log::warn!("open_url: refused, only http, https and mailto are opened");
                 return;
