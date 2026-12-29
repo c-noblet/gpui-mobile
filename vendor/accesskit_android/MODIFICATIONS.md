@@ -5,6 +5,7 @@ Copy of the crate published on crates.io (AccessKit commit `c88605b96d04431f9c3c
 ## Changes
 
 - `src/inject.rs`: `InMemoryDexClassLoader` gets the system class loader as its parent instead of `null`. With `null`, Android 8.0 cannot resolve `android.view.View$AccessibilityDelegate`, `InjectingAdapter::new` panics, and an app built with `panic = "abort"` dies at launch. AccessKit issue [#880](https://github.com/AccessKit/accesskit/issues/880).
+- `src/event.rs`: a failed `requestSendAccessibilityEvent` clears the Java exception and drops the event. Android throws `IllegalStateException` (accessibility off) when the last client leaves between the check and the send, which `uiautomator dump` or switching TalkBack off can do, and the `unwrap` aborted the app.
 - `LICENSE-MIT`, `LICENSE-APACHE` and `LICENSE.chromium` added from the AccessKit repository at the same commit, since the published crate has none.
 - This file added. `Cargo.lock` left out.
 
