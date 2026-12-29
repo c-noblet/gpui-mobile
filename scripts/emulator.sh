@@ -74,6 +74,9 @@ EOF
 }
 
 start() {
+    # Recent images raise -memory to their own minimum; a chosen size goes to QEMU too.
+    local qemu=()
+    [[ -z ${POCKET_MEMORY_MB:-} ]] || qemu=(-qemu -m "${MEMORY_MB}M")
     local api=${1:?usage: emulator.sh start <api>}
     local name=pocket-$api
     [[ -x $SDK/emulator/emulator ]] || die "no emulator in $SDK"
@@ -85,7 +88,7 @@ start() {
     ANDROID_SDK_ROOT=$SDK ANDROID_HOME=$SDK ANDROID_AVD_HOME=$SDK/avd \
         nohup "$SDK/emulator/emulator" -avd "$name" -port "$PORT" \
         -no-metrics -no-window -no-audio -no-boot-anim -no-snapshot -memory "$MEMORY_MB" -cores "$CORES" \
-        -gpu "${POCKET_GPU:-swiftshader_indirect}" \
+        -gpu "${POCKET_GPU:-swiftshader_indirect}" ${qemu[@]+"${qemu[@]}"} \
         >"$SDK/avd/$name.log" 2>&1 &
     wait_for_boot "$!" "$SDK/avd/$name.log"
     echo "$SERIAL"
