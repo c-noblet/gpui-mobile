@@ -68,6 +68,10 @@ impl Render for Lifecycle {
                 format!("appearance: {:?}", window.appearance()),
             ))
             .child(ui::line(
+                "font-scale",
+                format!("font scale: {:.2}", gpui_pocket::font_scale()),
+            ))
+            .child(ui::line(
                 "active",
                 format!("window active: {}", window.is_window_active()),
             ))

@@ -114,6 +114,12 @@ It is off by default: the `SurfaceView` cost some late frames and about 45 ms of
 
 On, the system bars are made see-through: a theme's `statusBarColor` and `navigationBarColor` do not show over GPUI.
 
+## Font size
+
+`gpui_pocket::font_scale()` is the text size the person chose in the system settings, 1.0 by default, and `set_font_scale_callback` says when it changes while the app runs; the window is redrawn after a change. It is `Configuration.fontScale` itself, up to 2.0 on Android 14 and later. Android 14 applies it to `sp` non-linearly (large text grows less); a single factor applied to GPUI's rem is linear. Pocket does not resize anything by itself. On iOS it is always 1.0.
+
+Add `fontScale` to the `configChanges` of the launcher Activity (and of `GpuiRequestActivity`). Without it Android recreates the Activity on a change and the app starts over.
+
 ## A device without usable graphics
 
 When the first window cannot open for want of a graphics adapter, Pocket logs the reason, shows a toast ("This app cannot start: no usable graphics on this device.") and finishes the Activity. In the embedded mode it only logs: the host app owns its Activity.

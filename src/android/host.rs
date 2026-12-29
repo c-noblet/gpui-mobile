@@ -212,6 +212,7 @@ fn render_thread(launch: Launch) {
     // `ALooper_forThread()`, and GPUI compares it against the calling thread forever after.
     let platform = Arc::new(AndroidPlatform::new(false));
     super::jni::set_host_platform(Arc::clone(&platform));
+    super::jni::read_font_scale();
 
     let mut app = HostApp {
         launch: Some(launch),
@@ -237,7 +238,10 @@ fn render_thread(launch: Launch) {
                     CURRENT_SURFACE.store(std::ptr::null_mut(), Ordering::SeqCst);
                     SURFACE_RELEASED.store(true, Ordering::SeqCst);
                 }
-                Command::ConfigurationChanged => platform.refresh_appearance(),
+                Command::ConfigurationChanged => {
+                    super::jni::read_font_scale();
+                    platform.refresh_appearance();
+                }
                 Command::Resumed => {
                     platform.did_become_active();
                     platform.refresh_appearance();

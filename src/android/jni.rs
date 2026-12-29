@@ -1098,9 +1098,14 @@ pub fn run_event_loop(app: &AndroidApp) {
             if let Some((active_hz, _)) = query_display_refresh_rates() {
                 super::frame_source::set_refresh_rate_hz(active_hz);
             }
+            let resized = read_font_scale();
             if let Some(platform) = platform() {
                 platform.notify_keyboard_layout_change();
                 platform.refresh_appearance();
+                if let Some(win) = platform.primary_window().filter(|_| resized) {
+                    // Draws again, for what reads the font scale while it renders.
+                    win.handle_resize();
+                }
             }
         }
 
@@ -1680,7 +1685,44 @@ pub fn init_platform(app: &AndroidApp) -> &'static Arc<AndroidPlatform> {
     wait_for_earlier_main_threads();
     reset_keyboard_state();
     super::views::forget_all();
+    read_font_scale();
     platform
+}
+
+/// Reads `Configuration.fontScale`, and says whether it changed.
+pub(crate) fn read_font_scale() -> bool {
+    let scale = super::java::call(|env, activity| {
+        let resources = env
+            .call_method(
+                activity,
+                jni::jni_str!("getResources"),
+                jni::jni_sig!("()Landroid/content/res/Resources;"),
+                &[],
+            )?
+            .l()?;
+        let configuration = env
+            .call_method(
+                &resources,
+                jni::jni_str!("getConfiguration"),
+                jni::jni_sig!("()Landroid/content/res/Configuration;"),
+                &[],
+            )?
+            .l()?;
+        Ok(env
+            .get_field(
+                &configuration,
+                jni::jni_str!("fontScale"),
+                jni::jni_sig!("F"),
+            )?
+            .f()?)
+    });
+    match scale {
+        Ok(scale) => crate::font_scale::update(scale),
+        Err(error) => {
+            log::warn!("font scale: {error}");
+            false
+        }
+    }
 }
 
 // ── system chrome (status bar / navigation bar) ───────────────────────────────

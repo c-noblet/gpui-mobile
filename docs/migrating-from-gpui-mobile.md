@@ -29,6 +29,7 @@
 27. `image_picker`: a picture from the camera now works on Android 8 and 9, and needs `<provider android:name="io.github.c_noblet.gpui_pocket.GpuiCaptureProvider" android:authorities="${applicationId}.gpui.capture" android:exported="false" android:grantUriPermissions="true" />` in the manifest, plus the Package's folder in `java` and `kotlin` source sets.
 28. `keyboard_height()` answers on Android too (it was always 0). Padding that adds it to `WindowInsets::ime` now counts the keyboard twice.
 29. With the setting of line 21, both system bars are see-through: a theme's `statusBarColor` and `navigationBarColor` do not show over GPUI.
+30. `font_scale()` is new. Add `fontScale` to the `configChanges` of your activities, or a change of the system's text size restarts the app's UI.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 

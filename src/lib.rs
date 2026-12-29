@@ -78,6 +78,7 @@ pub use gpui;
     allow(dead_code, reason = "baseline")
 )]
 pub(crate) mod fling_guard;
+mod font_scale;
 #[cfg_attr(not(target_os = "ios"), allow(dead_code, reason = "baseline"))]
 pub(crate) mod frame_demand;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
@@ -86,6 +87,7 @@ pub(crate) mod frame_pacer;
 pub(crate) mod handler_slot;
 #[cfg(any(target_os = "android", target_os = "ios", test))]
 mod link;
+pub use font_scale::{font_scale, set_font_scale_callback};
 pub mod momentum;
 pub mod packages;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
