@@ -8,9 +8,18 @@
 
 **Status:** ready-for-agent
 
-- [ ] The extraction keeps authors and dates. The repository of Pocket is not rewritten
+- [x] The extraction keeps authors and dates. The repository of Pocket is not rewritten
 - [ ] The owner agrees before the new repository is created and pushed
-- [ ] Material, Glass and shared are all there, each Component labelled Draft
-- [ ] The element for native views stays in Pocket
+- [x] Material, Glass and shared are all there, each Component labelled Draft
+- [x] The element for native views stays in Pocket
 - [ ] Same licence, lints, CI and agent documents as Pocket
 - [ ] The gallery runs on an Android phone
+
+## Answer
+
+Local part done in `~/dev/gpui-pocket-ui` (branch `main`, no remote, no tag). Details: `.scratch/pocket-ui.md`.
+
+- Authors and dates: 95 extracted commits compared with `pocket/rename` through filter-repo's commit map, 0 mismatch; the 87 non-merge commits on the extracted paths are all there. Pocket's repository was not rewritten.
+- Components: Material, Glass and shared are in `src/`, every row of the README table is Draft. `hero_card` (Material) and `surface` went with ticket 16.1.
+- Native view element: still in Pocket, deleted from the Pocket UI tree (it remains in its history).
+- Not proven: nothing pushed and no GitHub repository (owner's agreement), CI never ran, gallery never run on a phone. "Pocket has no component left" is not done: no change was made in Pocket.
