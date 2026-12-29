@@ -8,8 +8,12 @@
 
 **Status:** ready-for-agent
 
-- [ ] It states: the owner's apps prove the project, no promise of stability or support before 0.1, the conditions of 0.1, iOS experimental
-- [ ] A table lists the Packages as Verified or Unverified, with the proof
-- [ ] `SECURITY.md` explains the private report
-- [ ] The Origin Watch is described: what to read, how to take a fix, how to credit it
-- [ ] Old screenshots, badges, to-do files and claims of the Origin Project are gone or corrected
+- [x] It states: the owner's apps prove the project, no promise of stability or support before 0.1, the conditions of 0.1, iOS experimental
+- [x] A table lists the Packages as Verified or Unverified, with the proof
+- [x] `SECURITY.md` explains the private report
+- [x] The Origin Watch is described: what to read, how to take a fix, how to credit it
+- [x] Old screenshots, badges, to-do files and claims of the Origin Project are gone or corrected
+
+## Answer
+
+`README.md`, `SECURITY.md`, `docs/origin-watch.md`, `docs/android.md`, `docs/migrating-from-gpui-mobile.md`. All 30 Packages are Unverified: the reports of the main checkout record no Package being exercised on a phone. `TODO.md`, `PACKAGES-TO-IMPL.md` and four outdated screenshots are deleted. `screenshots/demo.mp4` stays because an iOS test reads it. The private report setting itself belongs to ticket 02.
