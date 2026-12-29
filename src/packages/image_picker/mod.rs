@@ -71,7 +71,9 @@ pub struct PickedFile {
 /// Pick a single image from the gallery or camera.
 ///
 /// It waits for the user, so on Android it is an error on GPUI's and the UI thread,
-/// like the other calls here. A picture from the camera needs Android 10.
+/// like the other calls here. On Android a picture
+/// from the camera needs `GpuiCaptureProvider` in the manifest, with the authority
+/// `<application id>.gpui.capture`, and the Kotlin folder of this Package.
 ///
 /// Returns `Ok(None)` if the user cancelled.
 pub fn pick_image(options: &ImagePickerOptions) -> Result<Option<PickedFile>, String> {

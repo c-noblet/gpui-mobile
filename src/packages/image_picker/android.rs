@@ -3,7 +3,6 @@
 //! The gallery and the camera app, through `GpuiRequestActivity`.
 
 use super::{CameraDevice, ImagePickerOptions, ImageSource, PickedFile};
-use crate::android::import::Uri;
 use crate::android::java::{self, JavaResult};
 use crate::android::picking::{Picked, pick};
 use jni::Env;
@@ -16,8 +15,9 @@ const IMAGE_CAPTURE: &str = "android.media.action.IMAGE_CAPTURE";
 const VIDEO_CAPTURE: &str = "android.media.action.VIDEO_CAPTURE";
 /// `FLAG_GRANT_READ_URI_PERMISSION | FLAG_GRANT_WRITE_URI_PERMISSION`.
 const GRANT_READ_WRITE: i32 = 3;
-/// The first API level where an app adds to the media store without a permission.
-const SCOPED_STORAGE_SDK: i32 = 29;
+/// The authority of `GpuiCaptureProvider`, after the application id.
+const AUTHORITY_SUFFIX: &str = ".gpui.capture";
+const CAPTURE_DIRECTORY: &str = "gpui_capture";
 
 fn picked_files(files: Vec<PathBuf>) -> Vec<PickedFile> {
     files
@@ -62,99 +62,73 @@ fn ask_front(env: &mut Env<'_>, intent: &JObject<'_>, camera: CameraDevice) -> J
     Ok(())
 }
 
-fn resolver<'local>(env: &mut Env<'local>, activity: &JObject<'_>) -> JavaResult<JObject<'local>> {
-    Ok(env
-        .call_method(
-            activity,
-            jni::jni_str!("getContentResolver"),
-            jni::jni_sig!("()Landroid/content/ContentResolver;"),
-            &[],
-        )?
-        .l()?)
-}
-
-/// An empty picture in the media store for the camera app to fill: without one it
-/// only hands back a thumbnail.
-fn new_picture() -> Result<Uri, String> {
+/// An empty file of the cache for the camera app to fill, and the address
+/// `GpuiCaptureProvider` shares it at: without one it only hands back a thumbnail.
+fn new_picture() -> Result<(PathBuf, Global<JObject<'static>>), String> {
     java::call(|env, activity| {
-        if java::sdk_int(env)? < SCOPED_STORAGE_SDK {
-            return Err("taking a picture needs Android 10".into());
+        let package = java::package_name(env, activity)?;
+        let authority = format!("{package}{AUTHORITY_SUFFIX}");
+        let manager = java::package_manager(env, activity)?;
+        let asked = env.new_string(&authority)?;
+        let provider = env
+            .call_method(
+                &manager,
+                jni::jni_str!("resolveContentProvider"),
+                jni::jni_sig!("(Ljava/lang/String;I)Landroid/content/pm/ProviderInfo;"),
+                &[JValue::Object(&asked), JValue::Int(0)],
+            )?
+            .l()?;
+        if provider.is_null() {
+            return Err("declare GpuiCaptureProvider in the manifest to take pictures".into());
         }
-        let values = env.new_object(
-            jni::jni_str!("android/content/ContentValues"),
-            jni::jni_sig!("()V"),
-            &[],
-        )?;
+
         let millis = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_millis());
         let name = format!("IMG_{millis}.jpg");
-        for (key, value) in [
-            ("_display_name", name.as_str()),
-            ("mime_type", "image/jpeg"),
-        ] {
-            let key = env.new_string(key)?;
-            let value = env.new_string(value)?;
-            env.call_method(
-                &values,
-                jni::jni_str!("put"),
-                jni::jni_sig!("(Ljava/lang/String;Ljava/lang/String;)V"),
-                &[JValue::Object(&key), JValue::Object(&value)],
-            )?;
-        }
-        let collection = env.new_string("content://media/external/images/media")?;
-        let collection = env
+        let directory = cache_dir(env, activity)?.join(CAPTURE_DIRECTORY);
+        let file = directory.join(&name);
+        std::fs::create_dir_all(&directory)
+            .and_then(|()| std::fs::File::create(&file))
+            .map_err(|error| format!("could not create the picture: {error}"))?;
+
+        let uri = env.new_string(format!("content://{authority}/{name}"))?;
+        let uri = env
             .call_static_method(
                 jni::jni_str!("android/net/Uri"),
                 jni::jni_str!("parse"),
                 jni::jni_sig!("(Ljava/lang/String;)Landroid/net/Uri;"),
-                &[JValue::Object(&collection)],
+                &[JValue::Object(&uri)],
             )?
             .l()?;
-        let resolver = resolver(env, activity)?;
-        let uri = env
-            .call_method(
-                &resolver,
-                jni::jni_str!("insert"),
-                jni::jni_sig!(
-                    "(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;"
-                ),
-                &[JValue::Object(&collection), JValue::Object(&values)],
-            )?
-            .l()?;
-        if uri.is_null() {
-            return Err("the media store took no new picture".into());
-        }
-        Ok(env.new_global_ref(&uri)?)
+        Ok((file, env.new_global_ref(&uri)?))
     })
 }
 
-fn delete(uri: &Uri) {
-    let deleted = java::call(|env, activity| {
-        let resolver = resolver(env, activity)?;
-        let none = JObject::null();
-        env.call_method(
-            &resolver,
-            jni::jni_str!("delete"),
-            jni::jni_sig!("(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I"),
-            &[
-                JValue::Object(uri),
-                JValue::Object(&none),
-                JValue::Object(&none),
-            ],
-        )?;
-        Ok(())
-    });
-    if let Err(error) = deleted {
-        log::warn!("image_picker: could not remove the temporary picture: {error}");
-    }
+fn cache_dir(env: &mut Env<'_>, activity: &JObject<'_>) -> JavaResult<PathBuf> {
+    let directory = env
+        .call_method(
+            activity,
+            jni::jni_str!("getCacheDir"),
+            jni::jni_sig!("()Ljava/io/File;"),
+            &[],
+        )?
+        .l()?;
+    let path = env
+        .call_method(
+            &directory,
+            jni::jni_str!("getAbsolutePath"),
+            jni::jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )?
+        .l()?;
+    let path = java::opt_string(env, &path).ok_or("the app has no cache directory")?;
+    Ok(path.into())
 }
 
-/// Takes a picture into the media store, then moves it to the app's cache.
+/// Has the camera app write a picture into the app's cache.
 fn take_picture(camera: CameraDevice) -> Result<Vec<PickedFile>, String> {
-    let picture = new_picture()?;
-    let output: Global<JObject<'static>> =
-        java::call(|env, _| Ok(env.new_global_ref(picture.as_obj())?))?;
+    let (file, output) = new_picture()?;
     let taken = pick(move |env| {
         let intent = java::new_intent(env, IMAGE_CAPTURE)?;
         let key = env.new_string("output")?;
@@ -167,18 +141,20 @@ fn take_picture(camera: CameraDevice) -> Result<Vec<PickedFile>, String> {
         java::add_flags(env, &intent, GRANT_READ_WRITE)?;
         ask_front(env, &intent, camera)?;
         Ok(intent)
-    })
-    .and_then(|taken| match taken {
-        Some(taken) => {
-            let uris = [java::call(|env, _| {
-                Ok(env.new_global_ref(picture.as_obj())?)
-            })?];
-            Ok(picked_files(taken.import(&uris)?))
-        }
-        None => Ok(Vec::new()),
     });
-    delete(&picture);
-    taken
+    let written = std::fs::metadata(&file).is_ok_and(|data| data.len() > 0);
+    match taken {
+        Ok(Some(_)) if written => Ok(picked_files(vec![file])),
+        taken => {
+            // Nothing to keep: a picture left here would never be read.
+            let _ = std::fs::remove_file(&file);
+            match taken {
+                Ok(Some(_)) => Err("the camera app saved no picture".into()),
+                Ok(None) => Ok(Vec::new()),
+                Err(error) => Err(error),
+            }
+        }
+    }
 }
 
 pub(super) fn pick_image(options: &ImagePickerOptions) -> Result<Option<PickedFile>, String> {

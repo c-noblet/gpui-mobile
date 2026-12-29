@@ -164,6 +164,13 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
         />
 
+
+        <!-- image_picker: where the camera app writes a picture. -->
+        <provider
+            android:name="io.github.c_noblet.gpui_pocket.GpuiCaptureProvider"
+            android:authorities="${applicationId}.gpui.capture"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 
 </manifest>
