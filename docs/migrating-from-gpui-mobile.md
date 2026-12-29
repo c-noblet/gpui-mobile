@@ -18,6 +18,7 @@
 16. `calendar`: `GpuiCalendar` is gone. A missing permission is now an error (it was an empty list), and text with `|` or line breaks is no longer cut.
 17. `contacts`: `GpuiContacts` is gone. Names, numbers and labels keep their `,` and `:`.
 18. `notifications`: `GpuiNotifications` is gone. `show` is an error when notifications are off for the app (it answered `ok`).
+19. `location`: `GpuiLocation` is gone, `GpuiLocationListener.kt` takes its place in the same folder. A missing permission is now an error (the last known position was `None`), and the current position must be asked off GPUI's thread.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 
