@@ -64,14 +64,15 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Tell Gradle where the pre-built .so files live, and compile the Java
-    // natives shipped with the crate (src/android/java and every
+    // Tell Gradle where the pre-built .so files live, and compile the Kotlin and
+    // Java classes shipped with the crate (src/android/java and every
     // src/packages/<name>/java folder) instead of keeping copies here.
     // New packages with a java/ folder are picked up automatically.
+    // AGP 9 compiles Kotlin itself; Kotlin files need the `kotlin` source set.
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("src/main/jniLibs")
@@ -79,6 +80,7 @@ android {
             // The module directory is <repo>/example/android/gradle/app.
             val crateSrc = file("../../../../src")
             java.srcDir(File(crateSrc, "android/java"))
+            kotlin.srcDir(File(crateSrc, "android/java"))
             File(crateSrc, "packages")
                 .listFiles { dir -> File(dir, "java").isDirectory }
                 ?.sortedBy { it.name }
