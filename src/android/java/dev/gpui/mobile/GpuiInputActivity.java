@@ -59,6 +59,8 @@ public class GpuiInputActivity extends NativeActivity {
      * Tells Rust how much of the window the soft keyboard covers. The content rect does not
      * change for it when the window is edge to edge. The insets are passed on untouched.
      * Below API 30 the keyboard has no inset type of its own, and nothing is reported.
+     * A view has one such listener: an app that sets its own on the decor view replaces this
+     * one, or is replaced by it, whichever comes last.
      */
     private void trackImeInset() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
