@@ -206,8 +206,7 @@ impl Platform for IosPlatform {
     #[expect(clippy::shadow_unrelated, reason = "baseline")]
     fn open_url(&self, url: &str) {
         unsafe {
-            let url_string: *mut AnyObject =
-                msg_send![class!(NSString), stringWithUTF8String: url.as_ptr()];
+            let url_string = crate::ios::util::nsstring(url);
             let url: *mut AnyObject = msg_send![class!(NSURL), URLWithString: url_string];
             let app: *mut AnyObject = msg_send![class!(UIApplication), sharedApplication];
             let _: () = msg_send![app, openURL: url, options: std::ptr::null::<AnyObject>(), completionHandler: std::ptr::null::<AnyObject>()];
@@ -327,8 +326,7 @@ impl Platform for IosPlatform {
         unsafe {
             let pasteboard: *mut AnyObject = msg_send![class!(UIPasteboard), generalPasteboard];
             if let Some(text) = item.text() {
-                let ns_string: *mut AnyObject =
-                    msg_send![class!(NSString), stringWithUTF8String: text.as_ptr()];
+                let ns_string = crate::ios::util::nsstring(&text);
                 let _: () = msg_send![pasteboard, setString: ns_string];
             }
         }
