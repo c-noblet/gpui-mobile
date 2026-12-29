@@ -25,7 +25,7 @@ they match the native library. The app needs:
 android {
     sourceSets {
         getByName("main") {
-            for (folder in listOf("android/java", "packages/clipboard/java")) {
+            for (folder in listOf("android/java")) {
                 java.directories.add("<gpui-pocket checkout>/src/$folder")
                 kotlin.directories.add("<gpui-pocket checkout>/src/$folder")
             }
@@ -98,8 +98,7 @@ so do `camera`, `video_player`, `webview` and `maps` (their views are created by
 `GpuiCamera` by name at runtime, so their folders are needed only when the app uses those
 packages.
 
-Every app also adds `src/packages/clipboard/java`, since the clipboard is always built.
-Without it, copy and paste only work inside the app.
+The clipboard needs no folder: it is all Rust.
 
 ## Run the example
 

@@ -1,13 +1,13 @@
 //! Clipboard access for reading and writing text.
 //!
 //! Provides a cross-platform clipboard API backed by:
-//! - Android: ClipboardManager via JNI (through a Java helper)
+//! - Android: ClipboardManager via JNI
 //! - iOS: UIPasteboard via Objective-C
 //!
 //! Feature-gated behind `clipboard`.
 
 #[cfg(target_os = "android")]
-mod android;
+pub(crate) mod android;
 #[cfg(target_os = "ios")]
 mod ios;
 

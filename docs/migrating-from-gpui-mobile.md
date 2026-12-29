@@ -4,7 +4,7 @@
 2. Features: no Package is on by default. List the ones the app uses, including each one it got from the old defaults. `clipboard` and `url_launcher` are always built.
 3. Rust: `gpui_mobile` becomes `gpui_pocket`, including `extern crate`.
 4. Java and Kotlin imports and manifests: `dev.gpui.mobile.` becomes `io.github.c_noblet.gpui_pocket.`. Class names are unchanged (`GpuiActivity`, `GpuiInputActivity`, `GpuiPathPicker`, `GpuiPickerActivity`, `GpuiPermissionActivity`, `GpuiAuthActivity`). The first four are now Kotlin. Gone, in case an app's own code called them: `GpuiPathPicker.openFiles`, `GpuiPickerActivity.getPendingResult` and `clearPendingResult`.
-5. Gradle: the app now compiles Kotlin. Add each source folder to both `java` and `kotlin` source sets, set JVM 17 and `minSdk` 26, and add `src/packages/clipboard/java`, or copy and paste stay inside the app ([android.md](android.md)).
+5. Gradle: the app now compiles Kotlin. Add each source folder to both `java` and `kotlin` source sets, set JVM 17 and `minSdk` 26, and drop the folders of the Packages that have none left (`clipboard` has none) ([android.md](android.md)).
 6. ProGuard/R8: `-keep class dev.gpui.mobile.** { *; }` must become `-keep class io.github.c_noblet.gpui_pocket.** { *; }`. Forgetting it breaks the release build only, at launch.
 7. Build tooling: scripts that locate the Java sources by the package name `"gpui-mobile"`, update scripts, `allow-git` in `deny.toml`, licence notice templates.
 8. Test scripts that start `dev.gpui.mobile.GpuiActivity` with `adb`: new class name.

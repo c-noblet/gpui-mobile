@@ -1695,6 +1695,7 @@ pub fn init_platform(app: &AndroidApp) -> &'static Arc<AndroidPlatform> {
     log::info!("init_platform: AndroidPlatform created");
 
     OWN_PLATFORM.with(|own| own.set(Some(platform)));
+    crate::packages::clipboard::android::prime(app);
     MAIN_THREAD.with(|thread| thread.set(Some(MainThread::count())));
     if let Some(earlier) = lock(&PLATFORM).replace(platform) {
         // An earlier `android_main` has not ended its loop: wake it, in case it is

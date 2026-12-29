@@ -133,6 +133,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 - Steps: Set text; Get text; Has text; paste into another app.
 - See: `Get text: ok Some("set by the clipboard screen")`, `Has text: ok true`, the same text in the other app.
 - Observed: all as above; the keyboard offers the copied text.
+- Android 8: before the clipboard became Rust, the three calls answered `error ... Looper.prepare()`; they should now answer `ok` (unproven on a phone).
 - Cannot prove: a background read, which Android 10 refuses.
 - Needs: none.
 

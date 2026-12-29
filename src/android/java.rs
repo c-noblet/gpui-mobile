@@ -3,7 +3,7 @@
 
 use super::jni::{self as jni_helpers, take_exception};
 use jni::Env;
-use jni::objects::JObject;
+use jni::objects::{JObject, JValue};
 
 /// Why a call failed. `?` turns a `jni` error or a message into one.
 pub(crate) enum Failure {
@@ -60,4 +60,25 @@ pub(crate) fn in_frame<T>(
 /// A Java `String`, or `None` for null.
 pub(crate) fn opt_string(env: &mut Env<'_>, value: &JObject<'_>) -> Option<String> {
     (!value.is_null()).then(|| jni_helpers::get_string(env, value))
+}
+
+/// `context.getSystemService(name)`.
+pub(crate) fn system_service<'local>(
+    env: &mut Env<'local>,
+    context: &JObject<'_>,
+    name: &str,
+) -> JavaResult<JObject<'local>> {
+    let name = env.new_string(name)?;
+    let service = env
+        .call_method(
+            context,
+            jni::jni_str!("getSystemService"),
+            jni::jni_sig!("(Ljava/lang/String;)Ljava/lang/Object;"),
+            &[JValue::Object(&name)],
+        )?
+        .l()?;
+    if service.is_null() {
+        return Err("the system service is not available".into());
+    }
+    Ok(service)
 }

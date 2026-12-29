@@ -68,11 +68,9 @@ use gpui_wgpu::GpuContext;
 /// Android clipboard: an in-process string.
 ///
 /// With the `clipboard` feature on, [`AndroidPlatform`] routes GPUI's clipboard
-/// through `packages::clipboard` (`ClipboardManager` over JNI, via the package's
-/// Java helper in `src/packages/clipboard/java`) and keeps this string only as a
-/// fallback for when that call fails (no `JavaVM` as in the unit tests, the
-/// helper class missing). With the feature off this string is the whole
-/// clipboard.
+/// through `packages::clipboard` (`ClipboardManager` over JNI) and keeps this string
+/// only as a fallback for when that call fails (no `JavaVM`, as in the unit tests).
+/// With the feature off this string is the whole clipboard.
 #[derive(Default)]
 pub struct AndroidClipboard {
     contents: Option<String>,
