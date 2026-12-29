@@ -1,9 +1,10 @@
-//! The file prompt's rules, apart from JNI so that they are tested on the host.
+//! The rules of a request made through an Activity and of the file prompt, apart from
+//! JNI so that they are tested on the host.
 
-/// The one file prompt that may be open, with what answers it.
+/// The one request that may be open, with what answers it.
 pub(super) struct Slot<T> {
     last_id: u64,
-    pending: Option<(u64, bool, T)>,
+    pending: Option<(u64, T)>,
 }
 
 impl<T> Slot<T> {
@@ -14,30 +15,30 @@ impl<T> Slot<T> {
         }
     }
 
-    /// Takes the slot and returns the prompt's id, or gives `answer` back when a
-    /// prompt is already open.
-    pub(super) fn open(&mut self, multiple: bool, answer: T) -> Result<u64, T> {
+    /// Takes the slot and returns the request's id, or gives `answer` back when a
+    /// request is already open.
+    pub(super) fn open(&mut self, answer: T) -> Result<u64, T> {
         if self.pending.is_some() {
             return Err(answer);
         }
         self.last_id = self.last_id.wrapping_add(1);
-        self.pending = Some((self.last_id, multiple, answer));
+        self.pending = Some((self.last_id, answer));
         Ok(self.last_id)
     }
 
-    /// Whether prompt `id` takes several files; `None` when it is over.
-    pub(super) fn multiple(&self, id: u64) -> Option<bool> {
+    /// The answer of request `id`; `None` when it is over.
+    pub(super) fn get_mut(&mut self, id: u64) -> Option<&mut T> {
         self.pending
-            .as_ref()
+            .as_mut()
             .filter(|pending| pending.0 == id)
-            .map(|pending| pending.1)
+            .map(|pending| &mut pending.1)
     }
 
-    /// Ends prompt `id` and hands out its answer, once. A late call from the
-    /// Activity of an earlier prompt gets nothing.
+    /// Ends request `id` and hands out its answer, once. A late call from the
+    /// Activity of an earlier request gets nothing.
     pub(super) fn take(&mut self, id: u64) -> Option<T> {
-        self.multiple(id)?;
-        self.pending.take().map(|pending| pending.2)
+        self.get_mut(id)?;
+        self.pending.take().map(|pending| pending.1)
     }
 }
 
@@ -62,23 +63,23 @@ mod tests {
     use super::{Slot, import_name};
 
     #[test]
-    fn one_prompt_at_a_time_answered_once() {
+    fn one_request_at_a_time_answered_once() {
         let mut slot = Slot::new();
-        let first = slot.open(true, "first").unwrap();
-        assert_eq!(slot.open(false, "second"), Err("second"));
-        assert_eq!(slot.multiple(first), Some(true));
+        let first = slot.open("first").unwrap();
+        assert_eq!(slot.open("second"), Err("second"));
+        assert_eq!(slot.get_mut(first), Some(&mut "first"));
         assert_eq!(slot.take(first), Some("first"));
         assert_eq!(slot.take(first), None);
     }
 
     #[test]
-    fn a_late_activity_does_not_answer_the_next_prompt() {
+    fn a_late_activity_does_not_answer_the_next_request() {
         let mut slot = Slot::new();
-        let first = slot.open(false, 1).unwrap();
+        let first = slot.open(1).unwrap();
         slot.take(first);
-        let second = slot.open(false, 2).unwrap();
+        let second = slot.open(2).unwrap();
         assert_eq!(slot.take(first), None);
-        assert_eq!(slot.multiple(second), Some(false));
+        assert_eq!(slot.get_mut(second), Some(&mut 2));
     }
 
     #[test]

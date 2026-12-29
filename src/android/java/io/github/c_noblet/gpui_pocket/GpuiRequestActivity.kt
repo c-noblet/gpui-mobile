@@ -6,12 +6,13 @@ import android.content.Intent
 import android.os.Bundle
 
 /**
- * GPUI's file prompt. Android requirement: an activity result reaches an app only through an
- * Activity subclass. Everything else is in `document_picker.rs`.
+ * Asks Android what only answers an Activity: permissions, and the result of another
+ * Activity. Android requirement: both reach an app only through an Activity subclass.
+ * What is asked and what the answer means is in `request.rs`.
  */
-class GpuiPathPicker : Activity() {
+class GpuiRequestActivity : Activity() {
     // Process death: Android restores this Activity before the one that loads the native
-    // library. The prompt it belonged to is gone.
+    // library. The request it belonged to is gone.
     private var orphan = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,7 +35,7 @@ class GpuiPathPicker : Activity() {
         super.onDestroy()
     }
 
-    /** Called from the import thread. */
+    /** Called from the thread that read the result. */
     fun gpuiFinish() = runOnUiThread { finish() }
 
     private external fun nativeCreated(restored: Boolean)

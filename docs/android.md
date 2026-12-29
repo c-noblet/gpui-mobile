@@ -40,9 +40,20 @@ Custom Android hosts should extend `io.github.c_noblet.gpui_pocket.GpuiInputActi
 `android.app.NativeActivity` to receive multistage IME composition through a
 native `InputConnection`. Include `src/android/java` (see above) and retain the usual
 `android.app.lib_name` metadata. For GPUI file prompts, also register the non-exported
-`GpuiPathPicker` Activity as shown in the
+`GpuiRequestActivity` as shown in the
 example manifest. The picker imports documents into app cache before returning
 filesystem paths; it does not require broad storage permissions.
+
+## Permissions and pickers
+
+`GpuiRequestActivity` receives what Android only answers to an Activity: the result of
+the file prompt and of the picker Packages, and the answer to a permission request.
+Register it, not exported, translucent, with the same `configChanges` as the launcher
+activity. One request is open at a time.
+
+A Package call that waits for the user (a permission request, a picker, biometrics, the
+current location) returns an error on GPUI's thread and on the UI thread, where the
+answer could never arrive. Call it from a thread of your own.
 
 ## Back
 
@@ -73,7 +84,7 @@ All classes are in the `io.github.c_noblet.gpui_pocket` package, under a folder 
 `java` whatever their language.
 
 - `src/android/java/` holds the Kotlin classes of the core (`GpuiActivity`,
-  `GpuiInputActivity`, `GpuiPathPicker`, `GpuiPickerActivity`) and `GpuiPlatformView`,
+  `GpuiInputActivity`, `GpuiRequestActivity`, `GpuiPickerActivity`) and `GpuiPlatformView`,
   still in Java.
 - Each package keeps its own helpers, in Java, in `src/packages/<name>/java/`. An app adds
   the folder of each package it enables.

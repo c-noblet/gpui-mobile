@@ -1,0 +1,63 @@
+//! Calls into Java without a class of ours: one local reference frame per call, and a
+//! failure comes back as an error that carries the Java exception.
+
+use super::jni::{self as jni_helpers, take_exception};
+use jni::Env;
+use jni::objects::JObject;
+
+/// Why a call failed. `?` turns a `jni` error or a message into one.
+pub(crate) enum Failure {
+    Jni(jni::errors::Error),
+    Message(String),
+}
+
+pub(crate) type JavaResult<T> = Result<T, Failure>;
+
+impl From<jni::errors::Error> for Failure {
+    fn from(error: jni::errors::Error) -> Self {
+        Self::Jni(error)
+    }
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self::Message(message)
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(message: &str) -> Self {
+        Self::Message(message.into())
+    }
+}
+
+/// Runs `f` on this thread with the current Activity.
+pub(crate) fn call<T>(
+    f: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> JavaResult<T>,
+) -> Result<T, String> {
+    jni_helpers::with_env(|env| {
+        in_frame(env, |env| {
+            let activity = jni_helpers::activity(env)?;
+            f(env, &activity)
+        })
+    })
+}
+
+/// Runs `f` in its own local reference frame, so that a loop does not pile them up.
+pub(crate) fn in_frame<T>(
+    env: &mut Env<'_>,
+    f: impl FnOnce(&mut Env<'_>) -> JavaResult<T>,
+) -> Result<T, String> {
+    let result = env.with_local_frame(32, f);
+    result.map_err(|failure| {
+        take_exception(env).unwrap_or_else(|| match failure {
+            Failure::Jni(error) => error.to_string(),
+            Failure::Message(message) => message,
+        })
+    })
+}
+
+/// A Java `String`, or `None` for null.
+pub(crate) fn opt_string(env: &mut Env<'_>, value: &JObject<'_>) -> Option<String> {
+    (!value.is_null()).then(|| jni_helpers::get_string(env, value))
+}

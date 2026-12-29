@@ -10,6 +10,8 @@
 8. Test scripts that start `dev.gpui.mobile.GpuiActivity` with `adb`: new class name.
 9. Regenerate the licence notices.
 10. Components: `gpui_mobile::components` is gone. Material, Glass and shared are in the gpui-pocket-ui crate. `components::platform_view_element` is now `gpui_pocket::platform_view_element`.
+11. Manifest: `GpuiPathPicker` is now `GpuiRequestActivity` (not exported, translucent, same `configChanges`), and it is the class behind GPUI's file prompt.
+12. A Package call that waits for the user returns an error on GPUI's thread and on the UI thread. It used to freeze the app there.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 
