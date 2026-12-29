@@ -16,6 +16,7 @@
 14. `local_auth`: `GpuiLocalAuth` is gone and `GpuiAuthActivity` is Kotlin, under the same name. Add the Package folders to the `kotlin` source set too.
 15. `file_selector` and `image_picker`: `GpuiFilePicker`, `GpuiImagePicker` and `GpuiPickerActivity` are gone; remove the last one from the manifest, `GpuiRequestActivity` takes its place. A picked file is now a copy in the cache, and `path` is its file path. `get_save_path` and `get_directory_path` still give a `content://` address, now readable after the call.
 16. `calendar`: `GpuiCalendar` is gone. A missing permission is now an error (it was an empty list), and text with `|` or line breaks is no longer cut.
+17. `contacts`: `GpuiContacts` is gone. Names, numbers and labels keep their `,` and `:`.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 

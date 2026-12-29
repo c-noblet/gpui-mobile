@@ -1,169 +1,142 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
+
+//! `ContactsContract`. What a contact holds never reaches a log.
 
 use super::{Contact, EmailAddress, PhoneNumber};
-use crate::android::jni::{self as jni_helpers, JniExt, get_string};
-use jni::objects::JValue;
+use crate::android::cursor::{self, Query, Row};
+use crate::android::java::{self, JavaResult};
+use jni::Env;
+use jni::objects::{JObject, JValue};
 
-const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiContacts";
+const CONTACTS: &str = "content://com.android.contacts/contacts";
+const DATA: &str = "content://com.android.contacts/data";
+const PHONES: &str = "content://com.android.contacts/data/phones";
+const EMAILS: &str = "content://com.android.contacts/data/emails";
+const NAME_TYPE: &str = "vnd.android.cursor.item/name";
+const PHONE_CLASS: &str = "android/provider/ContactsContract$CommonDataKinds$Phone";
+const EMAIL_CLASS: &str = "android/provider/ContactsContract$CommonDataKinds$Email";
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn get_contacts() -> Result<Vec<Contact>, String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
+/// The name Android shows for a phone or email type, such as "Mobile".
+fn type_label(
+    env: &mut Env<'_>,
+    activity: &JObject<'_>,
+    kind: &str,
+    code: i64,
+) -> JavaResult<String> {
+    let resources = env
+        .call_method(
+            activity,
+            jni::jni_str!("getResources"),
+            jni::jni_sig!("()Landroid/content/res/Resources;"),
+            &[],
+        )?
+        .l()?;
+    let other = env.new_string("other")?;
+    let class = env.find_class(jni::strings::JNIString::from(kind))?;
+    let code = i32::try_from(code).map_err(|_| "unknown contact data type")?;
+    let label = env
+        .call_static_method(
+            &class,
+            jni::jni_str!("getTypeLabel"),
+            jni::jni_sig!(
+                "(Landroid/content/res/Resources;ILjava/lang/CharSequence;)Ljava/lang/CharSequence;"
+            ),
+            &[
+                JValue::Object(&resources),
+                JValue::Int(code),
+                JValue::Object(&other),
+            ],
+        )?
+        .l()?;
+    let label = crate::android::import::string_of(env, &label, jni::jni_str!("toString"))?;
+    Ok(label.unwrap_or_else(|| "other".into()))
+}
 
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("getContacts"),
-                jni::jni_sig!("(Landroid/app/Activity;)Ljava/lang/String;"),
-                &[JValue::Object(&activity)],
-            )
-            .and_then(|v| v.l())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        if result.is_null() {
-            return Ok(Vec::new());
-        }
-
-        let raw = get_string(env, &result);
-        Ok(parse_contacts(&raw))
+/// The phone numbers or emails of a contact, with their labels.
+fn entries(
+    env: &mut Env<'_>,
+    activity: &JObject<'_>,
+    uri: &str,
+    kind: &str,
+    contact: &str,
+) -> JavaResult<Vec<(String, String)>> {
+    let query = Query {
+        uri,
+        columns: &["data1", "data2"],
+        selection: Some("contact_id = ?"),
+        arguments: &[contact],
+        order: None,
+    };
+    cursor::rows(env, activity, &query, |env, row| {
+        let value = row.text(env, 0)?.unwrap_or_default();
+        let code = row.number(env, 1)?;
+        Ok((value, type_label(env, activity, kind, code)?))
     })
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn search_contacts(query: &str) -> Result<Vec<Contact>, String> {
-    let query = query.to_owned();
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
+/// The given and family names.
+fn names(env: &mut Env<'_>, activity: &JObject<'_>, contact: &str) -> JavaResult<(String, String)> {
+    let query = Query {
+        uri: DATA,
+        columns: &["data2", "data3"],
+        selection: Some("contact_id = ? AND mimetype = ?"),
+        arguments: &[contact, NAME_TYPE],
+        order: None,
+    };
+    let rows = cursor::rows(env, activity, &query, |env, row| {
+        Ok((
+            row.text(env, 0)?.unwrap_or_default(),
+            row.text(env, 1)?.unwrap_or_default(),
+        ))
+    })?;
+    Ok(rows.into_iter().next().unwrap_or_default())
+}
 
-        let j_query = env.new_string(&query).e()?;
-
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("searchContacts"),
-                jni::jni_sig!("(Landroid/app/Activity;Ljava/lang/String;)Ljava/lang/String;"),
-                &[JValue::Object(&activity), JValue::Object(&j_query)],
-            )
-            .and_then(|v| v.l())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        if result.is_null() {
-            return Ok(Vec::new());
-        }
-
-        let raw = get_string(env, &result);
-        Ok(parse_contacts(&raw))
+fn contact(env: &mut Env<'_>, activity: &JObject<'_>, row: &Row<'_>) -> JavaResult<Contact> {
+    let id = row.text(env, 0)?.unwrap_or_default();
+    let display_name = row.text(env, 1)?.unwrap_or_default();
+    let (given_name, family_name) = names(env, activity, &id)?;
+    let phones = entries(env, activity, PHONES, PHONE_CLASS, &id)?
+        .into_iter()
+        .map(|(number, label)| PhoneNumber { number, label })
+        .collect();
+    let emails = entries(env, activity, EMAILS, EMAIL_CLASS, &id)?
+        .into_iter()
+        .map(|(address, label)| EmailAddress { address, label })
+        .collect();
+    Ok(Contact {
+        id,
+        display_name,
+        given_name,
+        family_name,
+        phones,
+        emails,
     })
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn get_contact(id: &str) -> Result<Option<Contact>, String> {
-    let id = id.to_owned();
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-
-        let j_id = env.new_string(&id).e()?;
-
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("getContact"),
-                jni::jni_sig!("(Landroid/app/Activity;Ljava/lang/String;)Ljava/lang/String;"),
-                &[JValue::Object(&activity), JValue::Object(&j_id)],
-            )
-            .and_then(|v| v.l())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        if result.is_null() {
-            return Ok(None);
-        }
-
-        let raw = get_string(env, &result);
-        if raw.is_empty() {
-            return Ok(None);
-        }
-
-        let contacts = parse_contacts(&raw);
-        Ok(contacts.into_iter().next())
-    })
-}
-
-/// Parse the pipe/newline-delimited contact format from Java.
-///
-/// Each line: `id|displayName|givenName|familyName|phones|emails`
-/// Where phones = `number:label,number:label` and emails = `address:label,address:label`.
-fn parse_contacts(raw: &str) -> Vec<Contact> {
-    if raw.is_empty() {
-        return Vec::new();
-    }
-
-    let mut contacts = Vec::new();
-
-    for line in raw.lines() {
-        if line.is_empty() {
-            continue;
-        }
-
-        let parts: Vec<&str> = line.splitn(6, '|').collect();
-        if parts.len() < 6 {
-            continue;
-        }
-
-        let id = parts[0].to_owned();
-        let display_name = parts[1].to_owned();
-        let given_name = parts[2].to_owned();
-        let family_name = parts[3].to_owned();
-
-        let phones = if parts[4].is_empty() {
-            Vec::new()
-        } else {
-            parts[4]
-                .split(',')
-                .filter_map(|entry| {
-                    let mut split = entry.splitn(2, ':');
-                    let number = split.next()?.to_owned();
-                    let label = split.next().unwrap_or("other").to_owned();
-                    Some(PhoneNumber { number, label })
-                })
-                .collect()
+fn contacts(selection: Option<&str>, arguments: &[&str]) -> Result<Vec<Contact>, String> {
+    java::call(|env, activity| {
+        let query = Query {
+            uri: CONTACTS,
+            columns: &["_id", "display_name"],
+            selection,
+            arguments,
+            order: Some("display_name ASC"),
         };
+        cursor::rows(env, activity, &query, |env, row| {
+            contact(env, activity, row)
+        })
+    })
+}
 
-        let emails = if parts[5].is_empty() {
-            Vec::new()
-        } else {
-            parts[5]
-                .split(',')
-                .filter_map(|entry| {
-                    let mut split = entry.splitn(2, ':');
-                    let address = split.next()?.to_owned();
-                    let label = split.next().unwrap_or("other").to_owned();
-                    Some(EmailAddress { address, label })
-                })
-                .collect()
-        };
+pub(super) fn get_contacts() -> Result<Vec<Contact>, String> {
+    contacts(None, &[])
+}
 
-        contacts.push(Contact {
-            id,
-            display_name,
-            given_name,
-            family_name,
-            phones,
-            emails,
-        });
-    }
+pub(super) fn search_contacts(query: &str) -> Result<Vec<Contact>, String> {
+    contacts(Some("display_name LIKE ?"), &[&format!("%{query}%")])
+}
 
-    contacts
+pub(super) fn get_contact(id: &str) -> Result<Option<Contact>, String> {
+    Ok(contacts(Some("_id = ?"), &[id])?.into_iter().next())
 }
