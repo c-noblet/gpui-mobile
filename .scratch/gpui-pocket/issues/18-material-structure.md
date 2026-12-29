@@ -2,7 +2,7 @@
 
 **Spec:** `.scratch/gpui-pocket/spec.md`
 
-**What to build:** App bar, scaffold, navigation bar, drawer and rail, tabs, lists, cards, surfaces, dialogs and sheets are Ready.
+**What to build:** App bar, scaffold, navigation bar, drawer and rail, tabs, lists, cards, expansion tile, divider, tooltip, dialogs (basic, simple, full screen) and sheets are Ready.
 
 **Blocked by:** 16
 

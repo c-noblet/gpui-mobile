@@ -4,7 +4,7 @@
 
 **What to build:** Progress, snackbar, avatars, badges, skeletons and stat cards are Ready.
 
-**Blocked by:** 16
+**Blocked by:** 16, 25
 
 **Status:** ready-for-agent
 

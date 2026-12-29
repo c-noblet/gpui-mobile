@@ -35,6 +35,9 @@ Two projects of my own: Pocket for the system layer, Pocket UI for the component
 - **Names.** Repositories `gpui-pocket` and `gpui-pocket-ui`, crates of the same names, Android package `io.github.c_noblet.gpui_pocket`. Nothing on crates.io: both crates are marked unpublishable, and the publish workflow goes.
 - **GitHub.** The repository is renamed, then leaves the fork network. The owner confirms each of the two steps at that moment. Issues and pull requests are closed to others until 0.1, private vulnerability reports are open.
 - **Pocket UI.** Its repository is extracted with the history of its files. It depends on Pocket through the Main Line, as an app does. The element that shows a native Android or iOS view stays in Pocket.
+- **Catalogue.** Every Component an app could plausibly need, those missing today included (ticket 24). Duplicates go: hero card and surface become Card.
+- **Text field.** Cap's field is brought into Pocket UI under Apache-2.0, by its author. The three existing ones go.
+- **Icons.** A Component takes an SVG and a spoken label. Pocket UI ships only the few it draws itself, from Material Symbols (Apache-2.0). No emoji.
 - **Markdown.** A Component of Pocket UI: headings, lists, emphasis, code, links and tables, selectable text. Links go through the system with the existing list of allowed schemes. No gpui-kit.
 - **Examples.** Pocket's shows one plain screen per system feature and per Package. Pocket UI's is the gallery.
 - **Packages.** Off by default. A table in the README gives the label of each, with the Android version and the date.
