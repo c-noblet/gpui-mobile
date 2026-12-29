@@ -1483,6 +1483,12 @@ impl HasDisplayHandle for AndroidPlatformWindow {
 }
 
 /// Extract printable text from a `KeyDown` event without shortcut modifiers.
+/// Whether a key types something. Android gives Tab and Enter a character too, a
+/// control one: preferring it would hide their key bindings in a text field.
+fn is_printable(unicode_char: u32) -> bool {
+    unicode_char != 0 && char::from_u32(unicode_char).is_some_and(|c| !c.is_control())
+}
+
 fn key_down_text(event: &gpui::PlatformInput) -> Option<&str> {
     let gpui::PlatformInput::KeyDown(key_down) = event else {
         return None;
@@ -1586,8 +1592,8 @@ impl PlatformWindow for AndroidPlatformWindow {
     fn a11y_tree_update(&self, tree_update: gpui::accesskit::TreeUpdate) {
         self.a11y_record_root_size();
         if let Some(adapter) = self.a11y.borrow_mut().as_mut() {
-            // The root node needs the window's bounds (see `with_root_bounds`).
-            adapter.update_if_active(|| super::a11y::with_root_bounds(tree_update));
+            // The root node needs the window's bounds (see `for_adapter`).
+            adapter.update_if_active(|| super::a11y::for_adapter(tree_update));
         }
     }
 
@@ -1901,7 +1907,7 @@ impl PlatformWindow for AndroidPlatformWindow {
                     gpui::PlatformInput::KeyDown(gpui::KeyDownEvent {
                         keystroke,
                         is_held: false,
-                        prefer_character_input: key_event.unicode_char != 0,
+                        prefer_character_input: is_printable(key_event.unicode_char),
                     })
                 } else if key_event.action == AKEY_EVENT_ACTION_UP {
                     gpui::PlatformInput::KeyUp(gpui::KeyUpEvent { keystroke })
@@ -2707,6 +2713,16 @@ mod tests {
         assert_eq!(ids[0], ids[2]);
         assert_ne!(ids[0], ids[3]);
         assert_ne!(ids[1], ids[3]);
+    }
+
+    #[test]
+    fn tab_and_enter_are_not_typed_text() {
+        assert!(is_printable(u32::from('a')));
+        assert!(is_printable(u32::from(' ')));
+        assert!(is_printable(u32::from('é')));
+        assert!(!is_printable(0));
+        assert!(!is_printable(u32::from('\t')));
+        assert!(!is_printable(u32::from('\n')));
     }
 
     #[test]
