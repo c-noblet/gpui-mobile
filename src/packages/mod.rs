@@ -1,3 +1,4 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 //! Utility packages for common mobile operations.
 //!
 //! Each package provides a shared API with platform-specific implementations for
