@@ -225,7 +225,7 @@ check_simple_packages() {
 
     screen sensors
     press "Available sensors" "accelerometer"
-    press "Accelerometer" "None"
+    press "Accelerometer" "x "
 
     screen shared_preferences
     press "Set string" "()"
