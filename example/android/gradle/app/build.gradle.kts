@@ -20,12 +20,12 @@ plugins {
 
 android {
     namespace = "io.github.c_noblet.gpui_pocket.example"
-    compileSdk = 34
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "io.github.c_noblet.gpui_pocket.example"
         minSdk = 26          // Vulkan 1.0 is mandatory from API 26+
-        targetSdk = 34
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
 
