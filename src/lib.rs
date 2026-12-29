@@ -73,7 +73,6 @@ pub use gpui;
 
 // ── shared modules ───────────────────────────────────────────────────────────
 
-pub mod components;
 #[cfg_attr(
     not(any(target_os = "ios", target_os = "android")),
     allow(dead_code, reason = "baseline")
