@@ -132,6 +132,13 @@
                 android:value="${nativeLibraryName}"
             />
 
+            <!-- Lets GPUI draw into a SurfaceView, so that the web view, the camera
+                 preview, the video and other native views can be seen. -->
+            <meta-data
+                android:name="io.github.c_noblet.gpui_pocket.native_views"
+                android:value="true"
+            />
+
             <!-- Mark this activity as the main launcher entry point. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

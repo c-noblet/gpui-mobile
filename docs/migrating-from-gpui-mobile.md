@@ -20,7 +20,7 @@
 18. `notifications`: `GpuiNotifications` is gone. `show` is an error when notifications are off for the app (it answered `ok`).
 19. `location`: `GpuiLocation` is gone, `GpuiLocationListener.kt` takes its place in the same folder. A missing permission is now an error (the last known position was `None`), and the current position must be asked off GPUI's thread.
 20. Native views: `GpuiPlatformView` and `GpuiHelper` are gone; drop `src/packages/webview/java`. A gesture now stays with the native view or with GPUI from its first finger down to its last up. The web view's calls act on the view of their handle, and `user_agent` is applied.
-21. `GpuiInputActivity` (and `GpuiActivity`) now draw GPUI into a `SurfaceView` behind the window, so that native views are drawn. An activity extending them must not call `window.takeSurface`.
+21. An app that shows a native view (web view, camera preview, video, map, platform view) adds `<meta-data android:name="io.github.c_noblet.gpui_pocket.native_views" android:value="true" />` to its activity, which must be a `GpuiInputActivity` (or `GpuiActivity`): see [Native views](android.md#native-views). Without it, creating one is an error. With it, that activity must not call `window.takeSurface`.
 22. `sensors`: readings are real on Android (they were always `None`) and take up to a second; call them off GPUI's thread.
 23. `audio` and `video_player`: `GpuiAudio` and `GpuiVideoPlayer` are gone. A Java failure is now the call's error (it answered `ok`), and so are a disposed player and playing before a source. `content://` addresses load.
 24. `microphone`: `GpuiMicrophone` is gone. The microphone is released when the app is paused: `stop_recording` returns what was recorded, and `start_recording` begins a new file. `set_background_recording(true)` keeps it, and the app then runs its own foreground service of type `microphone`.
@@ -28,7 +28,7 @@
 26. `camera`: `GpuiCamera` is gone. The camera is released when the app is paused; call `start_preview` to open it again. A recording is stopped then, and `stop_video_recording` returns it. `take_picture` needs a running preview and no recording, and answers that the preview is not ready just after `start_preview`. Pictures are in the app's cache. A setting on a released camera, a flash or a lock the camera does not have, and recording twice are errors. Lock errors also need the preview.
 27. `image_picker`: a picture from the camera now works on Android 8 and 9, and needs `<provider android:name="io.github.c_noblet.gpui_pocket.GpuiCaptureProvider" android:authorities="${applicationId}.gpui.capture" android:exported="false" android:grantUriPermissions="true" />` in the manifest, plus the Package's folder in `java` and `kotlin` source sets.
 28. `keyboard_height()` answers on Android too (it was always 0). Padding that adds it to `WindowInsets::ime` now counts the keyboard twice.
-29. `GpuiInputActivity` makes both system bars see-through: a theme's `statusBarColor` and `navigationBarColor` do not show over GPUI.
+29. With the setting of line 21, both system bars are see-through: a theme's `statusBarColor` and `navigationBarColor` do not show over GPUI.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 

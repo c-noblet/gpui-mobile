@@ -56,7 +56,7 @@ The Android code of most Packages was rewritten in Rust. The scripted checks pas
 | `audio` | Unverified | emulator, Android 17, 2026-12-29: every call answers, rewritten code; sound not heard |
 | `battery` | Unverified | emulator, Android 17, 2026-12-29: level and state, rewritten code |
 | `calendar` | Unverified | emulator, Android 17, 2026-12-29: made-up calendar: list, create, read, delete |
-| `camera` | Unverified | emulator, Android 17, 2026-12-29: preview shown, picture, video, zoom, front camera, released on HOME and reopened; no flash to try |
+| `camera` | Unverified | emulator, Android 17, 2026-12-29: preview shown, picture, video, zoom, front camera, released on HOME and reopened; no flash to try; its view needs [`native_views`](docs/android.md#native-views) |
 | `clipboard` | Unverified | emulator, Android 17, 2026-12-29: set, get, has, rewritten code |
 | `connectivity` | Unverified | emulator, Android 17, 2026-12-29: answers |
 | `contacts` | Unverified | emulator, Android 17, 2026-12-29: list, made-up contact, rewritten code |
@@ -67,7 +67,7 @@ The Android code of most Packages was rewritten in Rust. The scripted checks pas
 | `in_app_review` | Unverified | emulator, Android 17, 2026-12-29: available, both open the store page |
 | `local_auth` | Unverified | emulator, Android 17, 2026-12-29: fingerprint success and cancel |
 | `location` | Unverified | emulator, Android 17, 2026-12-29: simulated position, distance, bearing, service off |
-| `maps` | Unverified | emulator, Android 17, 2026-12-29: calls answer; nothing is drawn (fix not run) |
+| `maps` | Unverified | emulator, Android 17, 2026-12-29: calls answer; nothing is drawn (fix not run); its view needs [`native_views`](docs/android.md#native-views) |
 | `maps_launcher` | Unverified | emulator, Android 17, 2026-12-29: all three open Maps |
 | `media_session` (Android only) | Unverified | emulator, Android 17, 2026-12-29: init, metadata, state; a headset pause key reaches the app; notification buttons not tried |
 | `microphone` | Unverified | emulator, Android 17, 2026-12-29: records, released on HOME, Stop returns the recording |
@@ -81,8 +81,8 @@ The Android code of most Packages was rewritten in Rust. The scripted checks pas
 | `shared_preferences` | Unverified | emulator, Android 17, 2026-12-29: write, read after restart, remove |
 | `url_launcher` | Unverified | emulator, Android 17, 2026-12-29: can-launch answers, browser opens |
 | `vibration` | Unverified | emulator, Android 17, 2026-12-29: system log shows each request; nothing felt |
-| `video_player` | Unverified | emulator, Android 17, 2026-12-29: picked video loads by path and address, surface shows and hides, dispose |
-| `webview` | Unverified | emulator, Android 17, 2026-12-29: page drawn, script, typing, reload, dismiss, Back |
+| `video_player` | Unverified | emulator, Android 17, 2026-12-29: picked video loads by path and address, surface shows and hides, dispose; its view needs [`native_views`](docs/android.md#native-views) |
+| `webview` | Unverified | emulator, Android 17, 2026-12-29: page drawn, script, typing, reload, dismiss, Back; its view needs [`native_views`](docs/android.md#native-views) |
 
 ## Credits
 

@@ -34,6 +34,7 @@ import android.window.OnBackInvokedDispatcher
 open class GpuiInputActivity : NativeActivity() {
     private var input: InputProxy? = null
     private var a11yHostTracked = false
+    private var nativeViews = false
 
     // A screen reader, or UiAutomation (`uiautomator dump`, Appium), connected or left.
     private val a11yListener =
@@ -41,10 +42,11 @@ open class GpuiInputActivity : NativeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // NativeActivity's dlopen alone does not register JNI native methods.
-        packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
-            .metaData?.getString("android.app.lib_name")?.let { System.loadLibrary(it) }
+        val meta = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA).metaData
+        meta?.getString("android.app.lib_name")?.let { System.loadLibrary(it) }
+        nativeViews = meta?.getBoolean("io.github.c_noblet.gpui_pocket.native_views") == true
         super.onCreate(savedInstanceState)
-        drawBelowTheViews()
+        if (nativeViews) drawBelowTheViews()
         trackImeInset()
         takeSystemBack()
         getSystemService(AccessibilityManager::class.java)
@@ -56,6 +58,9 @@ open class GpuiInputActivity : NativeActivity() {
             ?.removeAccessibilityStateChangeListener(a11yListener)
         super.onDestroy()
     }
+
+    /** Whether the app asked for native views in its manifest. */
+    fun gpuiNativeViews(): Boolean = nativeViews
 
     // NativeActivity takes the window's surface, and Android then draws none of the window's
     // views (ViewRootImpl: "The app owns the surface, we won't draw"). So the window is given

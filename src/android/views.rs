@@ -2,7 +2,8 @@
 //!
 //! Views belong to the UI thread: every change is posted to it, in order. They live
 //! in one `FrameLayout` added to the Activity's window. They are only drawn in a window
-//! whose surface was not taken: see `GpuiInputActivity.drawBelowTheViews`.
+//! whose surface was not taken, which a `NativeActivity` app asks for in its manifest:
+//! see `GpuiInputActivity.drawBelowTheViews`.
 
 use super::java::{self, JavaResult};
 use super::jni as jni_helpers;
@@ -14,6 +15,8 @@ use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashMap};
 
 type Ref = Global<JObject<'static>>;
+
+const OFF: &str = "native views are off: add <meta-data android:name=\"io.github.c_noblet.gpui_pocket.native_views\" android:value=\"true\" /> to the activity";
 
 /// `View.VISIBLE`, `View.INVISIBLE` and `View.GONE`.
 const VISIBLE: i32 = 0;
@@ -347,12 +350,36 @@ fn density(env: &mut Env<'_>, activity: &JObject<'_>) -> JavaResult<f32> {
         .f()?)
 }
 
+/// Fails when the window could not draw a native view: a `NativeActivity` that did not
+/// ask for them. An Activity of another kind keeps its own window.
+pub(crate) fn check_enabled() -> Result<(), String> {
+    let enabled = java::call(|env, activity| {
+        if !env.is_instance_of(activity, jni::jni_str!("android/app/NativeActivity"))? {
+            return Ok(true);
+        }
+        Ok(env
+            .call_method(
+                activity,
+                jni::jni_str!("gpuiNativeViews"),
+                jni::jni_sig!("()Z"),
+                &[],
+            )?
+            .z()?)
+    });
+    match enabled {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(OFF.into()),
+        Err(error) => Err(format!("{OFF} ({error})")),
+    }
+}
+
 pub(crate) fn create(
     id: PlatformViewId,
     view_type: String,
     bounds: PlatformViewBounds,
     params: HashMap<String, String>,
 ) -> Result<(), String> {
+    check_enabled()?;
     on_ui(move |env, activity| {
         let mut views = VIEWS.lock();
         root(env, activity, &mut views)?;

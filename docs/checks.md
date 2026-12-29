@@ -93,7 +93,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 - Steps: Create view; rotate; Remove view; Create view; press Back; open the screen again.
 - See: `ok PlatformView(1)` and an empty space under the result line. The light grey rectangle shows and follows rotation (observed). Remove and Back take it away. A native view is not clipped by GPUI: in a scrolled list it covers what is above it.
 - Cannot prove: that a native view receives touches (use `webview`), or z-order with GPUI content.
-- Needs: none.
+- Needs: the `native_views` meta-data, which the example sets. Without it, Create view answers an error that names it.
 
 ## Package screens
 
@@ -325,7 +325,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 - Steps: Load local page; type in the web field; tap the link; Go back; Run script; Reload; Stop loading; Dismiss; Load web page; rotate; press Back. This is the screen for touches on a native view (ticket 10).
 - See: `ok loaded` and the page. Run script changes its first line; Go back, Reload and Stop loading act on it; a tap in the field opens the keyboard. Dismiss and Back take it away.
 - Observed on the emulator: the page is drawn; script, typing, Reload, Dismiss and Back work.
-- After the change also check: text input, lifecycle (HOME and back), rotation and accessibility, since GPUI now draws into a `SurfaceView`.
+- After the change also check: text input, lifecycle (HOME and back), rotation and accessibility, since GPUI draws into a `SurfaceView` when `native_views` is on.
 - Cannot prove: media or downloads in the page.
 - Needs: network for the web page.
 

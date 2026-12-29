@@ -92,13 +92,27 @@ All classes are in the `io.github.c_noblet.gpui_pocket` package, under a folder 
 Every app adds `src/android/java` if its activity is `GpuiActivity` or `GpuiInputActivity`.
 The packages `permission_handler`, `file_selector` and `image_picker` need it too, and its
 `GpuiRequestActivity` in the manifest. Native views (`webview`, `maps`, the camera
-preview, the video) are made from Rust; the last two report their surfaces through the
+preview, the video) are made from Rust and need [a setting](#native-views); the last two report their surfaces through the
 classes of their Package's folder.
 
 `camera`, `media_session`, `video_player` and `image_picker` have such a folder. The last
 one also needs its `GpuiCaptureProvider` in the manifest, with the authority
 `<application id>.gpui.capture`, not exported, `grantUriPermissions` on. `media_session`
 needs its `GpuiMediaReceiver` there for the notification buttons before Android 13.
+
+## Native views
+
+A `NativeActivity` takes the window's surface, and Android then draws none of the window's views. An app that shows a native view (platform view, web view, camera preview, video surface, map) asks Pocket to give the window back and draw GPUI into a `SurfaceView` behind it, with a `<meta-data>` on its activity:
+
+```xml
+<meta-data
+    android:name="io.github.c_noblet.gpui_pocket.native_views"
+    android:value="true" />
+```
+
+It is off by default: the `SurfaceView` cost some late frames and about 45 ms of cold start on a Galaxy S7 edge (Android 8.0). While it is off, creating a native view returns an error that names the setting. An activity extending `GpuiInputActivity` with the setting on must not call `window.takeSurface`. A plain `NativeActivity` that is not a `GpuiInputActivity` cannot show native views. The embedded mode, where the host app owns its Activity and window, needs no setting.
+
+On, the system bars are made see-through: a theme's `statusBarColor` and `navigationBarColor` do not show over GPUI.
 
 ## Run the example
 

@@ -226,6 +226,9 @@ pub fn start_preview(handle: &mut CameraHandle) -> Result<(), String> {
     // Dispose existing preview if any
     stop_preview(handle)?;
 
+    // Before the camera is opened for a preview that could not be shown.
+    #[cfg(target_os = "android")]
+    crate::android::views::check_enabled()?;
     #[cfg(target_os = "android")]
     android::reopen(handle)?;
 
