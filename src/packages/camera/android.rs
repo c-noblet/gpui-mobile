@@ -81,15 +81,12 @@ fn open(camera: &Camera, name: &str) -> Result<(), String> {
     let token = token();
     let (sender, receiver) = mpsc::channel();
 
-    let (info, thread, handler) = java::call(|env, activity| {
+    let (info, handler) = java::call(|env, activity| {
         let info = camera2::info(env, activity, name, preset)?;
-        let (thread, handler) = camera2::handler_thread(env)?;
+        let handler = camera2::handler(env)?;
         OPENING.lock().insert(token, sender);
-        if let Err(error) = camera2::open(env, activity, name, token, &handler) {
-            state::quit(env, &thread);
-            return Err(error);
-        }
-        Ok((info, thread, handler))
+        camera2::open(env, activity, name, token, &handler)?;
+        Ok((info, handler))
     })
     .inspect_err(|_| {
         OPENING.lock().remove(&token);
@@ -100,17 +97,9 @@ fn open(camera: &Camera, name: &str) -> Result<(), String> {
     let device = answer.unwrap_or_else(|_| Err("the camera did not answer".into()));
 
     with(camera, |env, _, state| {
-        let device = match device {
-            Ok(device) => device,
-            Err(error) => {
-                state::quit(env, &thread);
-                return Err(error.into());
-            }
-        };
         let device = state::Device {
-            object: device,
+            object: device?,
             reader: Arc::new(camera2::photo_reader(env, info.photo)?),
-            thread,
             handler,
             token,
         };

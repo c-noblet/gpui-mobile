@@ -8,6 +8,8 @@ use jni::Env;
 use jni::objects::{JByteBuffer, JIntArray, JObject, JObjectArray, JValue};
 use jni::refs::Global;
 use jni::strings::JNIStr;
+use parking_lot::Mutex;
+use std::sync::Arc;
 
 const DEVICE_CALLBACK: &str = "io.github.c_noblet.gpui_pocket.GpuiCameraDevice";
 const SESSION_CALLBACK: &str = "io.github.c_noblet.gpui_pocket.GpuiCameraSession";
@@ -310,11 +312,9 @@ fn output_sizes(
     Ok([choose(&preview)?, choose(&photo)?, choose(&video)?])
 }
 
-/// A started `HandlerThread` and its `Handler`: the camera answers there, so that no
-/// call waits on the UI thread or on GPUI's.
-pub(super) fn handler_thread(
-    env: &mut Env<'_>,
-) -> JavaResult<(Global<JObject<'static>>, Global<JObject<'static>>)> {
+/// The `Handler` of a new thread: the camera answers there, so that no call waits on
+/// the UI thread or on GPUI's.
+fn new_handler(env: &mut Env<'_>) -> JavaResult<Global<JObject<'static>>> {
     let name = env.new_string("GpuiCamera")?;
     let thread = env.new_object(
         jni::jni_str!("android/os/HandlerThread"),
@@ -335,7 +335,20 @@ pub(super) fn handler_thread(
         jni::jni_sig!("(Landroid/os/Looper;)V"),
         &[JValue::Object(&looper)],
     )?;
-    Ok((env.new_global_ref(&thread)?, env.new_global_ref(&handler)?))
+    Ok(env.new_global_ref(&handler)?)
+}
+
+/// The one thread every camera answers on. It never quits: an answer that comes late
+/// still has to arrive, to close what it brings.
+pub(super) fn handler(env: &mut Env<'_>) -> JavaResult<Arc<Global<JObject<'static>>>> {
+    static HANDLER: Mutex<Option<Arc<Global<JObject<'static>>>>> = Mutex::new(None);
+    let mut handler = HANDLER.lock();
+    if let Some(handler) = handler.as_ref() {
+        return Ok(handler.clone());
+    }
+    let new = Arc::new(new_handler(env)?);
+    *handler = Some(new.clone());
+    Ok(new)
 }
 
 fn callback<'local>(

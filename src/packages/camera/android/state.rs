@@ -70,8 +70,7 @@ impl Settings {
 pub(super) struct Device {
     pub(super) object: Global<JObject<'static>>,
     pub(super) reader: Arc<Global<JObject<'static>>>,
-    pub(super) thread: Global<JObject<'static>>,
-    pub(super) handler: Global<JObject<'static>>,
+    pub(super) handler: Arc<Global<JObject<'static>>>,
     pub(super) token: u64,
 }
 
@@ -82,26 +81,10 @@ fn let_go(env: &mut Env<'_>, object: &JObject<'_>, method: &JNIStr) {
     }
 }
 
-pub(super) fn quit(env: &mut Env<'_>, thread: &JObject<'_>) {
-    let quit = java::in_frame(env, |env| {
-        env.call_method(
-            thread,
-            jni::jni_str!("quitSafely"),
-            jni::jni_sig!("()Z"),
-            &[],
-        )?;
-        Ok(())
-    });
-    if let Err(error) = quit {
-        log::debug!("camera: {error}");
-    }
-}
-
 impl Device {
     pub(super) fn close(self, env: &mut Env<'_>) {
         let_go(env, &self.object, jni::jni_str!("close"));
         let_go(env, &self.reader, jni::jni_str!("close"));
-        quit(env, &self.thread);
     }
 }
 
