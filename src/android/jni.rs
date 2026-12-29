@@ -2331,6 +2331,21 @@ pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity
 
 // ── JNI export for GpuiActivity splash screen ────────────────────────────────
 
+/// `GpuiActivity.onDestroy`: releases the media session, which is not part of every build.
+///
+/// # Safety
+/// Must only be called from the JVM on a valid JNI thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiActivity_nativeOnDestroy(
+    _env: *mut std::ffi::c_void,
+    _this: *mut std::ffi::c_void,
+) {
+    #[cfg(feature = "media_session")]
+    if let Err(error) = crate::packages::media_session::release() {
+        log::error!("media session release failed: {error}");
+    }
+}
+
 /// Called from `GpuiActivity.nativeIsInitialized()` to check whether the
 /// native library has finished initializing (first frame rendered).
 ///
