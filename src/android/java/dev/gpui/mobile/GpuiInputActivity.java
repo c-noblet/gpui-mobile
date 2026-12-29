@@ -227,6 +227,18 @@ public class GpuiInputActivity extends NativeActivity {
             depth = 0;
         }
 
+        /** Sends Enter to Rust, which types the line break itself if nothing takes the key. */
+        private void pressEnter() {
+            // Text typed earlier in an open batch edit must reach Rust before the key.
+            int batched = depth;
+            if (batched > 0) {
+                depth = 1;
+                endEdit();
+            }
+            nativeIme(session, 6, "\n", 0, 0);
+            depth = batched;
+        }
+
         private void endEdit() {
             if (--depth != 0) return;
             Editable text = getText();
@@ -280,6 +292,13 @@ public class GpuiInputActivity extends NativeActivity {
                 }
                 @Override public boolean commitText(CharSequence text, int cursor) {
                     if (connectionSession != session) return false;
+                    // Keyboards commit Enter as a line break. One that replaces a
+                    // composition is left to the editor.
+                    if ("\n".contentEquals(text)
+                            && BaseInputConnection.getComposingSpanStart(getText()) < 0) {
+                        pressEnter();
+                        return true;
+                    }
                     depth++;
                     try { return super.commitText(text, cursor); }
                     finally { endEdit(); }
@@ -317,20 +336,24 @@ public class GpuiInputActivity extends NativeActivity {
                         return true;
                     }
                     if (event.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
-                        if (event.getAction() == KeyEvent.ACTION_DOWN) commitText("\n", 1);
+                        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                            finishComposingText();
+                            pressEnter();
+                        }
                         return true;
                     }
                     return super.sendKeyEvent(event);
                 }
                 @Override public boolean performEditorAction(int action) {
                     if (connectionSession != session) return false;
+                    finishComposingText();
                     // A single-line field gets "Done" for Enter; a terminal needs the newline.
                     if (action == EditorInfo.IME_ACTION_DONE && !terminal) {
-                        finishComposingText();
                         nativeIme(session, 5, "", 0, 0);
-                        return true;
+                    } else {
+                        pressEnter();
                     }
-                    return commitText("\n", 1);
+                    return true;
                 }
             };
         }

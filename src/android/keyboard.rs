@@ -1047,10 +1047,16 @@ fn key_press(key: &str) -> PlatformInput {
     })
 }
 
+/// The soft keyboard's Enter, as a key press first. True when nothing handled it: the
+/// caller then types the line break.
+pub(super) fn press_enter(input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult) -> bool {
+    input(key_press("enter")).propagate
+}
+
 /// The keyboard's Done action: Enter for an input that submits on it, Escape for
 /// one that does not.
 pub(super) fn press_done(input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult) {
-    if input(key_press("enter")).propagate {
+    if press_enter(input) {
         input(key_press("escape"));
     }
 }
@@ -1272,6 +1278,26 @@ mod tests {
 
         assert_eq!(keys_sent(true), ["enter"]);
         assert_eq!(keys_sent(false), ["enter", "escape"]);
+    }
+
+    #[test]
+    fn soft_enter_types_a_line_break_only_when_the_key_is_not_handled() {
+        let press = |handled: bool| {
+            let mut keys = Vec::new();
+            let line_break = press_enter(&mut |event| {
+                if let gpui::PlatformInput::KeyDown(down) = event {
+                    keys.push(down.keystroke.key);
+                }
+                gpui::DispatchEventResult {
+                    propagate: !handled,
+                    ..Default::default()
+                }
+            });
+            (keys, line_break)
+        };
+
+        assert_eq!(press(true), (vec!["enter".to_string()], false));
+        assert_eq!(press(false), (vec!["enter".to_string()], true));
     }
 
     #[test]

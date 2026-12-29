@@ -1,7 +1,9 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 //! UI-thread IME events are queued, then applied on GPUI's native thread.
 
-use super::keyboard::{backspace_keystroke, backspaces_without_text, deletion_range, press_done};
+use super::keyboard::{
+    backspace_keystroke, backspaces_without_text, deletion_range, press_done, press_enter,
+};
 use gpui::{DispatchEventResult, KeyDownEvent, PlatformInput, PlatformInputHandler};
 use parking_lot::Mutex;
 use std::{
@@ -44,7 +46,7 @@ pub(super) fn drain(
     input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult,
 ) {
     let events = std::mem::take(&mut *EVENTS.lock());
-    for event in events {
+    for mut event in events {
         if event.session != SESSION.load(Ordering::Acquire) {
             continue;
         }
@@ -52,6 +54,14 @@ pub(super) fn drain(
             finish_composition(slot);
             press_done(input);
             continue;
+        }
+        if event.kind == 6 {
+            finish_composition(slot);
+            if !press_enter(input) {
+                continue;
+            }
+            // Nothing took the key: commit the line break it stands for.
+            event.kind = 1;
         }
         let mut backspaces = 0;
         // No RefCell borrow spans a GPUI update (which may replace the handler).
