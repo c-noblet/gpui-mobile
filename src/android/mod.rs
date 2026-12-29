@@ -157,6 +157,8 @@ pub fn size<T>(width: T, height: T) -> Size<T> {
 // ── sub-modules ──────────────────────────────────────────────────────────────
 
 mod a11y;
+#[allow(dead_code, reason = "only the calendar and contacts Packages use it")]
+pub(crate) mod cursor;
 pub mod dispatcher;
 pub mod display;
 mod document_picker;
