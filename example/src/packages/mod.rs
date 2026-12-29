@@ -1,0 +1,34 @@
+//! One screen per Package.
+
+pub(crate) mod audio;
+pub(crate) mod battery;
+pub(crate) mod calendar;
+pub(crate) mod camera;
+pub(crate) mod clipboard;
+pub(crate) mod connectivity;
+pub(crate) mod contacts;
+pub(crate) mod deeplink;
+pub(crate) mod device_info;
+pub(crate) mod file_selector;
+pub(crate) mod image_picker;
+pub(crate) mod in_app_review;
+pub(crate) mod local_auth;
+pub(crate) mod location;
+pub(crate) mod maps;
+pub(crate) mod maps_launcher;
+pub(crate) mod media_session;
+pub(crate) mod microphone;
+pub(crate) mod network_info;
+pub(crate) mod notifications;
+pub(crate) mod package_info;
+pub(crate) mod path_provider;
+pub(crate) mod permission_handler;
+pub(crate) mod sensors;
+pub(crate) mod share;
+pub(crate) mod shared_preferences;
+mod state;
+mod tone;
+pub(crate) mod url_launcher;
+pub(crate) mod vibration;
+pub(crate) mod video_player;
+pub(crate) mod webview;

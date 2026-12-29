@@ -37,7 +37,3 @@ Changes adapted from longbridge's gpui-mobile
 Parts under their own terms:
   vendor/accesskit_android: the AccessKit Authors, MIT or Apache-2.0, with code
     from Chromium and Flutter under the BSD licence in LICENSE.chromium there.
-  Example application only:
-    NotoColorEmoji.ttf, Copyright Google Inc., SIL Open Font License 1.1.
-    example/assets: see the README.md there (Unsplash photograph, GPUI Kit image,
-    Lucide icons).

@@ -89,6 +89,8 @@ android {
         // Prevent stripping of the Rust library — cargo already strips in
         // release mode and stripping again can break backtraces.
         jniLibs {
+            // cargo-ndk also copies the dependency's own cdylib, which nothing loads.
+            excludes += "**/libgpui_pocket.so"
             keepDebugSymbols += listOf(
                 "*/arm64-v8a/libgpui_pocket_example.so",
                 "*/armeabi-v7a/libgpui_pocket_example.so",
