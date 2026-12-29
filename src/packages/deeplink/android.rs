@@ -1,47 +1,55 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 
-use crate::android::jni::{self as jni_helpers, get_string};
-use jni::objects::JValue;
+//! The link in the Activity's intent.
+
+use crate::android::java::{self, opt_string};
 use std::sync::Mutex;
-
-const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiDeepLink";
 
 static LATEST_LINK: Mutex<Option<String>> = Mutex::new(None);
 
-#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
-pub fn get_initial_link() -> Result<Option<String>, String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("getInitialLink"),
-                jni::jni_sig!("(Landroid/app/Activity;)Ljava/lang/String;"),
-                &[JValue::Object(&activity)],
-            )
-            .and_then(|v| v.l())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        if result.is_null() {
-            return Ok(None);
-        }
-
-        let url = get_string(env, &result);
-        if url.is_empty() {
-            Ok(None)
-        } else {
-            *LATEST_LINK.lock().unwrap() = Some(url.clone());
-            Ok(Some(url))
-        }
-    })
+fn latest() -> std::sync::MutexGuard<'static, Option<String>> {
+    LATEST_LINK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-#[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
-pub fn get_latest_link() -> Option<String> {
-    LATEST_LINK.lock().unwrap().clone()
+pub(super) fn get_initial_link() -> Result<Option<String>, String> {
+    let link = java::call(|env, activity| {
+        let intent = env
+            .call_method(
+                activity,
+                jni::jni_str!("getIntent"),
+                jni::jni_sig!("()Landroid/content/Intent;"),
+                &[],
+            )?
+            .l()?;
+        if intent.is_null() {
+            return Ok(None);
+        }
+        let action = crate::android::import::string_of(env, &intent, jni::jni_str!("getAction"))?;
+        let viewed = matches!(
+            action.as_deref(),
+            Some("android.intent.action.VIEW" | "android.intent.action.MAIN")
+        );
+        if !viewed {
+            return Ok(None);
+        }
+        let data = env
+            .call_method(
+                &intent,
+                jni::jni_str!("getDataString"),
+                jni::jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        Ok(opt_string(env, &data).filter(|link| !link.is_empty()))
+    })?;
+    if link.is_some() {
+        latest().clone_from(&link);
+    }
+    Ok(link)
+}
+
+pub(super) fn get_latest_link() -> Option<String> {
+    latest().clone()
 }
