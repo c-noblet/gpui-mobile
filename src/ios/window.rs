@@ -15,6 +15,7 @@ use super::IosDisplay;
 use super::events::*;
 use crate::fling_guard::FlingGuard;
 use crate::frame_demand::FrameDemand;
+use crate::handler_slot::with_taken;
 
 use gpui::{
     AnyWindowHandle, AtlasKey, AtlasTextureId, AtlasTextureKind, AtlasTile, Bounds, Capslock,
@@ -360,13 +361,13 @@ fn register_text_input_view_class() -> &'static AnyClass {
 
             if is_marked {
                 let selected: super::text_input::ObjcNSRange = msg_send![this, selectedRange];
-                if let Some(handler) = window.input_handler.borrow_mut().as_mut() {
+                with_taken(&window.input_handler, |handler| {
                     handler.replace_and_mark_text_in_range(
                         None,
                         &text_string,
                         Some(selected.location..selected.location + selected.length),
                     );
-                }
+                });
                 // Legacy string callbacks receive only committed text. Sending
                 // each pinyin update would otherwise append duplicate syllables.
             } else if was_marked || !text_string.is_empty() {
@@ -378,9 +379,11 @@ fn register_text_input_view_class() -> &'static AnyClass {
                 *(*this).get_mut_ivar::<usize>("gpui_edit_depth") -= 1;
 
                 if was_marked {
-                    if let Some(handler) = window.input_handler.borrow_mut().as_mut() {
+                    let committed = with_taken(&window.input_handler, |handler| {
                         handler.replace_text_in_range(None, &text_string);
                         handler.unmark_text();
+                    });
+                    if committed.is_some() {
                         return;
                     }
                 }
@@ -1189,8 +1192,10 @@ impl IosWindow {
 
             // Try the input handler (for GPUI's built-in text fields)
             if !dispatched {
-                if let Some(handler) = self.input_handler.borrow_mut().as_mut() {
+                let inserted = with_taken(&self.input_handler, |handler| {
                     handler.replace_text_in_range(None, &text_str);
+                });
+                if inserted.is_some() {
                     return;
                 }
             }
@@ -1253,15 +1258,16 @@ impl IosWindow {
     /// repeated Backspace would have nothing left to delete.
     ///
     /// `None` when nobody can say: no GPUI input handler is installed and no
-    /// legacy text callback is registered, or the handler is already borrowed
-    /// by an edit in progress. A legacy callback cannot report its content, so
+    /// legacy text callback is registered, or the handler is taken out by an
+    /// edit in progress. A legacy callback cannot report its content, so
     /// it answers `false` and keeps the repeat going; each extra Backspace on
     /// an empty field is a no-op for it.
     fn selection_at_document_start(&self) -> Option<bool> {
-        if let Ok(mut handler) = self.input_handler.try_borrow_mut() {
-            if let Some(handler) = handler.as_mut() {
-                return Some(handler.selected_text_range(false)?.range.start == 0);
-            }
+        let selection = with_taken(&self.input_handler, |handler| {
+            handler.selected_text_range(false)
+        });
+        if let Some(selection) = selection {
+            return Some(selection?.range.start == 0);
         }
         crate::has_text_input_callback().then_some(false)
     }

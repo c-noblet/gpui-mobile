@@ -83,6 +83,8 @@ pub(crate) mod fling_guard;
 pub(crate) mod frame_demand;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
 pub(crate) mod frame_pacer;
+#[cfg(any(target_os = "ios", test))]
+pub(crate) mod handler_slot;
 pub mod momentum;
 pub mod packages;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
