@@ -47,6 +47,8 @@ Coming from gpui-mobile: [docs/migrating-from-gpui-mobile.md](docs/migrating-fro
 
 A Package is Verified when an app or the example proved it on a real phone, with the Android version and the date. None has such a proof yet.
 
+The Android code of most Packages was rewritten in Rust after the emulator runs below; the rewrite has not been run on a device.
+
 `clipboard` and `url_launcher` are always built, because GPUI's clipboard and `open_url` use them on Android.
 
 | Package | State | Proof |
@@ -54,18 +56,18 @@ A Package is Verified when an app or the example proved it on a real phone, with
 | `audio` | Unverified | emulator, Android 17, 2026-12-29: every call answers; sound not heard |
 | `battery` | Unverified | emulator, Android 17, 2026-12-29: level, state and save mode follow the emulator |
 | `calendar` | Unverified | emulator, Android 17, 2026-12-29: made-up calendar: list, create, read, delete |
-| `camera` | Unverified | emulator, Android 17, 2026-12-29: list and video work; no preview, Take picture fails |
+| `camera` | Unverified | emulator, Android 17, 2026-12-29: list and video work; no preview (fix not run), Take picture fails |
 | `clipboard` | Unverified | emulator, Android 17, 2026-12-29: set, read, offered by the keyboard |
 | `connectivity` | Unverified | emulator, Android 17, 2026-12-29: Wi-Fi, mobile and none |
 | `contacts` | Unverified | emulator, Android 17, 2026-12-29: one made-up contact: list, search, phone |
-| `deeplink` | Unverified | emulator, Android 17, 2026-12-29: launch link and new links; latest link not updated |
+| `deeplink` | Unverified | emulator, Android 17, 2026-12-29: launch link and new links; latest link not updated (fix not run) |
 | `device_info` | Unverified | emulator, Android 17, 2026-12-29: right values, not physical |
 | `file_selector` | Unverified | emulator, Android 17, 2026-12-29: picks answer; the address cannot be read afterwards |
 | `image_picker` | Unverified | emulator, Android 17, 2026-12-29: gallery and video capture answer; camera image answers cancelled |
 | `in_app_review` | Unverified | emulator, Android 17, 2026-12-29: available, both open the store page |
 | `local_auth` | Unverified | emulator, Android 17, 2026-12-29: fingerprint success and cancel |
 | `location` | Unverified | emulator, Android 17, 2026-12-29: simulated position, distance, bearing, service off |
-| `maps` | Unverified | emulator, Android 17, 2026-12-29: calls answer; nothing is drawn |
+| `maps` | Unverified | emulator, Android 17, 2026-12-29: calls answer; nothing is drawn (fix not run) |
 | `maps_launcher` | Unverified | emulator, Android 17, 2026-12-29: all three open Maps |
 | `media_session` (Android only) | Unverified | emulator, Android 17, 2026-12-29: init fails; metadata only, no media keys |
 | `microphone` | Unverified | emulator, Android 17, 2026-12-29: record, pause, stop; goes on after HOME |
@@ -74,13 +76,13 @@ A Package is Verified when an app or the example proved it on a real phone, with
 | `package_info` | Unverified | emulator, Android 17, 2026-12-29: right values |
 | `path_provider` | Unverified | emulator, Android 17, 2026-12-29: four paths |
 | `permission_handler` | Unverified | emulator, Android 17, 2026-12-29: deny, rationale, grant, settings |
-| `sensors` | Unverified | emulator, Android 17, 2026-12-29: availability only; readings are None |
+| `sensors` | Unverified | emulator, Android 17, 2026-12-29: availability only; readings are None (fix not run) |
 | `share` | Unverified | emulator, Android 17, 2026-12-29: the sheet opens with text, title and address |
 | `shared_preferences` | Unverified | emulator, Android 17, 2026-12-29: write, read after restart, remove |
 | `url_launcher` | Unverified | emulator, Android 17, 2026-12-29: can-launch answers, browser opens |
 | `vibration` | Unverified | emulator, Android 17, 2026-12-29: system log shows each request; nothing felt |
 | `video_player` | Unverified | emulator, Android 17, 2026-12-29: plays from a path set by a temporary edit; picked videos fail to load |
-| `webview` | Unverified | emulator, Android 17, 2026-12-29: loads and receives touches; the page is not drawn |
+| `webview` | Unverified | emulator, Android 17, 2026-12-29: loads and receives touches; the page is not drawn (fix not run) |
 
 ## Credits
 
