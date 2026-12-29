@@ -353,7 +353,14 @@ public class GpuiInputActivity extends NativeActivity {
                     if (event.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
                         if (event.getAction() == KeyEvent.ACTION_DOWN) {
                             finishComposingText();
-                            pressEnter();
+                            if (event.isShiftPressed()) {
+                                // A bare enter press would lose Shift and could submit.
+                                depth++;
+                                try { super.commitText("\n", 1); }
+                                finally { endEdit(); }
+                            } else {
+                                pressEnter();
+                            }
                         }
                         return true;
                     }
