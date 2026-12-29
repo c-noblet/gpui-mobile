@@ -1,3 +1,4 @@
+# Modified by gpui-pocket (c-noblet/gpui-pocket).
 name: CI — Build & Test
 
 on:
@@ -108,11 +109,11 @@ jobs:
           key: ios-${{ matrix.target }}-cargo-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
           restore-keys: ios-${{ matrix.target }}-cargo-
 
-      - name: cargo check — gpui-mobile (${{ matrix.label }})
+      - name: cargo check — gpui-pocket (${{ matrix.label }})
         run: cargo check --target ${{ matrix.target }}
 
       # The example app is not linted for iOS (CODING_STANDARDS.md).
-      - name: cargo clippy — gpui-mobile (${{ matrix.label }})
+      - name: cargo clippy — gpui-pocket (${{ matrix.label }})
         run: cargo clippy --target ${{ matrix.target }} --all-targets -- -D warnings
 
       - name: cargo check — example app (${{ matrix.label }})
@@ -173,14 +174,14 @@ jobs:
           key: android-cargo-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
           restore-keys: android-cargo-
 
-      - name: cargo check — gpui-mobile (Android aarch64)
+      - name: cargo check — gpui-pocket (Android aarch64)
         run: cargo check --target aarch64-linux-android
 
       - name: cargo check — example app (Android aarch64)
         working-directory: example
         run: cargo check --target aarch64-linux-android
 
-      - name: cargo clippy — gpui-mobile (Android aarch64)
+      - name: cargo clippy — gpui-pocket (Android aarch64)
         run: cargo clippy --target aarch64-linux-android --all-targets -- -D warnings
 
       - name: cargo clippy — example app (Android aarch64)
