@@ -397,8 +397,14 @@ build_android() {
         fi
     fi
 
-    local rust_target="aarch64-linux-android"
-    local ndk_abi="arm64-v8a"
+    # ANDROID_ABI=x86_64 builds for an emulator on an x86 machine.
+    local ndk_abi="${ANDROID_ABI:-arm64-v8a}"
+    local rust_target
+    case "$ndk_abi" in
+        arm64-v8a) rust_target="aarch64-linux-android" ;;
+        x86_64)    rust_target="x86_64-linux-android" ;;
+        *) error "Unsupported ANDROID_ABI: $ndk_abi (arm64-v8a or x86_64)"; exit 1 ;;
+    esac
 
     local cargo_profile_flag=""
     if [[ "$PROFILE" == "release" ]]; then
@@ -459,7 +465,7 @@ build_android() {
     step "Assembling APK (${gradle_task})"
 
     cd "$ANDROID_GRADLE_DIR"
-    ./gradlew "$gradle_task" 2>&1
+    ./gradlew "$gradle_task" "-Pabi=$ndk_abi" 2>&1
 
     local apk_path="$ANDROID_GRADLE_DIR/app/build/outputs/apk/${apk_variant}/app-${apk_variant}.apk"
     if [[ ! -f "$apk_path" ]]; then

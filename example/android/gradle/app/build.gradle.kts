@@ -31,8 +31,9 @@ android {
 
         // Tell NativeActivity which .so to load.
         // This must match the cdylib / example output name.
+        // `-Pabi=x86_64` packs the library of an emulator instead.
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += ((project.findProperty("abi") as String?) ?: "arm64-v8a").split(",")
         }
 
         // Forward the library name to the manifest via a placeholder.

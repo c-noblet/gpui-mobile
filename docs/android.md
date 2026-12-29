@@ -94,6 +94,7 @@ cd example
 # Android
 ./build.sh android --device    # or --emulator
 ./build.sh android --device --release
+ANDROID_ABI=x86_64 ./build.sh android --emulator
 ```
 
 ### Manual Build
