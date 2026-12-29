@@ -152,6 +152,11 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
         />
+        <!-- The buttons of the media_session notification, before Android 13. -->
+        <receiver
+            android:name="io.github.c_noblet.gpui_pocket.GpuiMediaReceiver"
+            android:exported="false"
+        />
         <!-- Transparent helper Activity for biometric authentication (BiometricPrompt). -->
         <activity
             android:name="io.github.c_noblet.gpui_pocket.GpuiAuthActivity"
