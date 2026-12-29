@@ -772,26 +772,22 @@ impl AndroidPlatform {
 
     // ── clipboard ─────────────────────────────────────────────────────────────
 
-    /// Write `text` to the clipboard: the system one when the `clipboard`
-    /// feature is on (`packages::clipboard::set_text`), and always the
-    /// in-process fallback, so copy and paste keep working inside the app when
-    /// the JNI call fails.
+    /// Write `text` to the system clipboard (`packages::clipboard::set_text`)
+    /// and to the in-process fallback, so copy and paste keep working inside
+    /// the app when the JNI call fails.
     pub fn write_to_clipboard(&self, text: String) {
         // The JNI call runs before taking the state lock: it is a binder
         // transaction and must not hold up the rest of the platform.
-        #[cfg(feature = "clipboard")]
         if let Err(error) = crate::packages::clipboard::set_text(&text) {
             log::warn!("clipboard: set_text failed: {error}");
         }
         self.state.lock().clipboard.write(text);
     }
 
-    /// Read the clipboard's text: the system one when the `clipboard` feature
-    /// is on (`packages::clipboard::get_text`; `None` when it is empty or not
-    /// text), the in-process fallback when that call fails or the feature is
-    /// off.
+    /// Read the system clipboard's text (`packages::clipboard::get_text`;
+    /// `None` when it is empty or not text), or the in-process fallback when
+    /// that call fails.
     pub fn read_from_clipboard(&self) -> Option<String> {
-        #[cfg(feature = "clipboard")]
         match crate::packages::clipboard::get_text() {
             Ok(text) => return text,
             Err(error) => log::debug!("clipboard: get_text failed: {error}"),
@@ -1267,23 +1263,15 @@ impl Platform for AndroidPlatform {
 
     // A URL may carry a token, so it stays out of every log here.
     fn open_url(&self, url: &str) {
-        #[cfg(feature = "url_launcher")]
-        {
-            use crate::{link::system_url, packages::url_launcher::launch_url};
-            let Some(url) = system_url(url) else {
-                log::warn!("open_url: refused, only http, https and mailto are opened");
-                return;
-            };
-            match launch_url(&url) {
-                Ok(true) => {}
-                Ok(false) => log::warn!("open_url: no app could open the link"),
-                Err(error) => log::warn!("open_url: {error}"),
-            }
-        }
-        #[cfg(not(feature = "url_launcher"))]
-        {
-            let _ = url;
-            log::warn!("open_url: the `url_launcher` feature is off, nothing opened");
+        use crate::{link::system_url, packages::url_launcher::launch_url};
+        let Some(url) = system_url(url) else {
+            log::warn!("open_url: refused, only http, https and mailto are opened");
+            return;
+        };
+        match launch_url(&url) {
+            Ok(true) => {}
+            Ok(false) => log::warn!("open_url: no app could open the link"),
+            Err(error) => log::warn!("open_url: {error}"),
         }
     }
 

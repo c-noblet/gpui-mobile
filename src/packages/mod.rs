@@ -1,7 +1,8 @@
 //! Utility packages for common mobile operations.
 //!
-//! Each package is feature-gated and provides a shared API with
-//! platform-specific implementations for iOS and Android.
+//! Each package provides a shared API with platform-specific implementations for
+//! iOS and Android, behind a feature that is off by default. `clipboard` and
+//! `url_launcher` are always built: the system layer uses them.
 
 #[cfg(feature = "package_info")]
 pub mod package_info;
@@ -15,7 +16,6 @@ pub mod path_provider;
 #[cfg(feature = "shared_preferences")]
 pub mod shared_preferences;
 
-#[cfg(feature = "url_launcher")]
 pub mod url_launcher;
 
 #[cfg(feature = "vibration")]
@@ -66,7 +66,6 @@ pub mod video_player;
 #[cfg(feature = "media_session")]
 pub mod media_session;
 
-#[cfg(feature = "clipboard")]
 pub mod clipboard;
 
 #[cfg(feature = "in_app_review")]
