@@ -451,7 +451,8 @@ pub fn key(key_code: i32, action: i32, meta_state: i32) {
 /// here. Safe to call from the Java UI thread — the event is queued, not applied.
 ///
 /// `kind` matches the Java side: `0` composing, `1` commit, `2` delete-surrounding,
-/// `3` delete-in-code-points, `5` the Done action.
+/// `3` delete-in-code-points, `5` the Done action, `6` the enter key or a submitting
+/// action: pressed as a key, and committed as a line break if nothing takes it.
 pub fn ime_event(session: u64, kind: i32, text: String, start: usize, end: usize) {
     super::text_input::enqueue(super::text_input::ImeEvent {
         session,
