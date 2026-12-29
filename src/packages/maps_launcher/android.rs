@@ -1,249 +1,77 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 
-use crate::android::jni::{self as jni_helpers, JniExt};
-use jni::objects::JValue;
+//! `geo:` and `google.navigation:` intents. Whatever map app the user has answers.
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn open_coordinates(
+use crate::android::java::{self, JavaResult, set_package, start_activity, view_intent};
+use jni::Env;
+use jni::objects::{JObject, JValue};
+
+const GOOGLE_MAPS: &str = "com.google.android.apps.maps";
+
+fn open(env: &mut Env<'_>, activity: &JObject<'_>, uri: &str) -> JavaResult<bool> {
+    let intent = view_intent(env, uri)?;
+    Ok(start_activity(env, activity, &intent))
+}
+
+pub(super) fn open_coordinates(
     latitude: f64,
     longitude: f64,
     label: Option<&str>,
 ) -> Result<bool, String> {
-    let label = label.map(|s| s.to_owned());
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-
-        let uri_str = match &label {
-            Some(l) => format!(
-                "geo:{},{}?q={},{}({})",
-                latitude,
-                longitude,
-                latitude,
-                longitude,
-                percent_encode(l)
-            ),
-            None => format!(
-                "geo:{},{}?q={},{}",
-                latitude, longitude, latitude, longitude
-            ),
-        };
-
-        let intent = create_geo_intent(env, &uri_str)?;
-
-        // Add FLAG_ACTIVITY_NEW_TASK
-        add_new_task_flag(env, &intent)?;
-
-        match env.call_method(
-            &activity,
-            jni::jni_str!("startActivity"),
-            jni::jni_sig!("(Landroid/content/Intent;)V"),
-            &[JValue::Object(&intent)],
-        ) {
-            Ok(_) => Ok(true),
-            Err(_) => {
-                env.exception_clear();
-                Ok(false)
-            }
-        }
-    })
+    let label = label.map_or_else(String::new, |label| format!("({})", percent_encode(label)));
+    let uri = format!("geo:{latitude},{longitude}?q={latitude},{longitude}{label}");
+    java::call(|env, activity| open(env, activity, &uri))
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn open_query(query: &str) -> Result<bool, String> {
-    let query = query.to_owned();
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-
-        let uri_str = format!("geo:0,0?q={}", percent_encode(&query));
-
-        let intent = create_geo_intent(env, &uri_str)?;
-        add_new_task_flag(env, &intent)?;
-
-        match env.call_method(
-            &activity,
-            jni::jni_str!("startActivity"),
-            jni::jni_sig!("(Landroid/content/Intent;)V"),
-            &[JValue::Object(&intent)],
-        ) {
-            Ok(_) => Ok(true),
-            Err(_) => {
-                env.exception_clear();
-                Ok(false)
-            }
-        }
-    })
+pub(super) fn open_query(query: &str) -> Result<bool, String> {
+    let uri = format!("geo:0,0?q={}", percent_encode(query));
+    java::call(|env, activity| open(env, activity, &uri))
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn open_directions(
-    dest_latitude: f64,
-    dest_longitude: f64,
-    dest_label: Option<&str>,
+/// Google Maps' navigation when it is installed, else a point any map app shows.
+pub(super) fn open_directions(
+    latitude: f64,
+    longitude: f64,
+    label: Option<&str>,
 ) -> Result<bool, String> {
-    let dest_label = dest_label.map(|s| s.to_owned());
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-
-        // Try Google Maps navigation first
-        let dest = match &dest_label {
-            Some(l) => format!("{}@{},{}", percent_encode(l), dest_latitude, dest_longitude),
-            None => format!("{},{}", dest_latitude, dest_longitude),
-        };
-        let nav_uri = format!("google.navigation:q={}", dest);
-
-        let intent = create_geo_intent(env, &nav_uri)?;
-        add_new_task_flag(env, &intent)?;
-
-        // Set package to Google Maps
-        let pkg = env.new_string("com.google.android.apps.maps").e()?;
-        let _ = env
-            .call_method(
-                &intent,
-                jni::jni_str!("setPackage"),
-                jni::jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
-                &[JValue::Object(&pkg)],
-            )
-            .e()?;
-
-        match env.call_method(
-            &activity,
-            jni::jni_str!("startActivity"),
-            jni::jni_sig!("(Landroid/content/Intent;)V"),
-            &[JValue::Object(&intent)],
-        ) {
-            Ok(_) => Ok(true),
-            Err(_) => {
-                env.exception_clear();
-                // Fallback to generic geo intent
-                let fallback_uri = format!(
-                    "geo:{},{}?q={},{}",
-                    dest_latitude, dest_longitude, dest_latitude, dest_longitude
-                );
-                let fallback_intent = create_geo_intent(env, &fallback_uri)?;
-                add_new_task_flag(env, &fallback_intent)?;
-
-                match env.call_method(
-                    &activity,
-                    jni::jni_str!("startActivity"),
-                    jni::jni_sig!("(Landroid/content/Intent;)V"),
-                    &[JValue::Object(&fallback_intent)],
-                ) {
-                    Ok(_) => Ok(true),
-                    Err(_) => {
-                        env.exception_clear();
-                        Ok(false)
-                    }
-                }
-            }
+    let label = label.map_or_else(String::new, |label| format!("{}@", percent_encode(label)));
+    java::call(|env, activity| {
+        let navigation = format!("google.navigation:q={label}{latitude},{longitude}");
+        let intent = view_intent(env, &navigation)?;
+        set_package(env, &intent, GOOGLE_MAPS)?;
+        if start_activity(env, activity, &intent) {
+            return Ok(true);
         }
+        let point = format!("geo:{latitude},{longitude}?q={latitude},{longitude}");
+        open(env, activity, &point)
     })
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn is_available() -> Result<bool, String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-
-        let intent = create_geo_intent(env, "geo:0,0")?;
-
-        // activity.getPackageManager()
-        let pm = env
-            .call_method(
-                &activity,
-                jni::jni_str!("getPackageManager"),
-                jni::jni_sig!("()Landroid/content/pm/PackageManager;"),
-                &[],
-            )
-            .and_then(|v| v.l())
-            .e()?;
-        if pm.is_null() {
-            return Err("getPackageManager returned null".into());
-        }
-
-        // pm.resolveActivity(intent, 0)
+pub(super) fn is_available() -> Result<bool, String> {
+    java::call(|env, activity| {
+        let intent = view_intent(env, "geo:0,0")?;
+        let manager = java::package_manager(env, activity)?;
         let resolved = env
             .call_method(
-                &pm,
+                &manager,
                 jni::jni_str!("resolveActivity"),
                 jni::jni_sig!("(Landroid/content/Intent;I)Landroid/content/pm/ResolveInfo;"),
                 &[JValue::Object(&intent), JValue::Int(0)],
-            )
-            .and_then(|v| v.l());
-
-        match resolved {
-            Ok(r) => Ok(!r.is_null()),
-            Err(_) => {
-                env.exception_clear();
-                Ok(false)
-            }
-        }
+            )?
+            .l()?;
+        Ok(!resolved.is_null())
     })
 }
 
-/// Create an Intent(ACTION_VIEW, Uri.parse(uri_str)).
-fn create_geo_intent<'local>(
-    env: &mut jni::Env<'local>,
-    uri_str: &str,
-) -> Result<jni::objects::JObject<'local>, String> {
-    let jurl = env.new_string(uri_str).e()?;
-    let uri = env
-        .call_static_method(
-            jni::jni_str!("android/net/Uri"),
-            jni::jni_str!("parse"),
-            jni::jni_sig!("(Ljava/lang/String;)Landroid/net/Uri;"),
-            &[JValue::Object(&jurl)],
-        )
-        .and_then(|v| v.l())
-        .e()?;
-    if uri.is_null() {
-        return Err(format!("Uri.parse returned null for: {uri_str}"));
-    }
-
-    let action_view = env.new_string("android.intent.action.VIEW").e()?;
-    let intent = env
-        .new_object(
-            jni::jni_str!("android/content/Intent"),
-            jni::jni_sig!("(Ljava/lang/String;Landroid/net/Uri;)V"),
-            &[JValue::Object(&action_view), JValue::Object(&uri)],
-        )
-        .e()?;
-
-    Ok(intent)
-}
-
-/// Add FLAG_ACTIVITY_NEW_TASK to an intent.
-fn add_new_task_flag(
-    env: &mut jni::Env<'_>,
-    intent: &jni::objects::JObject<'_>,
-) -> Result<(), String> {
-    // FLAG_ACTIVITY_NEW_TASK = 0x10000000
-    let _ = env
-        .call_method(
-            intent,
-            jni::jni_str!("addFlags"),
-            jni::jni_sig!("(I)Landroid/content/Intent;"),
-            &[JValue::Int(0x10000000)],
-        )
-        .e()?;
-    Ok(())
-}
-
-/// Simple percent-encoding for URI components.
-#[expect(clippy::arithmetic_side_effects, reason = "baseline")]
+/// Percent-encoding of a URI component.
 fn percent_encode(input: &str) -> String {
-    let mut result = String::with_capacity(input.len() * 2);
-    for byte in input.bytes() {
-        match byte {
+    input
+        .bytes()
+        .map(|byte| match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                result.push(byte as char);
+                char::from(byte).to_string()
             }
-            b' ' => {
-                result.push_str("%20");
-            }
-            _ => {
-                result.push_str(&format!("%{:02X}", byte));
-            }
-        }
-    }
-    result
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
 }

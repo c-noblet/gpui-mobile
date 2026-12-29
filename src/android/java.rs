@@ -1,6 +1,11 @@
 //! Calls into Java without a class of ours: one local reference frame per call, and a
 //! failure comes back as an error that carries the Java exception.
 
+#![allow(
+    dead_code,
+    reason = "which helpers are used depends on the Packages enabled"
+)]
+
 use super::jni::{self as jni_helpers, take_exception};
 use jni::Env;
 use jni::objects::{JObject, JValue};
@@ -81,4 +86,94 @@ pub(crate) fn system_service<'local>(
         return Err("the system service is not available".into());
     }
     Ok(service)
+}
+
+/// An `Intent` to view `uri`, in a task of its own.
+pub(crate) fn view_intent<'local>(env: &mut Env<'local>, uri: &str) -> JavaResult<JObject<'local>> {
+    let uri = env.new_string(uri)?;
+    let uri = env
+        .call_static_method(
+            jni::jni_str!("android/net/Uri"),
+            jni::jni_str!("parse"),
+            jni::jni_sig!("(Ljava/lang/String;)Landroid/net/Uri;"),
+            &[JValue::Object(&uri)],
+        )?
+        .l()?;
+    let action = env.new_string("android.intent.action.VIEW")?;
+    let intent = env.new_object(
+        jni::jni_str!("android/content/Intent"),
+        jni::jni_sig!("(Ljava/lang/String;Landroid/net/Uri;)V"),
+        &[JValue::Object(&action), JValue::Object(&uri)],
+    )?;
+    env.call_method(
+        &intent,
+        jni::jni_str!("addFlags"),
+        jni::jni_sig!("(I)Landroid/content/Intent;"),
+        &[JValue::Int(FLAG_ACTIVITY_NEW_TASK)],
+    )?;
+    Ok(intent)
+}
+
+pub(crate) const FLAG_ACTIVITY_NEW_TASK: i32 = 0x1000_0000;
+
+/// Starts `intent`; `false` when no app takes it.
+pub(crate) fn start_activity(
+    env: &mut Env<'_>,
+    context: &JObject<'_>,
+    intent: &JObject<'_>,
+) -> bool {
+    let started = env
+        .call_method(
+            context,
+            jni::jni_str!("startActivity"),
+            jni::jni_sig!("(Landroid/content/Intent;)V"),
+            &[JValue::Object(intent)],
+        )
+        .is_ok();
+    if !started {
+        env.exception_clear();
+    }
+    started
+}
+
+/// Restricts `intent` to the app `package`.
+pub(crate) fn set_package(
+    env: &mut Env<'_>,
+    intent: &JObject<'_>,
+    package: &str,
+) -> JavaResult<()> {
+    let package = env.new_string(package)?;
+    env.call_method(
+        intent,
+        jni::jni_str!("setPackage"),
+        jni::jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
+        &[JValue::Object(&package)],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn package_manager<'local>(
+    env: &mut Env<'local>,
+    context: &JObject<'_>,
+) -> JavaResult<JObject<'local>> {
+    Ok(env
+        .call_method(
+            context,
+            jni::jni_str!("getPackageManager"),
+            jni::jni_sig!("()Landroid/content/pm/PackageManager;"),
+            &[],
+        )?
+        .l()?)
+}
+
+pub(crate) fn package_name(env: &mut Env<'_>, context: &JObject<'_>) -> JavaResult<String> {
+    let name = env
+        .call_method(
+            context,
+            jni::jni_str!("getPackageName"),
+            jni::jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )?
+        .l()?;
+    Ok(opt_string(env, &name).ok_or("the app has no package name")?)
 }
