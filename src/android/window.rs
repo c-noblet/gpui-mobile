@@ -1565,6 +1565,11 @@ impl PlatformWindow for AndroidPlatformWindow {
         }
     }
 
+    fn set_text_input_configuration(&mut self, configuration: gpui::TextInputConfiguration) {
+        let focused = self.input_handler.borrow().is_some();
+        super::jni::set_field_action(configuration.input_action, focused);
+    }
+
     // The system can hide the keyboard (back gesture) while the field keeps focus,
     // so no new `FocusGained` follows a second tap on it.
     fn show_soft_keyboard(&self) {

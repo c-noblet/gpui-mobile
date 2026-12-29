@@ -1992,6 +1992,10 @@ static KEYBOARD_TRAITS: std::sync::Mutex<KeyboardTraits> = std::sync::Mutex::new
     action: gpui::TextInputAction::Unspecified,
 });
 
+/// The action the focused field configures, see [`set_field_action`].
+static FIELD_ACTION: std::sync::Mutex<gpui::TextInputAction> =
+    std::sync::Mutex::new(gpui::TextInputAction::Unspecified);
+
 /// Whether the keyboard is currently requested.
 ///
 /// The Java-side `InputProxy` belongs to the Activity, so an Activity recreation takes
@@ -2029,6 +2033,27 @@ pub(crate) fn set_keyboard_traits(
     }
 }
 
+/// The traits to show: those asked for, completed by the focused field's action.
+fn effective_traits() -> KeyboardTraits {
+    let asked = *KEYBOARD_TRAITS.lock().expect("poisoned");
+    let configured = *FIELD_ACTION.lock().expect("poisoned");
+    KeyboardTraits {
+        action: crate::return_key_action(asked.action, configured),
+        ..asked
+    }
+}
+
+/// Store the action the focused field configures. A keyboard that is up changes
+/// its key, unless no field is left (`focused` false): GPUI hides it next.
+pub(crate) fn set_field_action(action: gpui::TextInputAction, focused: bool) {
+    let previous = effective_traits();
+    *FIELD_ACTION.lock().expect("poisoned") = action;
+    // Showing again restarts the input, which would drop a composition for nothing.
+    if focused && previous != effective_traits() && KEYBOARD_SHOWN.load(Ordering::Acquire) {
+        show_configured_keyboard_android();
+    }
+}
+
 /// Show the UI-thread EditText proxy supplied by GpuiInputActivity, as a plain
 /// field of the given type.
 ///
@@ -2047,7 +2072,7 @@ pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
 #[expect(clippy::cast_possible_wrap, reason = "baseline")]
 pub(crate) fn show_configured_keyboard_android() {
     KEYBOARD_SHOWN.store(true, Ordering::Release);
-    let request = android_keyboard_request(*KEYBOARD_TRAITS.lock().expect("poisoned"));
+    let request = android_keyboard_request(effective_traits());
     let session = super::text_input::new_session();
     if let Err(error) = with_env(|env| {
         let activity = activity(env)?;

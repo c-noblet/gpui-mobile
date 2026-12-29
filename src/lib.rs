@@ -307,6 +307,10 @@ pub fn show_keyboard_with_type(keyboard_type: KeyboardType) {
 /// the next call. On Android, the next [`show_keyboard`] or
 /// [`show_keyboard_with_type`] also resets it; on iOS those change the keyboard
 /// type and leave secure entry and the return key as they are.
+/// An `action` other than `Unspecified` wins over the one the focused field
+/// configures through GPUI's `TextInputConfiguration`, of which only `Go`,
+/// `Search`, `Send`, `Next` and `Previous` are honoured. The other preferences
+/// there (autocorrect, capitalisation, suggestions) are not.
 /// A secure field gets a password input type, which keyboards neither learn from
 /// nor offer suggestions for. On Android, [`KeyboardType::Terminal`] ignores
 /// `action`, so that Enter stays a newline. On desktop this is a no-op.
@@ -385,6 +389,32 @@ pub fn hide_keyboard() {
     {}
 }
 
+/// The return key to show: what the app asked with [`set_keyboard_input`], else
+/// what the focused field's `TextInputConfiguration` asks.
+///
+/// A configured `Done` is left out. It would send Escape when Enter is not handled,
+/// and component libraries report it for a field that configured nothing.
+#[cfg(any(target_os = "android", target_os = "ios", test))]
+pub(crate) fn return_key_action(
+    asked: gpui::TextInputAction,
+    configured: gpui::TextInputAction,
+) -> gpui::TextInputAction {
+    use gpui::TextInputAction;
+    if asked != TextInputAction::Unspecified {
+        return asked;
+    }
+    match configured {
+        TextInputAction::Go
+        | TextInputAction::Search
+        | TextInputAction::Send
+        | TextInputAction::Next
+        | TextInputAction::Previous => configured,
+        TextInputAction::Unspecified | TextInputAction::Enter | TextInputAction::Done => {
+            TextInputAction::Unspecified
+        }
+    }
+}
+
 // ── Keyboard height ─────────────────────────────────────────────────────────
 
 use std::sync::atomic::AtomicU32;
@@ -456,6 +486,28 @@ pub(crate) fn read_deep_link(read: impl FnOnce() -> String) -> Option<String> {
     expect(clippy::items_after_test_module, reason = "baseline")
 )]
 mod deep_link_tests {
+    #[test]
+    fn a_configured_action_fills_only_an_unset_return_key() {
+        use gpui::TextInputAction::{Done, Enter, Go, Next, Previous, Search, Send, Unspecified};
+
+        for configured in [Go, Search, Send, Next, Previous] {
+            assert_eq!(
+                super::return_key_action(Unspecified, configured),
+                configured
+            );
+        }
+        // Done also sends Escape, and component libraries report it for any plain field.
+        for configured in [Unspecified, Enter, Done] {
+            assert_eq!(
+                super::return_key_action(Unspecified, configured),
+                Unspecified
+            );
+        }
+        for asked in [Enter, Done, Send] {
+            assert_eq!(super::return_key_action(asked, Search), asked);
+        }
+    }
+
     #[test]
     fn intent_data_is_read_only_with_the_deeplink_feature() {
         let mut read = false;

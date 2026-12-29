@@ -605,6 +605,10 @@ pub(crate) struct IosWindow {
     view_controller: *mut AnyObject,
     /// The Metal-backed UIView
     view: *mut AnyObject,
+    /// The return key asked with `set_keyboard_input`, and the one the focused
+    /// field configures.
+    asked_action: Cell<gpui::TextInputAction>,
+    field_action: Cell<gpui::TextInputAction>,
     /// The hidden text input view for keyboard input
     text_input_view: *mut AnyObject,
     /// Current bounds in pixels
@@ -771,6 +775,8 @@ impl IosWindow {
                 window,
                 view_controller,
                 view,
+                asked_action: Cell::default(),
+                field_action: Cell::default(),
                 text_input_view,
                 bounds: Cell::new(screen_bounds),
                 scale_factor: Cell::new(scale_factor),
@@ -1137,6 +1143,7 @@ impl IosWindow {
         secure: bool,
         action: gpui::TextInputAction,
     ) {
+        self.asked_action.set(action);
         if self.text_input_view.is_null() {
             return;
         }
@@ -1145,9 +1152,13 @@ impl IosWindow {
                 self.text_input_view,
                 keyboard_type,
                 secure,
-                action,
+                self.return_key_action(),
             );
         }
+    }
+
+    fn return_key_action(&self) -> gpui::TextInputAction {
+        crate::return_key_action(self.asked_action.get(), self.field_action.get())
     }
 
     /// Hide the software keyboard.
@@ -1497,6 +1508,17 @@ impl PlatformWindow for IosWindow {
 
     fn set_input_handler(&mut self, input_handler: PlatformInputHandler) {
         *self.input_handler.borrow_mut() = Some(input_handler);
+    }
+
+    fn set_text_input_configuration(&mut self, configuration: gpui::TextInputConfiguration) {
+        let previous = self.return_key_action();
+        self.field_action.set(configuration.input_action);
+        let action = self.return_key_action();
+        if previous == action || self.text_input_view.is_null() {
+            return;
+        }
+        // Only the return key: type and secure entry stay as they are.
+        unsafe { super::text_input::configure_return_key(self.text_input_view, action) };
     }
 
     // The keyboard can be dismissed while the field keeps focus, so no new
