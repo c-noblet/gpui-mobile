@@ -58,9 +58,7 @@ pub(crate) const SPEC: Spec = Spec {
 };
 
 fn preview() -> Option<Arc<PlatformViewHandle>> {
-    VIEW.lock()
-        .as_ref()
-        .and_then(WebViewHandle::platform_view_handle)
+    VIEW.peek(WebViewHandle::platform_view_handle)
 }
 
 fn keep(view: WebViewHandle) -> Outcome {

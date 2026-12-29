@@ -13,6 +13,12 @@ impl<T> Held<T> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Reads the value without waiting: a render must not block on a call that
+    /// holds it, and the call's end renders again.
+    pub(super) fn peek<R>(&self, read: impl FnOnce(&T) -> Option<R>) -> Option<R> {
+        self.0.try_lock().ok()?.as_ref().and_then(read)
+    }
+
     /// Runs `use_it` on the value `create` made earlier.
     pub(super) fn with<R>(
         &self,

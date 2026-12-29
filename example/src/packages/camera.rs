@@ -103,10 +103,7 @@ pub(crate) const SPEC: Spec = Spec {
 };
 
 fn preview() -> Option<Arc<PlatformViewHandle>> {
-    CAMERA
-        .lock()
-        .as_ref()
-        .and_then(camera::preview_platform_view_handle)
+    CAMERA.peek(camera::preview_platform_view_handle)
 }
 
 fn find(direction: CameraLensDirection) -> Result<CameraDescription, String> {

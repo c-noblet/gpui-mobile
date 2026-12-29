@@ -105,10 +105,7 @@ pub(crate) const SPEC: Spec = Spec {
 };
 
 fn preview() -> Option<Arc<PlatformViewHandle>> {
-    PLAYER
-        .lock()
-        .as_ref()
-        .and_then(VideoPlayer::platform_view_handle)
+    PLAYER.peek(VideoPlayer::platform_view_handle)
 }
 
 fn create() -> Outcome {

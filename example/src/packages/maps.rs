@@ -60,7 +60,7 @@ pub(crate) const SPEC: Spec = Spec {
 };
 
 fn preview() -> Option<Arc<PlatformViewHandle>> {
-    MAP.lock().as_ref().and_then(MapView::platform_view_handle)
+    MAP.peek(MapView::platform_view_handle)
 }
 
 fn create() -> Outcome {
