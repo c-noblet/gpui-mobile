@@ -178,6 +178,11 @@ pub mod platform_view;
 pub(crate) mod request;
 mod system_font_fallback;
 mod text_input;
+#[cfg_attr(
+    not(feature = "webview"),
+    allow(dead_code, reason = "the web calls are the webview Package's")
+)]
+pub(crate) mod views;
 pub mod window;
 
 // ── public re-exports ─────────────────────────────────────────────────────────

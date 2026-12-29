@@ -88,7 +88,7 @@ impl std::fmt::Display for PlatformViewId {
 }
 
 /// Bounds for positioning a platform view, in logical pixels.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 #[expect(missing_docs, reason = "baseline")]
 pub struct PlatformViewBounds {
     pub x: f32,
@@ -360,11 +360,108 @@ impl PlatformViewRegistry {
         false
     }
 
+    /// Stops tracking every view, those of an Activity that is gone.
+    #[cfg(target_os = "android")]
+    pub(crate) fn forget_views(&self) {
+        self.views
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+    }
+
+    /// Whether the view is still on screen or waiting to be.
+    #[cfg(all(target_os = "android", feature = "webview"))]
+    pub(crate) fn contains(&self, id: PlatformViewId) -> bool {
+        self.views
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains_key(&id)
+    }
+
     /// Returns the number of currently tracked views.
     ///
     /// Useful for quick checks — if zero, hit-testing can be skipped entirely.
     #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn active_view_count(&self) -> usize {
         self.views.lock().unwrap().len()
+    }
+}
+
+/// A view's rectangle in physical pixels: left, top, width and height. Edges are
+/// rounded, so that neighbours stay neighbours.
+#[cfg_attr(
+    not(any(target_os = "android", test)),
+    allow(dead_code, reason = "Android places views in physical pixels")
+)]
+#[expect(clippy::cast_possible_truncation, reason = "screen coordinates")]
+pub(crate) fn pixel_rect(bounds: PlatformViewBounds, density: f32) -> [i32; 4] {
+    let edge = |value: f32| (value * density).round() as i32;
+    let (left, top) = (edge(bounds.x), edge(bounds.y));
+    [
+        left,
+        top,
+        edge(bounds.x + bounds.width).saturating_sub(left).max(0),
+        edge(bounds.y + bounds.height).saturating_sub(top).max(0),
+    ]
+}
+
+/// Who a touch gesture belongs to: a native view or GPUI, decided where it starts
+/// and kept until the next one, so that neither gets half a gesture.
+#[cfg_attr(
+    not(any(target_os = "android", test)),
+    allow(dead_code, reason = "UIKit routes touches itself")
+)]
+#[derive(Debug, Default)]
+pub(crate) struct TouchOwner {
+    native: std::sync::atomic::AtomicBool,
+}
+
+#[cfg_attr(
+    not(any(target_os = "android", test)),
+    allow(dead_code, reason = "UIKit routes touches itself")
+)]
+impl TouchOwner {
+    pub(crate) const fn new() -> Self {
+        Self {
+            native: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
+
+    /// Whether this event goes to the native views. `starts` is the first finger
+    /// down; `hit` says whether it is on a view.
+    pub(crate) fn to_native(&self, starts: bool, hit: impl FnOnce() -> bool) -> bool {
+        use std::sync::atomic::Ordering;
+        if starts {
+            self.native.store(hit(), Ordering::Relaxed);
+        }
+        self.native.load(Ordering::Relaxed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PlatformViewBounds, TouchOwner, pixel_rect};
+
+    #[test]
+    fn edges_are_rounded_to_pixels() {
+        let bounds = |x, width| PlatformViewBounds {
+            x,
+            y: 0.0,
+            width,
+            height: 10.0,
+        };
+        assert_eq!(pixel_rect(bounds(0.3, 10.0), 2.625), [1, 0, 26, 26]);
+        let [left, _, width, _] = pixel_rect(bounds(0.0, 10.3), 2.625);
+        assert_eq!(pixel_rect(bounds(10.3, 5.0), 2.625)[0], left + width);
+        assert_eq!(pixel_rect(bounds(1.0, -3.0), 1.0)[2], 0);
+    }
+
+    #[test]
+    fn a_gesture_stays_where_it_started() {
+        let owner = TouchOwner::new();
+        assert!(owner.to_native(true, || true));
+        assert!(owner.to_native(false, || false));
+        assert!(!owner.to_native(true, || false));
+        assert!(!owner.to_native(false, || true));
     }
 }

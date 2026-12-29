@@ -84,22 +84,16 @@ All classes are in the `io.github.c_noblet.gpui_pocket` package, under a folder 
 `java` whatever their language.
 
 - `src/android/java/` holds the Kotlin classes of the core (`GpuiActivity`,
-  `GpuiInputActivity`, `GpuiRequestActivity`) and `GpuiPlatformView`,
-  still in Java.
+  `GpuiInputActivity`, `GpuiRequestActivity`).
 - A package that needs a class of its own keeps it in `src/packages/<name>/java/`, in
   Kotlin or Java. An app adds the folder of each such package it enables, to both source
   sets. The others are all Rust.
 
 Every app adds `src/android/java` if its activity is `GpuiActivity` or `GpuiInputActivity`.
-The packages `permission_handler`, `file_selector` and `image_picker` need it and its
-`GpuiRequestActivity` in the manifest, and so do `camera`, `video_player`, `webview` and `maps` (their views are created by
-`GpuiPlatformView`).
-
-`src/android/java` compiles on its own. `GpuiPlatformView` finds `GpuiVideoPlayer` and
-`GpuiCamera` by name at runtime, so their folders are needed only when the app uses those
-packages.
-
-The clipboard needs no folder: it is all Rust.
+The packages `permission_handler`, `file_selector` and `image_picker` need it too, and its
+`GpuiRequestActivity` in the manifest. Native views (`webview`, `maps`, the camera
+preview, the video) are made from Rust; the last two come from `GpuiCamera` and
+`GpuiVideoPlayer`, found by name in their Package's folder.
 
 ## Run the example
 

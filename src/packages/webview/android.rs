@@ -1,82 +1,34 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
+
+//! Calls on the `WebView` behind a handle.
 
 use super::WebViewHandle;
-use crate::android::jni::{self as jni_helpers, JniExt};
-use jni::objects::JValue;
+use crate::android::views;
+use crate::platform_view::{PlatformViewId, PlatformViewRegistry};
 
-const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiHelper";
-
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn evaluate_javascript(handle: &WebViewHandle, script: &str) -> Result<(), String> {
-    if handle.platform_handle.is_none() {
-        return Err("No active WebView".into());
-    }
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        let jscript = env.new_string(script).e()?;
-        env.call_static_method(
-            &cls,
-            jni::jni_str!("evaluateJavascript"),
-            jni::jni_sig!("(Ljava/lang/String;)V"),
-            &[JValue::Object(&jscript)],
-        )
-        .map_err(|e| {
-            env.exception_clear();
-            e.to_string()
-        })?;
-        Ok(())
-    })
+/// The view of a handle that is still on screen.
+fn view(handle: &WebViewHandle) -> Result<PlatformViewId, String> {
+    handle
+        .platform_handle
+        .as_ref()
+        .map(|view| view.id())
+        .filter(|id| PlatformViewRegistry::global().contains(*id))
+        .ok_or_else(|| "No active WebView".into())
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn go_back(handle: &WebViewHandle) -> Result<(), String> {
-    if handle.platform_handle.is_none() {
-        return Err("No active WebView".into());
-    }
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        env.call_static_method(&cls, jni::jni_str!("goBack"), jni::jni_sig!("()V"), &[])
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-        Ok(())
-    })
+pub(super) fn evaluate_javascript(handle: &WebViewHandle, script: &str) -> Result<(), String> {
+    views::evaluate_javascript(view(handle)?, script.into())
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn reload(handle: &WebViewHandle) -> Result<(), String> {
-    if handle.platform_handle.is_none() {
-        return Err("No active WebView".into());
-    }
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        env.call_static_method(&cls, jni::jni_str!("reload"), jni::jni_sig!("()V"), &[])
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-        Ok(())
-    })
+pub(super) fn go_back(handle: &WebViewHandle) -> Result<(), String> {
+    // Does nothing when there is no page to go back to.
+    views::web_call(view(handle)?, jni::jni_str!("goBack"))
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn stop_loading(handle: &WebViewHandle) -> Result<(), String> {
-    if handle.platform_handle.is_none() {
-        return Err("No active WebView".into());
-    }
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        env.call_static_method(
-            &cls,
-            jni::jni_str!("stopLoading"),
-            jni::jni_sig!("()V"),
-            &[],
-        )
-        .map_err(|e| {
-            env.exception_clear();
-            e.to_string()
-        })?;
-        Ok(())
-    })
+pub(super) fn reload(handle: &WebViewHandle) -> Result<(), String> {
+    views::web_call(view(handle)?, jni::jni_str!("reload"))
+}
+
+pub(super) fn stop_loading(handle: &WebViewHandle) -> Result<(), String> {
+    views::web_call(view(handle)?, jni::jni_str!("stopLoading"))
 }

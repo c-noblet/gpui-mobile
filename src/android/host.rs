@@ -392,22 +392,19 @@ pub fn surface_destroyed() {
 /// (`POINTER_DOWN`/`POINTER_UP` collapsed to `DOWN`/`UP` for the affected pointer
 /// only) is the same one [`super::jni`] applies on the `android-activity` path.
 ///
-/// Returns `false` when the touch lands on a platform view. The host should then
+/// Returns `false` for a gesture that started on a platform view. The host should then
 /// return `false` from `onTouchEvent` so the Java view hierarchy handles it.
 pub fn motion_event(action: u32, action_index: usize, pointers: &[Pointer]) -> bool {
-    let registry = crate::platform_view::PlatformViewRegistry::global();
-    if registry.active_view_count() > 0 {
-        let primary_index = match action {
-            ACTION_POINTER_DOWN | ACTION_POINTER_UP => action_index,
-            _ => 0,
-        };
-        if let Some(primary) = pointers.get(primary_index) {
-            let scale = f32::from_bits(SCALE_BITS.load(Ordering::Relaxed)).max(f32::EPSILON);
-            if registry.hit_test(primary.x / scale, primary.y / scale) {
-                log::debug!("gpui-main: touch hits platform view, skipping GPUI dispatch");
-                return false;
-            }
-        }
+    static TOUCH: crate::platform_view::TouchOwner = crate::platform_view::TouchOwner::new();
+    let to_native = TOUCH.to_native(action == ACTION_DOWN, || {
+        let registry = crate::platform_view::PlatformViewRegistry::global();
+        let scale = f32::from_bits(SCALE_BITS.load(Ordering::Relaxed)).max(f32::EPSILON);
+        pointers
+            .first()
+            .is_some_and(|primary| registry.hit_test(primary.x / scale, primary.y / scale))
+    });
+    if to_native {
+        return false;
     }
 
     for (index, pointer) in pointers.iter().enumerate() {
