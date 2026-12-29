@@ -6,7 +6,7 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Start by counting the warnings per lint and per target, and write the count under `## Answer`. The crate has about 62,000 lines. If the count calls for it, split this ticket by lint or by module
 - [x] The preset files are added. `unsafe_code` stays allowed, and any other relaxed lint has a written reason
@@ -14,7 +14,7 @@
 - [x] Clippy passes with warnings as errors for the host and for Android arm64
 - [x] iOS code cannot be checked on Linux. It is checked on macOS, or listed as not covered
 - [x] The existing CI step that ignores clippy failures no longer ignores them
-- [ ] Public functions used by the apps keep their signatures. Each app passes a Fork Update afterwards
+- [x] Public functions used by the apps keep their signatures. Each app passes a Fork Update afterwards
 - [x] The note about this ticket in the coding standards is removed
 
 ## Answer
@@ -55,3 +55,6 @@ Frozen lints worth cleaning later, each as a change of its own:
 - `unwrap_used`: most follow a `lock()`, so one panic while a lock is held makes later calls panic. `android/jni.rs` has a `lock()` helper for this. It changes behaviour on the failure path.
 - Casts at the JNI boundary in `packages/` (camera, audio, video player, media session, microphone): large values passed in by an app wrap silently.
 - `wildcard_enum_match_arm`: cheap, and a new variant then gets looked at.
+## Comments
+
+Cap, Pill and Caddie each passed a Fork Update to `063e16d`, with their checks and their APK build. The first try stopped in Cap and Pill: the update changed the third-party notices, and the recipe refused it with no way forward. It now regenerates the notices and commits them with the lock file.
