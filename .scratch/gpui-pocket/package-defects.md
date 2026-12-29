@@ -7,10 +7,10 @@ Seen on the Android 17 emulator (API 37, x86_64) on 2026-12-29 unless marked oth
 | # | Package | Defect | Reproduced |
 |---|---|---|---|
 | 1 | `webview` | `evaluate_javascript`, `go_back`, `reload`, `stop_loading` act on a WebView the Rust side never creates | No: nothing is visible to judge by |
-| 2 | `media_session` | `init` fails off the UI thread. A session is still registered and takes metadata, but has no callback, so media keys are lost | Yes |
+| 2 | `media_session` | `init` fails off the UI thread. A session is still registered and takes metadata, but has no callback, so media keys are lost | Yes. Fixed by the rewrite; not run on a device |
 | 3 | `deeplink` | `get_latest_link` is not updated by `onNewIntent` | Yes |
 | 4 | several | JNI paths return `Err` without `exception_clear` | Fixed in `with_env` |
-| 5 | `camera`, `image_picker`, `sensors` | Take picture fails (`Failed to capture photo`, null capture session), video records; the camera picker answers cancelled after a shot; readings are `None` | Yes |
+| 5 | `camera`, `image_picker`, `sensors` | Take picture fails (`Failed to capture photo`, null capture session), video records; the camera picker answers cancelled after a shot; readings are `None` | Yes. All three fixed; not run on a device |
 
 ## Found by running
 
@@ -18,9 +18,9 @@ Seen on the Android 17 emulator (API 37, x86_64) on 2026-12-29 unless marked oth
 |---|---|---|
 | Native views (`native-view`, `webview`, camera preview, `maps`) | Views are laid out and receive touches but are never drawn. Cause, read in AOSP (`ViewRootImpl.draw`): `NativeActivity` takes the window's surface, so the window draws no view. Fix in `GpuiInputActivity`, not run on a device | 10 |
 | `file_selector`, `image_picker` | The returned `content://` address cannot be read afterwards (`SecurityException`): the grant ends with the picker's Activity. Fixed by copying during the grant; not run on a device | 12 |
-| `video_player` | `dispose` with a surface shown touches views off the main thread (`CalledFromWrongThreadException`) | 11 |
-| `microphone` | Recording goes on after HOME | 11 |
-| `camera` | The camera stays open after HOME | 11 |
+| `video_player` | `dispose` with a surface shown touches views off the main thread (`CalledFromWrongThreadException`) Fixed; not run on a device | 11 |
+| `microphone` | Recording goes on after HOME Fixed; not run on a device | 11 |
+| `camera` | The camera stays open after HOME Fixed; not run on a device | 11 |
 | `lib.rs` | `keyboard_height()` is fed on iOS only, 0 on Android | 09 |
 | `notifications` | Without POST_NOTIFICATIONS, `show` answers `ok` and nothing appears. Fixed: it is an error; not run on a device | 12 |
 

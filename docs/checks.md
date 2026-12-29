@@ -101,8 +101,9 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: New player; Load tone by path; Loop; Play; Is playing; Position; Duration; State; Half volume; Faster; Seek; Pause; Stop; Load tone by URL; Play; Drop player.
 - See: a beeping tone made by the app; `Load tone by path: ok Some(2000)` or close; `Is playing: ok true`; volume and pitch change by ear.
+- Changed since observed, unproven: after Drop player, and before a load, calls answer errors. Playing goes on after HOME, as before.
 - Observed: every call as above (`Is playing: ok false` after Stop and after loading again for a short tone); sound not heard.
-- Cannot prove: a network stream; errors, since Java failures still answer `ok`.
+- Cannot prove: a network stream.
 - Needs: none. It makes sound.
 
 ### `battery`
@@ -122,10 +123,11 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 ### `camera`
 
-- Steps: grant CAMERA; List cameras; Create camera; Start preview; Take picture; Start video; Stop video; Torch on; Flash off; Zoom range; Zoom in; Switch to front; Stop preview; Dispose camera. Then start a preview and press HOME, and again with a recreation.
-- See: `ok` for create and preview; video records to the cache; after Back the camera is released. Defects: the preview was not visible before the window change (unproven since); Take picture answers `error Failed to capture photo` (no capture session); HOME leaves the camera open.
-- From the code, still unproven on a phone: Lock focus and Lock exposure do not lock; Switch to front does nothing. The emulator answers `Zoom range: ok 1 to 1`.
-- Cannot prove: picture quality; errors of flash, focus, exposure and zoom, which answer `ok`.
+- Steps: grant CAMERA; List cameras; Create camera; Start preview; Take picture; Start video; Stop video; Torch on; Flash off; Lock focus; Auto focus; Lock exposure; Auto exposure; Zoom range; Zoom in; Switch to front; Take picture; Stop preview; Dispose camera. Then start a preview and a video, press HOME, return, Stop video, Start preview. Repeat with a recreation.
+- See (all unproven on a device): the preview shows; Take picture answers a size and a path in the cache; zoom and Switch to front change the preview; the locks hold while the phone moves. The camera indicator goes off on HOME; Stop video then answers the recorded file; calls answer that the camera was released until Start preview.
+- Errors that are expected: Take picture without a preview, while recording, or right after Start preview; Torch or a lock on a camera that has none.
+- Observed before the rewrite: create and video worked, Take picture failed, HOME left the camera open.
+- Cannot prove: picture quality and orientation (neither pictures nor videos carry a rotation).
 - Needs: CAMERA.
 
 ### `clipboard`
@@ -178,7 +180,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `image_picker`
 
 - Steps: Image from gallery; Several images; Video from gallery; Image from camera; Video from camera; cancel one.
-- See: a number as the name (the gallery's); `2: ...` for several; `Video from camera: ok <name>`; `cancelled`. Changed, unproven on a device: a shot from the camera answers `IMG_<number>.jpg` (before, `cancelled`), and gallery picks are copies in the cache.
+- See: a number as the name (the gallery's); `2: ...` for several; `Video from camera: ok <name>`; `cancelled`. Changed, unproven on a device: a shot from the camera answers `IMG_<number>.jpg` (before, `cancelled`), now through `GpuiCaptureProvider`, on Android 8 and 9 too, and gallery picks are copies in the cache.
 - Cannot prove: the picked content.
 - Needs: made-up pictures; a camera app. The gallery shows the phone's pictures: by hand only, and pick nothing private.
 
@@ -223,14 +225,16 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `media_session` (Android only)
 
 - Steps: Init session; Set metadata; Say playing; look at the notification shade and lock screen; press a headset key; Last action; Say paused; Release session.
-- Defect: Init session answers `error Java exception was thrown`. A session is still registered and takes the metadata (`dumpsys media_session`), but no callback: `Last action: ok None` after a media key. Release removes it.
+- See (unproven on a device): `ok` for Init session; the notification with the metadata and, before Android 13, its buttons; `Last action` shows the headset key or button pressed.
+- After Release session, the calls answer errors.
+- Observed before the rewrite: Init session failed and no media key arrived.
 - Cannot prove: headset keys without a headset.
 - Needs: POST_NOTIFICATIONS on Android 13 and later.
 
 ### `microphone`
 
 - Steps: grant RECORD_AUDIO; Microphone available; Start recording; speak; Amplitude; Is recording; Pause; Resume; Stop recording. Start again and press HOME, then Back.
-- See: `ok "<cache path>"`; an amplitude between 0 and 1 that follows your voice; `Stop recording: ok <ms> ms at <path>`; the indicator goes off after Stop and Back. Defect: HOME leaves it recording. With no sound the amplitude is 0.0.
+- See: `ok "<cache path>"`; an amplitude between 0 and 1 that follows your voice; `Stop recording: ok <ms> ms at <path>`; the indicator goes off after Stop and Back. HOME releases it (unproven on a device): back in the app, `Is recording: ok false` and `Stop recording` answers what was recorded. With no sound the amplitude is 0.0.
 - Cannot prove: the sound of the file.
 - Needs: RECORD_AUDIO; the recording is private, keep it on the device.
 
@@ -311,9 +315,8 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `video_player`
 
 - Steps: New player; Choose video; Load by URL; Play; Position; Duration; Video size; Is playing; Half volume; Faster; Seek; Loop; Pause; Dispose player. Then New player, Load by path, and Show surface, Hide surface.
-- Defect: Load by path and Load by URL both answer `error Failed to set video source`, the chosen address being unreadable (see `file_selector`), so the screen cannot play a picked video.
-- With a path in the app's cache (a temporary edit of `choose`): the video shows above the buttons, `3984 ms 1080x2400`; Dispose player then answers `error Java exception was thrown` (`CalledFromWrongThreadException`).
-- From the code, unproven: Show surface and Hide surface change nothing visible.
+- See (unproven on a device): a picked video loads by path and by address; it shows above the buttons with its duration and size; Show surface and Hide surface show and remove it; Dispose player answers `ok`.
+- Observed before the rewrite: picked videos failed to load, and Dispose player failed off the UI thread.
 - Cannot prove: streams.
 - Needs: a made-up video on the phone.
 

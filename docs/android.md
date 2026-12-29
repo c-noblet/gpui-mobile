@@ -92,8 +92,13 @@ All classes are in the `io.github.c_noblet.gpui_pocket` package, under a folder 
 Every app adds `src/android/java` if its activity is `GpuiActivity` or `GpuiInputActivity`.
 The packages `permission_handler`, `file_selector` and `image_picker` need it too, and its
 `GpuiRequestActivity` in the manifest. Native views (`webview`, `maps`, the camera
-preview, the video) are made from Rust; the last two come from `GpuiCamera` and
-`GpuiVideoPlayer`, found by name in their Package's folder.
+preview, the video) are made from Rust; the last two report their surfaces through the
+classes of their Package's folder.
+
+`camera`, `media_session`, `video_player` and `image_picker` have such a folder. The last
+one also needs its `GpuiCaptureProvider` in the manifest, with the authority
+`<application id>.gpui.capture`, not exported, `grantUriPermissions` on. `media_session`
+needs its `GpuiMediaReceiver` there for the notification buttons before Android 13.
 
 ## Run the example
 
