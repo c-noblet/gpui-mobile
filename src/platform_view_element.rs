@@ -1,7 +1,7 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 //! GPUI element for embedding native platform views.
 //!
-//! `PlatformViewElement` is a GPUI component that reserves layout space for
+//! `platform_view_element` makes a GPUI element that reserves layout space for
 //! a native view (Android `View` or iOS `UIView`) and synchronizes its
 //! position and size during the paint phase.
 //!
@@ -9,7 +9,7 @@
 //!
 //! ```rust
 //! use gpui::{div, IntoElement, ParentElement, Styled};
-//! use gpui_pocket::components::platform_view_element::platform_view_element;
+//! use gpui_pocket::platform_view_element::platform_view_element;
 //! use gpui_pocket::platform_view::PlatformViewHandle;
 //! use std::sync::Arc;
 //!

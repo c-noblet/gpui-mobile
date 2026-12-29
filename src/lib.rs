@@ -92,6 +92,7 @@ pub mod packages;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
 pub(crate) mod pinch;
 pub mod platform_view;
+pub mod platform_view_element;
 pub mod target_platform;
 
 // ── System chrome (status bar / navigation bar) styling ──────────────────────
