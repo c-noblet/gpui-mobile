@@ -114,6 +114,10 @@ It is off by default: the `SurfaceView` cost some late frames and about 45 ms of
 
 On, the system bars are made see-through: a theme's `statusBarColor` and `navigationBarColor` do not show over GPUI.
 
+## A device without usable graphics
+
+When the first window cannot open for want of a graphics adapter, Pocket logs the reason, shows a toast ("This app cannot start: no usable graphics on this device.") and finishes the Activity. In the embedded mode it only logs: the host app owns its Activity.
+
 ## Run the example
 
 The example has one screen per system feature and per Package; `gpui://<name>` opens one at launch. See [example/README.md](../example/README.md) and [checks.md](checks.md).

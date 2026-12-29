@@ -845,6 +845,40 @@ fn process_input_events(app: &AndroidApp) {
 
 // ── main event loop ───────────────────────────────────────────────────────────
 
+/// The first window did not open, so nothing will ever be drawn and the splash
+/// screen would stay until Android reports the app as not responding. Says so in
+/// words and leaves.
+fn give_up_without_graphics(app: &AndroidApp) {
+    app.run_on_java_main_thread(Box::new(|| {
+        let left = super::java::call(|env, activity| {
+            let text = env.new_string(NO_GRAPHICS)?;
+            let toast = env
+                .call_static_method(
+                    jni::jni_str!("android/widget/Toast"),
+                    jni::jni_str!("makeText"),
+                    jni::jni_sig!(
+                        "(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;"
+                    ),
+                    &[
+                        jni::objects::JValue::Object(activity),
+                        jni::objects::JValue::Object(&text),
+                        // `Toast.LENGTH_LONG`.
+                        jni::objects::JValue::Int(1),
+                    ],
+                )?
+                .l()?;
+            env.call_method(&toast, jni::jni_str!("show"), jni::jni_sig!("()V"), &[])?;
+            env.call_method(activity, jni::jni_str!("finish"), jni::jni_sig!("()V"), &[])?;
+            Ok(())
+        });
+        if let Err(error) = left {
+            log::error!("cannot leave after the window failed to open: {error}");
+        }
+    }));
+}
+
+const NO_GRAPHICS: &str = "This app cannot start: no usable graphics on this device.";
+
 /// The event loop that processes `android-activity` events and drives the
 /// platform.
 ///
@@ -1034,6 +1068,7 @@ pub fn run_event_loop(app: &AndroidApp) {
                             }
                             Err(e) => {
                                 log::error!("failed to open window: {e:#}");
+                                give_up_without_graphics(app);
                             }
                         }
                     }
