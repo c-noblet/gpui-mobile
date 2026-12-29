@@ -8,7 +8,15 @@
 
 **Status:** ready-for-agent
 
-- [ ] Composition, commit, deletion, Enter, Done and session rules live in Rust and have host tests
-- [ ] Kotlin only answers the input connection
+- [x] Composition, commit, deletion, Enter, Done and session rules live in Rust and have host tests
+- [x] Kotlin only answers the input connection
 - [ ] Checked before and after with the Samsung keyboard and Gboard: suggestions, accents, a composing keyboard, Backspace on empty, selection, passwords, terminal, Shift+Enter, Done
 - [ ] TalkBack and the accessibility tree still work
+
+## Answer
+
+The rules are in `src/android/ime.rs` and `keyboard.rs` (`editor_settings`), with host tests (`cargo test`, 99 passed). `ime_jni.rs` is the JNI layer, `GpuiInputActivity.kt` forwards each call and applies the answer.
+
+The `Editable` the keyboard reads is unchanged: a composition buffer, emptied at each commit, never a copy of GPUI's text.
+
+Not proven: no phone or emulator run, so the keyboard and TalkBack criteria stay open.
