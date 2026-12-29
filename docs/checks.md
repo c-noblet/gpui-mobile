@@ -274,8 +274,9 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `sensors`
 
 - Steps: press the five buttons.
-- See: availability flags matching the phone; `ok None` for every reading, which is not implemented on Android (observed: all available, `ok None`).
-- Cannot prove: any reading.
+- See: availability flags matching the phone; values for each reading the phone has (about 9.8 on one axis of the accelerometer at rest), `None` for a missing sensor.
+- Unproven on a device: readings were always `None` before (observed: all available).
+- Cannot prove: the accuracy of a value.
 - Needs: none.
 
 ### `share`

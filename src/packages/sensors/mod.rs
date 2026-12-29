@@ -54,6 +54,8 @@ pub fn available_sensors() -> SensorAvailability {
 }
 
 /// Get the latest accelerometer reading (includes gravity).
+///
+/// On Android the readings here wait up to a second for the sensor.
 pub fn accelerometer() -> Option<SensorData> {
     #[cfg(target_os = "ios")]
     {
