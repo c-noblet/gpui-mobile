@@ -15,12 +15,10 @@ categories = ["gui", "os"]
 readme = "README.md"
 
 [features]
-default = ["url_launcher", "shared_preferences", "path_provider",
-           "package_info", "device_info", "connectivity", "network_info", "vibration",
-           "battery", "share", "sensors", "webview", "file_selector", "image_picker", "camera",
-           "permission_handler", "notifications", "location", "audio", "video_player",
-           "clipboard", "local_auth", "in_app_review", "contacts", "maps_launcher",
-           "calendar", "deeplink", "microphone", "maps", "media_session"]
+# No Package is on by default: an app names the ones it uses.
+default = []
+# `clipboard` and `url_launcher` are always built, since GPUI's clipboard and
+# `open_url` go through them. The names stay so that apps can still list them.
 url_launcher = []
 shared_preferences = []
 path_provider = []
