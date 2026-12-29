@@ -24,6 +24,10 @@ import android.widget.EditText;
 
 /** NativeActivity with a UI-thread InputConnection for multistage IMEs. */
 public class GpuiInputActivity extends NativeActivity {
+    // Kinds of nativeIme events, matched in text_input.rs.
+    private static final int IME_DONE = 5;
+    private static final int IME_ENTER = 6;
+
     private InputProxy input;
 
     /**
@@ -250,7 +254,7 @@ public class GpuiInputActivity extends NativeActivity {
                 depth = 1;
                 endEdit();
             }
-            nativeIme(session, 6, "\n", 0, 0);
+            nativeIme(session, IME_ENTER, "\n", 0, 0);
             depth = batched;
         }
 
@@ -371,7 +375,7 @@ public class GpuiInputActivity extends NativeActivity {
                     finishComposingText();
                     // A single-line field gets "Done" for Enter; a terminal needs the newline.
                     if (action == EditorInfo.IME_ACTION_DONE && !terminal) {
-                        nativeIme(session, 5, "", 0, 0);
+                        nativeIme(session, IME_DONE, "", 0, 0);
                     } else {
                         pressEnter();
                     }

@@ -2039,8 +2039,8 @@ static KEYBOARD_SHOWN: AtomicBool = AtomicBool::new(false);
 /// focused field are gone. The host-driven path keeps both, so it never calls this.
 fn reset_keyboard_state() {
     KEYBOARD_SHOWN.store(false, Ordering::Release);
-    *KEYBOARD_TRAITS.lock().expect("poisoned") = DEFAULT_KEYBOARD_TRAITS;
-    *FIELD_ACTION.lock().expect("poisoned") = gpui::TextInputAction::Unspecified;
+    *lock(&KEYBOARD_TRAITS) = DEFAULT_KEYBOARD_TRAITS;
+    *lock(&FIELD_ACTION) = gpui::TextInputAction::Unspecified;
     IME_PENDING.store(false, Ordering::Release);
 }
 
@@ -2076,8 +2076,8 @@ pub(crate) fn set_keyboard_traits(
 
 /// The traits to show: those asked for, completed by the focused field's action.
 fn effective_traits() -> KeyboardTraits {
-    let asked = *KEYBOARD_TRAITS.lock().expect("poisoned");
-    let configured = *FIELD_ACTION.lock().expect("poisoned");
+    let asked = *lock(&KEYBOARD_TRAITS);
+    let configured = *lock(&FIELD_ACTION);
     KeyboardTraits {
         action: crate::return_key_action(asked.action, configured),
         ..asked
@@ -2088,7 +2088,7 @@ fn effective_traits() -> KeyboardTraits {
 /// its key, unless no field is left (`focused` false): GPUI hides it next.
 pub(crate) fn set_field_action(action: gpui::TextInputAction, focused: bool) {
     let previous = effective_traits();
-    *FIELD_ACTION.lock().expect("poisoned") = action;
+    *lock(&FIELD_ACTION) = action;
     // Showing again restarts the input, which would drop a composition for nothing.
     if focused && previous != effective_traits() && KEYBOARD_SHOWN.load(Ordering::Acquire) {
         show_configured_keyboard_android();

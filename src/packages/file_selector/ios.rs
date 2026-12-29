@@ -222,9 +222,10 @@ fn private_import_directory() -> Result<std::path::PathBuf, String> {
                 expand_tilde: bool,
             ) -> *mut AnyObject;
         }
-        // NSCachesDirectory: outside backups, and purged by iOS only when space
-        // runs out and the app is not running, so a copy in use is safe.
-        let paths = NSSearchPathForDirectoriesInDomains(13, 1, true);
+        // Outside backups, and purged by iOS only when space runs out and the app
+        // is not running, so a copy in use is safe.
+        const NS_CACHES_DIRECTORY: u64 = 13;
+        let paths = NSSearchPathForDirectoriesInDomains(NS_CACHES_DIRECTORY, 1, true);
         if paths.is_null() {
             return Err("Caches directory unavailable".into());
         }
