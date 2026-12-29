@@ -62,7 +62,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `lifecycle`
 
 - Steps: note the values; press Add one; press Show keyboard, then Hide keyboard; press HOME and return; recreate the Activity (`am start -f 0x10008000` with the screen's link, or the developer option "Don't keep activities"); toggle the system dark theme; rotate.
-- See: `count` stays at its value through HOME and recreation; `entry point runs` grows by one at each recreation; `safe area` clears the status and navigation bars; `keyboard inset` (from GPUI's window insets) is above 0 with the keyboard up (336) and 0 after; `keyboard height` (`keyboard_height()`) matches the inset (336 on the emulator); `appearance` and the colours follow the theme; `window` swaps on rotation; `window active: true` after returning.
+- See: `count` stays at its value through HOME and recreation; `entry point runs` grows by one at each recreation; `safe area` clears the status and navigation bars; `keyboard inset` (from GPUI's window insets) is above 0 with the keyboard up (336) and 0 after; `keyboard height` (`keyboard_height()`) matches the inset (336 on the emulator); `font scale` follows the system setting while `count` stays (observed with `adb shell settings put system font_scale 2.0`; the example does not resize its text); `appearance` and the colours follow the theme; `window` swaps on rotation; `window active: true` after returning.
 - Cannot prove: state after the process is killed (the counter is in memory on purpose); an inset on a phone without a cutout.
 - Needs: none. The theme and rotation are phone settings, so they are by hand.
 
@@ -91,12 +91,12 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### Screen reader announcements
 
 - Steps, on `accessibility` with TalkBack on: Change live text, without touching the line; Announce.
-- See: does TalkBack read "live region: 1" after the first button? It should say "Announced by Pocket" after the second. Not observed yet.
+- See: does TalkBack read "live region: 1" after the first button? It should say "Announced by Pocket" after the second. On the emulator, without TalkBack: Announce raised an announcement event with that text, and the live text raised a text change from its node. What TalkBack says is not observed.
 
 ### `native-view`
 
 - Steps: Create view; rotate; Remove view; Create view; press Back; open the screen again.
-- See: `ok PlatformView(1)` and an empty space under the result line. The light grey rectangle shows and follows rotation (observed). Remove and Back take it away. A native view is not clipped by GPUI: in a scrolled list it covers what is above it.
+- See: `ok PlatformView(1)` and an empty space under the result line. The light grey rectangle shows and follows rotation (observed). Remove and Back take it away. A native view is clipped to what GPUI shows of its element: scrolled under the header, the camera preview, the video and a web page are cut there and hidden once out (observed). What GPUI draws over the element stays under the view.
 - Cannot prove: that a native view receives touches (use `webview`), or z-order with GPUI content.
 - Needs: the `native_views` meta-data, which the example sets. Without it, Create view answers an error that names it.
 

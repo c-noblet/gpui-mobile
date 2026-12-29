@@ -24,7 +24,7 @@ Seen on the Android 17 emulator (API 37, x86_64) on 2026-12-29 unless marked oth
 | `lib.rs` | `keyboard_height()` is fed on iOS only, 0 on Android. Fixed | 09 |
 | `GpuiInputActivity` | Once the window draws views, both system bars were painted black over GPUI. Fixed | 10 |
 | accessibility | A text change from or to an empty text aborted a debug build while TalkBack or `uiautomator` listened. Fixed in the vendored adapter | 13 |
-| native views | Not clipped by GPUI: a scrolled camera preview covers the header and the status bar. Open | 10 |
+| native views | Were not clipped by GPUI: a scrolled camera preview covered the header. Now clipped to the element's content mask (camera, video, web view seen on the emulator). GPUI content still cannot be drawn above a native view, and iOS does not clip | 10 |
 | scrolling | On the software emulator, frames take 98 ms with GPUI in a `SurfaceView` against 75 ms without. Not measured on a phone | 10 |
 | `notifications` | Without POST_NOTIFICATIONS, `show` answers `ok` and nothing appears. Fixed: it is an error; not run on a device | 12 |
 
