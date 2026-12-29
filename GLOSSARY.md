@@ -1,6 +1,6 @@
 # gpui-pocket
 
-The Android and iOS layer that lets GPUI apps run on a phone, and the components made for it. Both serve the owner's apps first.
+The Android and iOS layer that lets GPUI apps run on a phone, and the components made for it. The owner's apps prove both, and adapt to them.
 
 ## Language
 
@@ -25,7 +25,7 @@ An optional part of Pocket that gives access to one feature of the phone, such a
 _Avoid_: plugin, module
 
 **Component**:
-A visible element of Pocket UI. It is a Draft until it is Ready: usable by touch, by keyboard and by a screen reader, and used by an app on a real phone.
+A visible element of Pocket UI. It is a Draft until it is Ready: usable by touch, by keyboard and by a screen reader, proven in the gallery on a real phone.
 _Avoid_: widget
 
 **Main Line**:

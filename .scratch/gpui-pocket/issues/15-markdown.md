@@ -12,4 +12,4 @@
 - [ ] No gpui-kit code or dependency. The parser is an existing crate with an allowed licence
 - [ ] Untrusted text is safe: links limited to the allowed schemes, no HTML, no remote image without the app's consent, very long or deeply nested text does not block the app
 - [ ] TalkBack reads headings, lists and links as such
-- [ ] Ready once Cap shows a lesson with it on a phone
+- [ ] Ready once the gallery shows a real lesson with it on a phone

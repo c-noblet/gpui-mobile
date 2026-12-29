@@ -8,7 +8,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] It states: apps of the owner first, no promise of stability or support before 0.1, the conditions of 0.1, iOS experimental
+- [ ] It states: the owner's apps prove the project, no promise of stability or support before 0.1, the conditions of 0.1, iOS experimental
 - [ ] A table lists the Packages as Verified or Unverified, with the proof
 - [ ] `SECURITY.md` explains the private report
 - [ ] The Origin Watch is described: what to read, how to take a fix, how to credit it

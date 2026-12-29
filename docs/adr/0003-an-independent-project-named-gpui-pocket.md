@@ -11,12 +11,12 @@ ADR 0001 left open whether to stay close to the Origin Project or leave it. We l
 - **A close fork**: rejected, every clean-up would be weighed against a merge that may never happen.
 - **No more look at the Origin Project**: rejected, its open pull requests held fixes we lacked.
 - **Keeping the name**: rejected, `gpui-mobile` belongs to a better known project and is taken on crates.io.
-- **Users on an equal footing from the start**: rejected, one person cannot support others and finish the apps.
+- **Users on an equal footing from the start**: rejected, one person cannot support others while the project is still taking shape.
 
 ## Consequences
 
-- The Consumer Apps come first until version 0.1. Until then there is only the Main Line, issues and pull requests are closed, and nothing is published on crates.io. Security problems can be reported in private.
-- Version 0.1 comes when Cap, Pill, Caddie and jp-audio are released with the project, one month has passed with no breaking change and no blocking bug from it, the checks pass on Android 8, Android 11 and a recent version, one `gpui` version change has been carried through, and no Java of ours is left.
+- Pocket and Pocket UI are stabilised first, and the Consumer Apps adapt to them, rewritten if needed. Until version 0.1 there is only the Main Line, issues and pull requests are closed, and nothing is published on crates.io. Security problems can be reported in private.
+- Version 0.1 is a Git tag on both repositories. It comes when the examples pass on Android 8, Android 11 and a recent version (emulator), no Java of ours is left, and Cap, Pill, Caddie and jp-audio have really migrated and confirmed the API. The watch companion and Rika may add to that proof; they do not hold it back.
 - Taking a fix from the Origin Project costs more as the code moves away.
 - iOS is experimental: CI must compile it, nobody tests it on a device, and it gains nothing until an app needs it.
 - The licence becomes Apache-2.0 alone, one of the three the Origin Project offers, and the one `gpui` uses. Credits and modification notices stay.
