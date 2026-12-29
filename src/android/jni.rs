@@ -1623,6 +1623,7 @@ pub fn init_platform(app: &AndroidApp) -> &'static Arc<AndroidPlatform> {
         earlier.foreground_executor().wake_looper();
     }
     wait_for_earlier_main_threads();
+    reset_keyboard_state();
     platform
 }
 
@@ -2012,12 +2013,15 @@ fn set_system_bar_appearance(
 
 // ── software keyboard (IME) control ───────────────────────────────────────────
 
-/// The traits last asked for, applied whenever the keyboard opens.
-static KEYBOARD_TRAITS: std::sync::Mutex<KeyboardTraits> = std::sync::Mutex::new(KeyboardTraits {
+const DEFAULT_KEYBOARD_TRAITS: KeyboardTraits = KeyboardTraits {
     keyboard_type: crate::KeyboardType::Default,
     secure: false,
     action: gpui::TextInputAction::Unspecified,
-});
+};
+
+/// The traits last asked for, applied whenever the keyboard opens.
+static KEYBOARD_TRAITS: std::sync::Mutex<KeyboardTraits> =
+    std::sync::Mutex::new(DEFAULT_KEYBOARD_TRAITS);
 
 /// The action the focused field configures, see [`set_field_action`].
 static FIELD_ACTION: std::sync::Mutex<gpui::TextInputAction> =
@@ -2030,6 +2034,15 @@ static FIELD_ACTION: std::sync::Mutex<gpui::TextInputAction> =
 /// never asks for the keyboard again. Remembering the request lets a new Activity put
 /// the IME back; see [`restore_keyboard`].
 static KEYBOARD_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// Forget what the previous `android_main` asked of the keyboard: its GPUI `App` and
+/// focused field are gone. The host-driven path keeps both, so it never calls this.
+fn reset_keyboard_state() {
+    KEYBOARD_SHOWN.store(false, Ordering::Release);
+    *KEYBOARD_TRAITS.lock().expect("poisoned") = DEFAULT_KEYBOARD_TRAITS;
+    *FIELD_ACTION.lock().expect("poisoned") = gpui::TextInputAction::Unspecified;
+    IME_PENDING.store(false, Ordering::Release);
+}
 
 /// Re-request the keyboard on the current Activity if one was showing.
 ///
@@ -2367,6 +2380,22 @@ mod tests {
         // be a safe no-op and return false (don't quit).
         let result = poll_events(0);
         let _ = result;
+    }
+
+    #[test]
+    fn a_restart_forgets_the_keyboard_asked_for() {
+        KEYBOARD_SHOWN.store(true, Ordering::Release);
+        KEYBOARD_TRAITS.lock().expect("poisoned").secure = true;
+        *FIELD_ACTION.lock().expect("poisoned") = gpui::TextInputAction::Send;
+
+        reset_keyboard_state();
+
+        assert!(!KEYBOARD_SHOWN.load(Ordering::Acquire));
+        assert!(*KEYBOARD_TRAITS.lock().expect("poisoned") == DEFAULT_KEYBOARD_TRAITS);
+        assert_eq!(
+            *FIELD_ACTION.lock().expect("poisoned"),
+            gpui::TextInputAction::Unspecified
+        );
     }
 
     #[test]
