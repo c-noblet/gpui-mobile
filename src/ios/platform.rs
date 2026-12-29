@@ -40,6 +40,8 @@ pub(crate) struct IosPlatformState {
     quit_callback: Option<Box<dyn FnMut() -> bool>>,
     open_urls_callback: Option<Box<dyn FnMut(Vec<String>)>>,
     thermal_state_callback: Option<Box<dyn FnMut()>>,
+    /// GPUI's handle of the window it opened last; it has one at a time.
+    gpui_window: Option<AnyWindowHandle>,
 }
 
 impl Default for IosPlatform {
@@ -63,6 +65,7 @@ impl IosPlatform {
             quit_callback: None,
             open_urls_callback: None,
             thermal_state_callback: None,
+            gpui_window: None,
         }))
     }
 }
@@ -167,9 +170,7 @@ impl Platform for IosPlatform {
     }
 
     fn active_window(&self) -> Option<AnyWindowHandle> {
-        // iOS typically has one active window
-        // This would need to track the current key window
-        None
+        self.0.lock().gpui_window
     }
 
     fn open_window(
@@ -180,6 +181,7 @@ impl Platform for IosPlatform {
         let window = Box::new(IosWindow::new(handle, options)?);
         // Register the window with FFI layer so Objective-C can access it for rendering
         window.register_with_ffi();
+        self.0.lock().gpui_window = Some(handle);
         Ok(window)
     }
 

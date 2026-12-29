@@ -154,6 +154,8 @@ struct AndroidPlatformState {
 
     // ── windows / displays ────────────────────────────────────────────────────
     windows: WindowList,
+    /// GPUI's handle of the window it opened last; it has one at a time.
+    gpui_window: Option<AnyWindowHandle>,
     displays: DisplayList,
 
     // ── text ──────────────────────────────────────────────────────────────────
@@ -476,6 +478,7 @@ impl AndroidPlatform {
                 dispatcher,
                 gpu_context: Rc::new(RefCell::new(None)),
                 windows: WindowList::default(),
+                gpui_window: None,
                 displays,
                 text_system,
                 clipboard: AndroidClipboard::default(),
@@ -1215,16 +1218,13 @@ impl Platform for AndroidPlatform {
     }
 
     fn active_window(&self) -> Option<AnyWindowHandle> {
-        // Android does not have a window-stack concept — there is at most one
-        // active window (the primary window).  GPUI uses `AnyWindowHandle`
-        // which requires an entity id we don't have from the platform layer,
-        // so return `None` and let the GPUI app context track the active window.
-        None
+        let state = self.state.lock();
+        state.gpui_window.filter(|_| state.is_active)
     }
 
     fn open_window(
         &self,
-        _handle: AnyWindowHandle,
+        handle: AnyWindowHandle,
         _options: WindowParams,
     ) -> anyhow::Result<Box<dyn PlatformWindow>> {
         // On Android the native window is created by the system via
@@ -1245,6 +1245,7 @@ impl Platform for AndroidPlatform {
             .primary()
             .map(|d| Rc::new(d.clone()) as Rc<dyn PlatformDisplay>);
 
+        self.state.lock().gpui_window = Some(handle);
         Ok(Box::new(super::window::AndroidPlatformWindow::new(
             window, display,
         )))
