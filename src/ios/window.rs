@@ -1499,6 +1499,16 @@ impl PlatformWindow for IosWindow {
         *self.input_handler.borrow_mut() = Some(input_handler);
     }
 
+    // The keyboard can be dismissed while the field keeps focus, so no new
+    // `FocusGained` follows a second tap on it. Traits and secure entry stay.
+    fn show_soft_keyboard(&self) {
+        self.show_keyboard_as_configured();
+    }
+
+    fn hide_soft_keyboard(&self) {
+        self.hide_keyboard();
+    }
+
     #[expect(clippy::wildcard_enum_match_arm, reason = "baseline")]
     fn text_input_state_changed(&self, change: gpui::TextInputStateChange) {
         match change {
