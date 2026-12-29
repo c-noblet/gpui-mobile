@@ -13,6 +13,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
@@ -45,8 +46,22 @@ public class GpuiInputActivity extends NativeActivity {
             throw new IllegalStateException(error);
         }
         super.onCreate(state);
+        trackImeInset();
         AccessibilityManager manager = (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
         if (manager != null) manager.addAccessibilityStateChangeListener(a11yListener);
+    }
+
+    /**
+     * Tells Rust how much of the window the soft keyboard covers. The content rect does not
+     * change for it when the window is edge to edge. The insets are passed on untouched.
+     * Below API 30 the keyboard has no inset type of its own, and nothing is reported.
+     */
+    private void trackImeInset() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
+            nativeImeInset(insets.getInsets(WindowInsets.Type.ime()).bottom);
+            return view.onApplyWindowInsets(insets);
+        });
     }
 
     @Override protected void onDestroy() {
@@ -360,6 +375,8 @@ public class GpuiInputActivity extends NativeActivity {
     }
 
     private static native void nativeIme(long session, int kind, String text, int start, int end);
+
+    private static native void nativeImeInset(int bottom);
 
     private static native void nativeA11yClients(boolean connected);
 

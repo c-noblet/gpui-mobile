@@ -328,6 +328,9 @@ struct WindowState {
     /// and the bottom inset accounts for the navigation bar / gesture area.
     safe_area_insets: SafeAreaInsets,
 
+    /// What the soft keyboard covers from the bottom, in physical pixels.
+    ime_bottom: f32,
+
     /// Current appearance.
     appearance: WindowAppearance,
 
@@ -452,6 +455,7 @@ impl AndroidWindow {
             height,
             scale_factor,
             safe_area_insets: SafeAreaInsets::default(),
+            ime_bottom: 0.0,
             appearance: WindowAppearance::Light,
             is_active: true,
             transparent,
@@ -488,6 +492,7 @@ impl AndroidWindow {
             height,
             scale_factor,
             safe_area_insets: SafeAreaInsets::default(),
+            ime_bottom: 0.0,
             appearance: WindowAppearance::Light,
             is_active: false,
             transparent: false,
@@ -1115,10 +1120,40 @@ impl AndroidWindow {
             insets.left,
             insets.right,
         );
-        // Fire the callback outside the lock: it calls back into GPUI.
+        self.notify_insets(logical);
+    }
+
+    /// What the soft keyboard covers from the bottom of the window, in logical pixels.
+    pub(crate) fn ime_inset_logical(&self) -> f32 {
+        let state = self.state.lock();
+        let physical = SafeAreaInsets {
+            bottom: state.ime_bottom,
+            ..Default::default()
+        };
+        physical.to_logical(state.scale_factor).bottom
+    }
+
+    /// Store what the soft keyboard covers, in physical pixels, 0 while it is hidden.
+    /// A change fires the safe-area callback, with the safe area as it was.
+    pub(crate) fn update_ime_inset(&self, bottom: i32) {
+        let bottom = bottom.max(0) as f32;
+        let safe_area = {
+            let mut state = self.state.lock();
+            if bottom == state.ime_bottom {
+                return;
+            }
+            state.ime_bottom = bottom;
+            state.safe_area_insets.to_logical(state.scale_factor)
+        };
+        log::info!("ime inset updated: bottom={bottom:.0} (physical px)");
+        self.notify_insets(safe_area);
+    }
+
+    /// Fire the insets callback outside the lock: it calls back into GPUI.
+    fn notify_insets(&self, safe_area: SafeAreaInsets) {
         let cb = self.state.lock().safe_area_callback.take();
         if let Some(mut cb) = cb {
-            cb(logical);
+            cb(safe_area);
             let mut state = self.state.lock();
             if state.safe_area_callback.is_none() {
                 state.safe_area_callback = Some(cb);
@@ -1208,7 +1243,8 @@ impl AndroidWindow {
         self.state.lock().appearance_callback = Some(Box::new(cb));
     }
 
-    /// Register a callback invoked when the safe area changes.
+    /// Register a callback invoked when the safe area changes. It also runs, with
+    /// the safe area unchanged, when the soft keyboard's inset changes.
     pub fn on_safe_area_change<F>(&self, cb: F)
     where
         F: FnMut(SafeAreaInsets) + Send + 'static,
@@ -1320,9 +1356,14 @@ fn merge_safe_area(
     }
 }
 
-/// The safe area as GPUI's window insets.
-fn window_insets(safe_area: SafeAreaInsets) -> gpui::WindowInsets {
+/// The safe area and the keyboard's inset as GPUI's window insets. The keyboard may
+/// also be part of the safe area: `WindowInsets::effective` takes the larger.
+fn window_insets(safe_area: SafeAreaInsets, ime_bottom: f32) -> gpui::WindowInsets {
     gpui::WindowInsets {
+        ime: gpui::Edges {
+            bottom: gpui::px(ime_bottom),
+            ..Default::default()
+        },
         safe_area: gpui::Edges {
             top: gpui::px(safe_area.top),
             right: gpui::px(safe_area.right),
@@ -1931,7 +1972,10 @@ impl PlatformWindow for AndroidPlatformWindow {
     }
 
     fn insets(&self) -> gpui::WindowInsets {
-        window_insets(self.window.safe_area_insets_logical())
+        window_insets(
+            self.window.safe_area_insets_logical(),
+            self.window.ime_inset_logical(),
+        )
     }
 
     fn on_insets_changed(&self, callback: Box<dyn FnMut(gpui::WindowInsets)>) {
@@ -1939,9 +1983,14 @@ impl PlatformWindow for AndroidPlatformWindow {
         let send_callback: Box<dyn FnMut(gpui::WindowInsets) + Send> =
             unsafe { std::mem::transmute(callback) };
         let send_callback = Mutex::new(send_callback);
+        // Weak: the window owns this callback.
+        let window = Arc::downgrade(&self.window);
         self.window.on_safe_area_change(move |safe_area| {
+            let Some(window) = window.upgrade() else {
+                return;
+            };
             let mut cb = send_callback.lock();
-            cb(window_insets(safe_area));
+            cb(window_insets(safe_area, window.ime_inset_logical()));
         });
     }
 
@@ -2331,6 +2380,26 @@ mod tests {
         // A content rect larger than the window never yields a negative inset.
         let insets = merge_safe_area(1080, 2400, (0, 0, 2400, 2400), Some((0, 0, 0, 0)));
         assert_eq!(insets.right, 0.0);
+    }
+
+    #[test]
+    fn keyboard_is_reported_as_ime_and_leaves_the_safe_area_alone() {
+        let w = AndroidWindow::headless(1080, 2400, 2.0);
+        w.update_safe_area((0, 0, 1080, 2400), Some((0, 136, 0, 64)));
+        let seen = Arc::new(Mutex::new(0));
+        let seen_clone = Arc::clone(&seen);
+        w.on_safe_area_change(move |_| *seen_clone.lock() += 1);
+
+        w.update_ime_inset(880);
+        w.update_ime_inset(880);
+        let insets = window_insets(w.safe_area_insets_logical(), w.ime_inset_logical());
+        assert_eq!(insets.ime.bottom, gpui::px(440.0));
+        assert_eq!(insets.safe_area.bottom, gpui::px(32.0));
+        assert_eq!(*seen.lock(), 1);
+
+        w.update_ime_inset(0);
+        assert_eq!(w.ime_inset_logical(), 0.0);
+        assert_eq!(*seen.lock(), 2);
     }
 
     #[test]

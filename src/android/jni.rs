@@ -54,7 +54,7 @@ use std::{
     ffi::c_void,
     sync::{
         Arc, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicI32, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -92,6 +92,9 @@ static TERM_WINDOW_PENDING: AtomicBool = AtomicBool::new(false);
 static INIT_WINDOW_PENDING: AtomicBool = AtomicBool::new(false);
 static WINDOW_RESIZED_PENDING: AtomicBool = AtomicBool::new(false);
 static CONFIG_CHANGED_PENDING: AtomicBool = AtomicBool::new(false);
+/// What the soft keyboard covers, in physical pixels, until the window has taken it.
+static IME_BOTTOM: AtomicI32 = AtomicI32::new(0);
+static IME_PENDING: AtomicBool = AtomicBool::new(false);
 
 /// GPUI consumed the key-down of the Back press in flight, so its key-up is
 /// GPUI's too.
@@ -959,6 +962,8 @@ pub fn run_event_loop(app: &AndroidApp) {
             }
         }
 
+        apply_ime_inset();
+
         // 4. ConfigChanged
         if CONFIG_CHANGED_PENDING.swap(false, Ordering::Relaxed) {
             log::debug!("deferred: ConfigChanged");
@@ -1291,6 +1296,17 @@ fn refresh_safe_area(app: &AndroidApp, win: &super::window::AndroidWindow) {
         (cr.left, cr.top, cr.right, cr.bottom),
         query_system_bar_insets(),
     );
+}
+
+/// Hand a new keyboard inset to the window. The safe area is not read again: the
+/// keyboard must not move it.
+fn apply_ime_inset() {
+    let Some(win) = platform().and_then(|p| p.primary_window()) else {
+        return;
+    };
+    if IME_PENDING.swap(false, Ordering::AcqRel) {
+        win.update_ime_inset(IME_BOTTOM.load(Ordering::Acquire));
+    }
 }
 
 /// Pause all platform views when the app goes to background.
@@ -2140,6 +2156,22 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeA11yClient
     connected: u8,
 ) {
     super::a11y::clients_changed(connected != 0);
+}
+
+/// `GpuiInputActivity`'s window insets listener: how much of the window the soft
+/// keyboard covers, in physical pixels.
+///
+/// # Safety
+/// Called by JNI on the UI thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeImeInset(
+    _env: *mut c_void,
+    _class: *mut c_void,
+    bottom: i32,
+) {
+    IME_BOTTOM.store(bottom, Ordering::Release);
+    IME_PENDING.store(true, Ordering::Release);
+    super::frame_source::wake();
 }
 
 /// `GpuiInputActivity`'s layout listener on the accessibility host view: where
