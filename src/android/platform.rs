@@ -102,7 +102,7 @@ impl AndroidClipboard {
 /// Stubbed with an in-memory map; replace with a real JNI implementation.
 #[derive(Default)]
 pub struct AndroidCredentialStore {
-    store: std::collections::HashMap<(String, String), Vec<u8>>,
+    store: std::collections::BTreeMap<(String, String), Vec<u8>>,
 }
 
 impl AndroidCredentialStore {
@@ -128,6 +128,18 @@ impl AndroidCredentialStore {
         self.store
             .remove(&(service.to_string(), username.to_string()));
         Ok(())
+    }
+
+    /// The entry of `service`, for GPUI's `read_credentials`, which names no user.
+    fn read_service(&self, service: &str) -> Option<(String, Vec<u8>)> {
+        self.store
+            .iter()
+            .find(|((stored, _), _)| stored == service)
+            .map(|((_, username), password)| (username.clone(), password.clone()))
+    }
+
+    fn delete_service(&mut self, service: &str) {
+        self.store.retain(|(stored, _), _| stored != service);
     }
 }
 
@@ -1401,26 +1413,21 @@ impl Platform for AndroidPlatform {
         }
     }
 
+    // GPUI reads and deletes by URL alone, so a URL holds one credential: a write
+    // replaces the previous one whatever its username, as the macOS keychain does.
     fn write_credentials(&self, url: &str, username: &str, password: &[u8]) -> Task<Result<()>> {
-        let result = self.state.lock().credentials.write(url, username, password);
-        Task::ready(result)
+        let mut state = self.state.lock();
+        state.credentials.delete_service(url);
+        Task::ready(state.credentials.write(url, username, password))
     }
 
     fn read_credentials(&self, url: &str) -> Task<Result<Option<(String, Vec<u8>)>>> {
-        // The credential store is keyed by (service, username) but the
-        // Platform trait only provides `url`.  Use a fixed username for now.
-        let result = self
-            .state
-            .lock()
-            .credentials
-            .read(url, "default")
-            .map(|opt| opt.map(|pw| ("default".to_string(), pw)));
-        Task::ready(result)
+        Task::ready(Ok(self.state.lock().credentials.read_service(url)))
     }
 
     fn delete_credentials(&self, url: &str) -> Task<Result<()>> {
-        let result = self.state.lock().credentials.delete(url, "default");
-        Task::ready(result)
+        self.state.lock().credentials.delete_service(url);
+        Task::ready(Ok(()))
     }
 
     fn keyboard_layout(&self) -> Box<dyn PlatformKeyboardLayout> {
@@ -1780,6 +1787,21 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn gpui_reads_the_credential_last_written_for_a_url() {
+        let p = headless();
+        for (username, password) in [("alice", b"one"), ("bob", b"two")] {
+            futures::executor::block_on(Platform::write_credentials(&p, "svc", username, password))
+                .unwrap();
+        }
+        let read = futures::executor::block_on(Platform::read_credentials(&p, "svc")).unwrap();
+        assert_eq!(read, Some(("bob".to_string(), b"two".to_vec())));
+
+        futures::executor::block_on(Platform::delete_credentials(&p, "svc")).unwrap();
+        let deleted = futures::executor::block_on(Platform::read_credentials(&p, "svc")).unwrap();
+        assert_eq!(deleted, None);
     }
 
     // ── misc platform queries ─────────────────────────────────────────────────
