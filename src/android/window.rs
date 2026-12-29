@@ -565,7 +565,9 @@ impl AndroidWindow {
             let config = WgpuSurfaceConfig {
                 size: gpui::size(gpui::DevicePixels(width), gpui::DevicePixels(height)),
                 transparent,
-                preferred_present_mode: Some(wgpu::PresentMode::Mailbox),
+                // Keeps the mode chosen at creation: `replace_surface` does not check
+                // support, and a GL surface has no Mailbox.
+                preferred_present_mode: None,
             };
             let instance = state
                 .gpu_context
