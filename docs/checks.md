@@ -4,6 +4,19 @@ This is the "before and after" of the Kotlin conversion: run it on the commit be
 
 **The expected results below come from reading the code. None has been observed yet.** Correct this file on the first run, before converting anything.
 
+## Emulator
+
+`scripts/emulator.sh` runs a headless emulator as `emulator-5580`, one at a time, with 3 GB of RAM and no snapshot. `POCKET_SDK` (default `~/.cache/pocket-sdk`) is an SDK holding `emulator/` and x86_64 system images; the AVD is created there on first use.
+
+```bash
+scripts/emulator.sh start 37.2   # or 26; prints the serial once booted
+(cd example && ANDROID_ABI=x86_64 ./build.sh android --emulator)
+ANDROID_SERIAL=emulator-5580 scripts/phone-check.sh
+scripts/emulator.sh stop
+```
+
+Name the emulator in every `adb` call when phones are attached. Keep the SDK's own `platform-tools` out of the way: an `adb` of another version restarts the server every device hangs off, so make `$POCKET_SDK/platform-tools/adb` a link to the `adb` you use.
+
 ## Before you start
 
 - Install the example (`example/build.sh android`, or `adb install -r <apk>`). Its id is `io.github.c_noblet.gpui_pocket.example`.
@@ -45,7 +58,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 ### `lifecycle`
 
-- Steps: note the values; press Add one; press Show keyboard, then Hide keyboard; press HOME and return; recreate the Activity (`am start --activity-new-task --activity-clear-task` with the screen's link, or the developer option "Don't keep activities"); toggle the system dark theme; rotate.
+- Steps: note the values; press Add one; press Show keyboard, then Hide keyboard; press HOME and return; recreate the Activity (`am start -f 0x10008000` with the screen's link, or the developer option "Don't keep activities"); toggle the system dark theme; rotate.
 - See: `count` stays at its value through HOME and recreation; `entry point runs` grows by one at each recreation; `safe area` clears the status and navigation bars; `keyboard inset` is above 0 with the keyboard up and 0 after; `appearance` and the colours follow the theme; `window` swaps on rotation; `window active: true` after returning.
 - Cannot prove: state after the process is killed (the counter is in memory on purpose); an inset on a phone without a cutout.
 - Needs: none. The theme and rotation are phone settings, so they are by hand.
