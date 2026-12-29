@@ -1,10 +1,10 @@
 <!-- Modified by the shared fork (c-noblet/gpui-mobile). -->
 
-# GPUI Mobile
+# GPUI Pocket
 
 Mobile platform layer for [GPUI](https://github.com/zed-industries/zed) — run Rust UI apps natively on **iOS** and **Android**.
 
-[![Build & Test](https://github.com/itsbalamurali/gpui-mobile/actions/workflows/ci.yml/badge.svg)](https://github.com/itsbalamurali/gpui-mobile/actions/workflows/ci.yml)
+[![Build & Test](https://github.com/c-noblet/gpui-pocket/actions/workflows/ci.yml/badge.svg)](https://github.com/c-noblet/gpui-pocket/actions/workflows/ci.yml)
 
 ## Overview
 
@@ -19,7 +19,7 @@ Implements the `gpui::Platform` trait for mobile targets, following the same arc
 
 ## Custom Android hosts
 
-Custom Android hosts should extend `dev.gpui.mobile.GpuiInputActivity` instead of
+Custom Android hosts should extend `io.github.c_noblet.gpui_pocket.GpuiInputActivity` instead of
 `android.app.NativeActivity` to receive multistage IME composition through a
 native `InputConnection`. Include `GpuiInputActivity.java` and retain the usual
 `android.app.lib_name` metadata. For GPUI file prompts, also package
@@ -36,7 +36,7 @@ nothing to enable in Rust. The crate used is a patched copy of 0.7.5 in
 for example `div().id("pay").role(gpui::Role::Button).aria_label("Pay")`. The tree is built
 only while an accessibility client is connected, so it costs nothing otherwise.
 
-The activity must extend `dev.gpui.mobile.GpuiInputActivity` (see above). It provides
+The activity must extend `io.github.c_noblet.gpui_pocket.GpuiInputActivity` (see above). It provides
 `gpuiA11yHost()`, the view the adapter attaches to, and an `AccessibilityManager` state
 listener that tells Rust when a client connects or the last one leaves. A host that does not
 extend it needs the same two pieces; without them accessibility stays off and a warning is
@@ -44,11 +44,11 @@ logged.
 
 ## Android Java sources
 
-Several packages call into small Java helper classes in the `dev.gpui.mobile`
+Several packages call into small Java helper classes in the `io.github.c_noblet.gpui_pocket`
 package. They ship with the crate:
 
 - Each package keeps its own helpers in `src/packages/<name>/java/`, for
-  example `src/packages/clipboard/java/dev/gpui/mobile/GpuiClipboard.java`.
+  example `src/packages/clipboard/java/io/github/c_noblet/gpui_pocket/GpuiClipboard.java`.
 - Classes used by the core or by more than one package (`GpuiActivity`,
   `GpuiInputActivity`, `GpuiPathPicker`, `GpuiPickerActivity`,
   `GpuiPlatformView`) are in `src/android/java/`.
@@ -73,7 +73,7 @@ With the `clipboard` feature on, for example:
 android {
     sourceSets {
         getByName("main") {
-            java.directories.add("<path to gpui-mobile>/src/packages/clipboard/java")
+            java.directories.add("<path to gpui-pocket>/src/packages/clipboard/java")
         }
     }
 }
