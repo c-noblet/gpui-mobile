@@ -27,6 +27,8 @@
 25. `media_session`: `GpuiMediaSession` is gone and `androidx.media` is no longer needed. Declare `<receiver android:name="io.github.c_noblet.gpui_pocket.GpuiMediaReceiver" android:exported="false" />` for the notification buttons before Android 13. Calls without a session are errors.
 26. `camera`: `GpuiCamera` is gone. The camera is released when the app is paused; call `start_preview` to open it again. A recording is stopped then, and `stop_video_recording` returns it. `take_picture` needs a running preview and no recording, and answers that the preview is not ready just after `start_preview`. Pictures are in the app's cache. A setting on a released camera, a flash or a lock the camera does not have, and recording twice are errors. Lock errors also need the preview.
 27. `image_picker`: a picture from the camera now works on Android 8 and 9, and needs `<provider android:name="io.github.c_noblet.gpui_pocket.GpuiCaptureProvider" android:authorities="${applicationId}.gpui.capture" android:exported="false" android:grantUriPermissions="true" />` in the manifest, plus the Package's folder in `java` and `kotlin` source sets.
+28. `keyboard_height()` answers on Android too (it was always 0). Padding that adds it to `WindowInsets::ime` now counts the keyboard twice.
+29. `GpuiInputActivity` makes both system bars see-through: a theme's `statusBarColor` and `navigationBarColor` do not show over GPUI.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 

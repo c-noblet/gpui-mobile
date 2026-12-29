@@ -1178,6 +1178,7 @@ impl AndroidWindow {
             state.safe_area_insets.to_logical(state.scale_factor)
         };
         log::info!("ime inset updated: bottom={bottom:.0} (physical px)");
+        crate::set_keyboard_height(self.ime_inset_logical());
         self.notify_insets(safe_area);
     }
 
@@ -2450,6 +2451,7 @@ mod tests {
         w.update_ime_inset(880);
         w.update_ime_inset(880);
         let insets = window_insets(w.safe_area_insets_logical(), w.ime_inset_logical());
+        assert_eq!(crate::keyboard_height(), w.ime_inset_logical());
         assert_eq!(insets.ime.bottom, gpui::px(440.0));
         assert_eq!(insets.safe_area.bottom, gpui::px(32.0));
         assert_eq!(*seen.lock(), 1);
