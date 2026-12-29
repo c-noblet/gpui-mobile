@@ -17,5 +17,5 @@ Each app used to pin its own branch of the fork (`pill`, `learn-app`), so a fix 
 - A commit on `main` can break an app. That app stays on its locked commit until the problem is fixed, on `main` too.
 - `main` is never rebased or force-pushed: lock files point at its commits.
 - Android's Back is reported as `back`, and no longer as `escape` as in the origin project. A terminal needs a real Escape. Apps bind `back` themselves.
-- `main` no longer follows `itsbalamurali/gpui-mobile`. Whether to become independent or send the changes back is left open, so each fix stays in its own commit, free of app-specific code.
+- `main` no longer follows `itsbalamurali/gpui-mobile`. ADR 0003 settles what was left open here: the project is independent. Each fix still stays in its own commit, free of app-specific code.
 - The lint preset applied to the whole crate makes a later return to the origin project harder. This is accepted; the clean-up stays in commits of its own so that fixes can still be picked out.

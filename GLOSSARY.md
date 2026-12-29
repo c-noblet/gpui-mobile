@@ -1,28 +1,44 @@
-# gpui-mobile (shared fork)
+# gpui-pocket
 
-The fork of gpui-mobile that every Consumer App builds on. It holds the Android and iOS platform layer for GPUI, with the fixes those apps need.
+The Android and iOS layer that lets GPUI apps run on a phone, and the components made for it. Both serve the owner's apps first.
 
 ## Language
 
-**Shared Fork**:
-The repository `c-noblet/gpui-mobile`, common to all Consumer Apps and owned by none of them.
-_Avoid_: Pill fork, app fork
+**Pocket**:
+The system layer, `gpui-pocket`: what an app needs to run on a phone, with nothing to look at. Named `gpui-mobile` until the rename.
+_Avoid_: Shared Fork, the fork
+
+**Pocket UI**:
+The components built on Pocket, `gpui-pocket-ui`. It depends on Pocket, never the reverse.
+_Avoid_: kit, design system
 
 **Origin Project**:
-The project the Shared Fork was made from, `itsbalamurali/gpui-mobile`.
+The project Pocket was made from, `itsbalamurali/gpui-mobile`. Pocket is independent of it.
 _Avoid_: upstream (in Caddie it names a local checkout), parent
 
+**Origin Watch**:
+The monthly reading of the Origin Project's changes, to take useful fixes by hand and with credit.
+_Avoid_: sync, merge from upstream
+
+**Package**:
+An optional part of Pocket that gives access to one feature of the phone, such as the camera or the clipboard. It is Verified when an app or the example proved it on a real phone, else Unverified.
+_Avoid_: plugin, module
+
+**Component**:
+A visible element of Pocket UI. It is a Draft until it is Ready: usable by touch, by keyboard and by a screen reader, and used by an app on a real phone.
+_Avoid_: widget
+
 **Main Line**:
-The only long-lived line of the Shared Fork. It carries every fix, whichever app asked for it.
+The only long-lived line of Pocket, and of Pocket UI. It carries every fix, whichever app asked for it.
 _Avoid_: app branch, integration branch
 
 **Consumer App**:
-An application that depends on the Shared Fork: Pill, Cap (learn-app), Caddie, jp-audio, Papagei, Archipel, and later Rika and the watch companion.
+An application that depends on Pocket: Pill, Cap (learn-app), Caddie, jp-audio, Papagei, Archipel, and later Rika and the watch companion.
 _Avoid_: client, downstream
 
-**Fork Update**:
+**Pocket Update**:
 The deliberate move of one Consumer App to the newest commit of the Main Line, kept only when that app still passes its checks and builds for Android.
-_Avoid_: sync, bump
+_Avoid_: Fork Update, sync, bump
 
 **Back**:
 The Android system gesture or button that leaves the current screen. It is a key of its own.
