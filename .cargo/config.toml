@@ -1,4 +1,5 @@
-# Cargo configuration for gpui-mobile
+# Modified by gpui-pocket (c-noblet/gpui-pocket).
+# Cargo configuration for gpui-pocket
 #
 # This file configures cross-compilation for Android targets.
 # The RUST_FONTCONFIG_DLOPEN=on env var prevents yeslogic-fontconfig-sys

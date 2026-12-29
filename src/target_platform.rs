@@ -94,7 +94,7 @@ impl std::fmt::Display for TargetPlatform {
 /// # Examples
 ///
 /// ```rust
-/// use gpui_mobile::target_platform;
+/// use gpui_pocket::target_platform;
 ///
 /// let platform = target_platform();
 /// if platform.is_mobile() {
@@ -141,7 +141,7 @@ pub fn target_platform() -> TargetPlatform {
     )))]
     {
         panic!(
-            "gpui_mobile::target_platform() does not support this target. \
+            "gpui_pocket::target_platform() does not support this target. \
              Add a new TargetPlatform variant for your platform."
         )
     }

@@ -1,5 +1,5 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
-//! GPUI Mobile Platform Support
+//! GPUI Pocket Platform Support
 //!
 //! This crate provides mobile platform support for GPUI, enabling GPUI applications
 //! to run on iOS and Android devices with native performance.
@@ -51,7 +51,7 @@
 //! ```rust,no_run
 //! # #[cfg(target_os = "ios")]
 //! # {
-//! use gpui_mobile::current_platform;
+//! use gpui_pocket::current_platform;
 //! let platform = current_platform(false);
 //! // Hand `platform` to GPUI's Application initialiser.
 //! # }
@@ -62,7 +62,7 @@
 //! ```rust,no_run
 //! # #[cfg(target_os = "android")]
 //! # {
-//! use gpui_mobile::current_platform;
+//! use gpui_pocket::current_platform;
 //! let platform = current_platform(false);
 //! # }
 //! ```
@@ -554,7 +554,7 @@ pub use target_platform::{DEFAULT_PLATFORM, TargetPlatform, target_platform};
 )]
 pub fn current_platform(_headless: bool) -> ! {
     panic!(
-        "gpui-mobile: `current_platform` is only available when compiled for \
+        "gpui-pocket: `current_platform` is only available when compiled for \
          `target_os = \"ios\"` or `target_os = \"android\"`."
     );
 }
