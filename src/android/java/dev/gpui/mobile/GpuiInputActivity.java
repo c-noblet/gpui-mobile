@@ -152,6 +152,7 @@ public class GpuiInputActivity extends NativeActivity {
             }
             input.setInputType(type);
             input.setImeOptions(options);
+            input.setFocusableInTouchMode(true);
             input.requestFocus();
             InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             // A proxy added and focused in this same pass has not been laid out, and the IME
@@ -175,6 +176,10 @@ public class GpuiInputActivity extends NativeActivity {
             input.reset(session);
             InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+            // Up to Android 8.1, clearFocus() hands focus to the first focusable view, the proxy
+            // itself, and a focused editor gets its keyboard back when the window is re-entered.
+            // setFocusable(false) alone keeps the focus of a proxy that is not laid out yet.
+            input.setFocusable(false);
             input.clearFocus();
         });
     }
