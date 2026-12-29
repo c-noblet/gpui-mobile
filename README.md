@@ -39,7 +39,7 @@ The example app has not been launched since it was rewritten.
 gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", branch = "main", features = ["camera"] }
 ```
 
-`Cargo.lock` pins the commit, and `main` is never rewritten. You need Rust 1.100 or later. No Package is on by default. An Android app also compiles some Java sources from the checkout: see [docs/android.md](docs/android.md).
+`Cargo.lock` pins the commit, and `main` is never rewritten. You need Rust 1.100 or later. No Package is on by default. An Android app also compiles some Kotlin and Java sources from the checkout: see [docs/android.md](docs/android.md).
 
 Coming from gpui-mobile: [docs/migrating-from-gpui-mobile.md](docs/migrating-from-gpui-mobile.md).
 

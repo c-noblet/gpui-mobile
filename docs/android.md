@@ -1,12 +1,46 @@
 # Android
 
+## What an app's build needs
+
+The classes Android requires ship as sources with the crate, in Kotlin and Java, and the
+app compiles them from the checkout cargo uses (`cargo metadata` gives its path), so that
+they match the native library. The app needs:
+
+- **Kotlin.** AGP 9 compiles it itself; pin its version with
+  `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")`, the one the example is
+  built with. On AGP 8, apply `org.jetbrains.kotlin.android` (not tried here).
+- **`minSdk` 26** or later.
+- **JVM 17**: `sourceCompatibility` and `targetCompatibility` at `JavaVersion.VERSION_17`.
+  Kotlin follows them.
+- **R8 rules**, when a build is minified, since manifests, JNI and Rust name these classes
+  and their members as strings:
+
+```proguard
+-keep class io.github.c_noblet.gpui_pocket.** { *; }
+```
+
+- **The source folders**, each in both source sets:
+
+```kotlin
+android {
+    sourceSets {
+        getByName("main") {
+            for (folder in listOf("android/java", "packages/clipboard/java")) {
+                java.directories.add("<gpui-pocket checkout>/src/$folder")
+                kotlin.directories.add("<gpui-pocket checkout>/src/$folder")
+            }
+        }
+    }
+}
+```
+
 ## Custom Android hosts
 
 Custom Android hosts should extend `io.github.c_noblet.gpui_pocket.GpuiInputActivity` instead of
 `android.app.NativeActivity` to receive multistage IME composition through a
-native `InputConnection`. Include `GpuiInputActivity.java` and retain the usual
-`android.app.lib_name` metadata. For GPUI file prompts, also package
-`GpuiPathPicker.java` and register its non-exported Activity as shown in the
+native `InputConnection`. Include `src/android/java` (see above) and retain the usual
+`android.app.lib_name` metadata. For GPUI file prompts, also register the non-exported
+`GpuiPathPicker` Activity as shown in the
 example manifest. The picker imports documents into app cache before returning
 filesystem paths; it does not require broad storage permissions.
 
@@ -33,44 +67,28 @@ listener that tells Rust when a client connects or the last one leaves. A host t
 extend it needs the same two pieces; without them accessibility stays off and a warning is
 logged.
 
-## Android Java sources
+## Source folders
 
-Several packages call into small Java helper classes in the `io.github.c_noblet.gpui_pocket`
-package. They ship with the crate:
+All classes are in the `io.github.c_noblet.gpui_pocket` package, under a folder named
+`java` whatever their language.
 
-- Each package keeps its own helpers in `src/packages/<name>/java/`, for
-  example `src/packages/clipboard/java/io/github/c_noblet/gpui_pocket/GpuiClipboard.java`.
-- Classes used by the core or by more than one package (`GpuiActivity`,
-  `GpuiInputActivity`, `GpuiPathPicker`, `GpuiPickerActivity`,
-  `GpuiPlatformView`) are in `src/android/java/`.
+- `src/android/java/` holds the Kotlin classes of the core (`GpuiActivity`,
+  `GpuiInputActivity`, `GpuiPathPicker`, `GpuiPickerActivity`) and `GpuiPlatformView`,
+  still in Java.
+- Each package keeps its own helpers, in Java, in `src/packages/<name>/java/`. An app adds
+  the folder of each package it enables.
 
-An app adds the `java` folder of each package it enables to its Gradle source
-set.
+Every app adds `src/android/java` if its activity is `GpuiActivity` or `GpuiInputActivity`.
+The packages `file_selector` and `image_picker` need it too (for `GpuiPickerActivity`), and
+so do `camera`, `video_player`, `webview` and `maps` (their views are created by
+`GpuiPlatformView`).
 
-It also adds `src/android/java` when it uses the shared classes. These
-packages need it: `file_selector` and `image_picker` (for
-`GpuiPickerActivity`), and `camera`, `video_player`, `webview` and `maps`
-(their views are created by `GpuiPlatformView`). So does any app that uses
-`GpuiActivity` as its activity.
+`src/android/java` compiles on its own. `GpuiPlatformView` finds `GpuiVideoPlayer` and
+`GpuiCamera` by name at runtime, so their folders are needed only when the app uses those
+packages.
 
-`src/android/java` compiles on its own. It finds `GpuiMediaSession`,
-`GpuiVideoPlayer` and `GpuiCamera` by name at runtime, so the `media_session`,
-`video_player` and `camera` folders are needed only when the app uses that
-package.
-
-Every app also adds `src/packages/clipboard/java`, since the clipboard is always built. Without it, copy and paste only work inside the app.
-
-For example:
-
-```kotlin
-android {
-    sourceSets {
-        getByName("main") {
-            java.directories.add("<path to gpui-pocket>/src/packages/clipboard/java")
-        }
-    }
-}
-```
+Every app also adds `src/packages/clipboard/java`, since the clipboard is always built.
+Without it, copy and paste only work inside the app.
 
 ## Run the example
 
