@@ -1,72 +1,54 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 
-use crate::android::jni::{self as jni_helpers, JniExt};
-use jni::objects::JValue;
+//! Play Store pages. There is no in-app sheet: it would need Play's own library.
 
-const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiInAppReview";
+use crate::android::java::{self, JavaResult, start_activity, view_intent};
+use jni::Env;
+use jni::objects::{JObject, JValue};
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn is_available() -> Result<bool, String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("isAvailable"),
-                jni::jni_sig!("(Landroid/app/Activity;)Z"),
-                &[JValue::Object(&activity)],
-            )
-            .and_then(|v| v.z())
-            .e()?;
+const PLAY_STORE: &str = "com.android.vending";
 
-        Ok(result)
+pub(super) fn is_available() -> Result<bool, String> {
+    java::call(|env, activity| {
+        let manager = java::package_manager(env, activity)?;
+        let name = env.new_string(PLAY_STORE)?;
+        let info = env.call_method(
+            &manager,
+            jni::jni_str!("getPackageInfo"),
+            jni::jni_sig!("(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;"),
+            &[JValue::Object(&name), JValue::Int(0)],
+        );
+        // `NameNotFoundException`: not installed.
+        let installed = info.is_ok();
+        env.exception_clear();
+        Ok(installed)
     })
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn request_review() -> Result<(), String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        let success = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("requestReview"),
-                jni::jni_sig!("(Landroid/app/Activity;)Z"),
-                &[JValue::Object(&activity)],
-            )
-            .and_then(|v| v.z())
-            .e()?;
+/// The store's app, or its web page without it.
+fn open(env: &mut Env<'_>, activity: &JObject<'_>, app_id: &str) -> JavaResult<bool> {
+    let store = view_intent(env, &format!("market://details?id={app_id}"))?;
+    if start_activity(env, activity, &store) {
+        return Ok(true);
+    }
+    let page = format!("https://play.google.com/store/apps/details?id={app_id}");
+    let web = view_intent(env, &page)?;
+    Ok(start_activity(env, activity, &web))
+}
 
-        if success {
-            Ok(())
-        } else {
-            Err("Failed to launch review flow".into())
+pub(super) fn request_review() -> Result<(), String> {
+    java::call(|env, activity| {
+        let app_id = java::package_name(env, activity)?;
+        match open(env, activity, &app_id)? {
+            true => Ok(()),
+            false => Err("Failed to launch review flow".into()),
         }
     })
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn open_store_listing(app_id: &str) -> Result<(), String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        let j_app_id = env.new_string(app_id).e()?;
-        let success = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("openStoreListing"),
-                jni::jni_sig!("(Landroid/app/Activity;Ljava/lang/String;)Z"),
-                &[JValue::Object(&activity), JValue::Object(&j_app_id)],
-            )
-            .and_then(|v| v.z())
-            .e()?;
-
-        if success {
-            Ok(())
-        } else {
-            Err("Failed to open store listing".into())
-        }
+pub(super) fn open_store_listing(app_id: &str) -> Result<(), String> {
+    java::call(|env, activity| match open(env, activity, app_id)? {
+        true => Ok(()),
+        false => Err("Failed to open store listing".into()),
     })
 }
