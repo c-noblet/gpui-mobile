@@ -171,7 +171,7 @@ fn leave_activity() {
 
 use android_activity::{AndroidApp, MainEvent, PollEvent};
 
-use super::keyboard::{KeyboardTraits, android_keyboard_request};
+use super::keyboard::{KeyboardTraits, editor_settings};
 use super::platform::{AndroidPlatform, SharedPlatform};
 
 use jni::JavaVM;
@@ -2172,18 +2172,18 @@ pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
 #[expect(clippy::cast_possible_wrap, reason = "baseline")]
 pub(crate) fn show_configured_keyboard_android() {
     KEYBOARD_SHOWN.store(true, Ordering::Release);
-    let request = android_keyboard_request(effective_traits());
+    let settings = editor_settings(effective_traits());
     let session = super::text_input::new_session();
     if let Err(error) = with_env(|env| {
         let activity = activity(env)?;
         env.call_method(
             &activity,
             jni::jni_str!("gpuiShowKeyboard"),
-            jni::jni_sig!("(IZIJ)V"),
+            jni::jni_sig!("(IIZJ)V"),
             &[
-                JValue::Int(request.kind),
-                JValue::Bool(request.secure),
-                JValue::Int(request.action),
+                JValue::Int(settings.input_type),
+                JValue::Int(settings.ime_options),
+                JValue::Bool(settings.no_autofill),
                 JValue::Long(session as i64),
             ],
         )
@@ -2236,34 +2236,6 @@ pub(super) fn reset_keyboard_composition() {
         );
         env.exception_clear();
         result.map_err(|e| e.to_string())?;
-        Ok(())
-    });
-}
-
-/// Receive Java InputConnection updates without touching GPUI on the UI thread.
-///
-/// # Safety
-/// Called by JNI with a valid Java string and JNI call frame.
-#[unsafe(no_mangle)]
-#[expect(clippy::cast_sign_loss, reason = "baseline")]
-pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeIme(
-    _env: *mut c_void,
-    _class: *mut c_void,
-    session: i64,
-    kind: i32,
-    text: *mut c_void,
-    start: i32,
-    end: i32,
-) {
-    let _ = with_env(|env| {
-        let text = unsafe { JObject::from_raw(env, text as jni::sys::jobject) };
-        super::text_input::enqueue(super::text_input::ImeEvent {
-            session: session as u64,
-            kind,
-            text: get_string(env, &text),
-            start: start.max(0) as usize,
-            end: end.max(0) as usize,
-        });
         Ok(())
     });
 }

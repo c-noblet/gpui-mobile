@@ -6,7 +6,6 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
-import android.text.InputType;
 import android.text.Selection;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
@@ -23,12 +22,10 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.window.OnBackInvokedDispatcher;
 
+import java.util.function.BooleanSupplier;
+
 /** NativeActivity with a UI-thread InputConnection for multistage IMEs. */
 public class GpuiInputActivity extends NativeActivity {
-    // Kinds of nativeIme events, matched in text_input.rs.
-    private static final int IME_DONE = 5;
-    private static final int IME_ENTER = 6;
-
     private InputProxy input;
 
     /**
@@ -148,7 +145,7 @@ public class GpuiInputActivity extends NativeActivity {
         nativeA11yHostOffset(a11yHostX, a11yHostY);
     }
 
-    public void gpuiShowKeyboard(int keyboardType, boolean secure, int action, long session) {
+    public void gpuiShowKeyboard(int inputType, int imeOptions, boolean noAutofill, long session) {
         runOnUiThread(() -> {
             if (input == null) {
                 input = new InputProxy();
@@ -157,43 +154,10 @@ public class GpuiInputActivity extends NativeActivity {
                 addContentView(input, new ViewGroup.LayoutParams(1, 1));
             }
             input.reset(session);
-            int type = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
-            switch (keyboardType) {
-                case 1: type = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; break;
-                case 2: type = InputType.TYPE_CLASS_PHONE; break;
-                case 3: type = InputType.TYPE_CLASS_NUMBER; break;
-                case 4: type = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI; break;
-                case 5: type = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL; break;
-                // Terminal: what Termux asks for to turn autocorrect off.
-                case 6: type = InputType.TYPE_CLASS_TEXT
-                        | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                        | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; break;
-            }
-            input.terminal = keyboardType == 6;
-            int options = EditorInfo.IME_FLAG_NO_EXTRACT_UI;
-            if (action != 0) {
-                type &= ~InputType.TYPE_TEXT_FLAG_MULTI_LINE;
-                options |= action;
-            }
-            if (secure) {
-                boolean number = (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER;
-                type = number
-                        ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                        : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
-                                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
-                options |= EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
-            }
-            if (input.terminal) {
-                options |= EditorInfo.IME_FLAG_NO_ENTER_ACTION;
-            }
-            // A password variation, the terminal's included, must not make a password manager
-            // offer to save the input.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                input.setImportantForAutofill(secure || input.terminal
-                        ? View.IMPORTANT_FOR_AUTOFILL_NO : View.IMPORTANT_FOR_AUTOFILL_AUTO);
-            }
-            input.setInputType(type);
-            input.setImeOptions(options);
+            input.setImportantForAutofill(noAutofill
+                    ? View.IMPORTANT_FOR_AUTOFILL_NO : View.IMPORTANT_FOR_AUTOFILL_AUTO);
+            input.setInputType(inputType);
+            input.setImeOptions(imeOptions);
             input.setFocusableInTouchMode(true);
             input.requestFocus();
             InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
@@ -234,181 +198,152 @@ public class GpuiInputActivity extends NativeActivity {
         });
     }
 
+    /** The editor the input method types into. What each call means is decided in ime.rs. */
     private final class InputProxy extends EditText {
-        private long session;
-        private int depth;
-        private boolean marked;
-        private boolean terminal;
-
         InputProxy() {
             super(GpuiInputActivity.this);
             addTextChangedListener(new TextWatcher() {
                 public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
                 public void onTextChanged(CharSequence s, int start, int before, int count) {}
                 public void afterTextChanged(Editable text) {
-                    // Hardware keyboards edit the widget directly, outside its
-                    // InputConnection. IME mutations are batched by depth below.
-                    if (depth == 0) { depth++; endEdit(); }
+                    if (nativeTextChanged()) flush();
                 }
             });
         }
 
         @Override public boolean onKeyDown(int code, KeyEvent event) {
-            if (code == KeyEvent.KEYCODE_DEL && getText().length() == 0 && !marked) {
-                nativeIme(session, 3, "", 1, 0);
-                return true;
-            }
-            return super.onKeyDown(code, event);
+            return nativeKeyDown(code, getText().length() == 0) || super.onKeyDown(code, event);
         }
 
-        void reset(long nextSession) {
-            depth++;
+        void reset(long session) {
+            nativeReset(session);
             getText().clear();
-            marked = false;
-            session = nextSession;
-            depth = 0;
         }
 
-        /** Sends Enter to Rust, which types the line break itself if nothing takes the key. */
-        private void pressEnter() {
-            // Text typed earlier in an open batch edit must reach Rust before the key.
-            int batched = depth;
-            if (batched > 0) {
-                depth = 1;
-                endEdit();
-            }
-            nativeIme(session, IME_ENTER, "\n", 0, 0);
-            depth = batched;
-        }
-
-        private void endEdit() {
-            if (--depth != 0) return;
+        private void flush() {
             Editable text = getText();
-            boolean composing = BaseInputConnection.getComposingSpanStart(text) >= 0;
-            if (composing || marked || text.length() > 0) {
-                nativeIme(session, composing ? 0 : 1, text.toString(),
-                        Math.max(0, Selection.getSelectionStart(text)),
-                        Math.max(0, Selection.getSelectionEnd(text)));
-                marked = composing;
-                if (!composing) {
-                    depth++;
-                    text.clear();
-                    depth--;
-                }
+            if (nativeEndEdit(text.toString(),
+                    BaseInputConnection.getComposingSpanStart(text) >= 0,
+                    Selection.getSelectionStart(text), Selection.getSelectionEnd(text))) {
+                text.clear();
             }
+        }
+
+        private void pressEnter() {
+            Editable text = getText();
+            if (nativeEnter(text.toString(),
+                    BaseInputConnection.getComposingSpanStart(text) >= 0,
+                    Selection.getSelectionStart(text), Selection.getSelectionEnd(text))) {
+                text.clear();
+            }
+        }
+
+        private boolean edit(long session, BooleanSupplier change) {
+            if (!nativeBeginEdit(session)) return false;
+            try { return change.getAsBoolean(); }
+            finally { flush(); }
         }
 
         @Override public InputConnection onCreateInputConnection(EditorInfo info) {
             InputConnection connection = super.onCreateInputConnection(info);
             if (connection == null) return null;
-            final long connectionSession = session;
+            final long session = nativeSession();
             return new InputConnectionWrapper(connection, false) {
                 @Override public boolean beginBatchEdit() {
-                    if (connectionSession != session) return false;
-                    depth++;
-                    return super.beginBatchEdit();
+                    return nativeBeginEdit(session) && super.beginBatchEdit();
                 }
                 @Override public boolean endBatchEdit() {
-                    if (connectionSession != session) return false;
+                    if (!nativeLive(session)) return false;
                     boolean result = super.endBatchEdit();
-                    if (depth > 0) endEdit();
+                    flush();
                     return result;
                 }
                 @Override public boolean setComposingText(CharSequence text, int cursor) {
-                    if (connectionSession != session) return false;
-                    depth++;
-                    try { return super.setComposingText(text, cursor); }
-                    finally { endEdit(); }
+                    return edit(session, () -> super.setComposingText(text, cursor));
                 }
                 @Override public boolean setComposingRegion(int start, int end) {
-                    if (connectionSession != session) return false;
-                    depth++;
-                    try { return super.setComposingRegion(start, end); }
-                    finally { endEdit(); }
+                    return edit(session, () -> super.setComposingRegion(start, end));
                 }
                 @Override public boolean finishComposingText() {
-                    if (connectionSession != session) return false;
-                    depth++;
-                    try { return super.finishComposingText(); }
-                    finally { endEdit(); }
+                    return edit(session, () -> super.finishComposingText());
                 }
                 @Override public boolean commitText(CharSequence text, int cursor) {
-                    if (connectionSession != session) return false;
-                    // Keyboards commit Enter as a line break. One that replaces a
-                    // composition is left to the editor.
-                    if ("\n".contentEquals(text)
-                            && BaseInputConnection.getComposingSpanStart(getText()) < 0) {
+                    if (nativeCommitIsEnter(session, text.toString(),
+                            BaseInputConnection.getComposingSpanStart(getText()) >= 0)) {
                         pressEnter();
                         return true;
                     }
-                    depth++;
-                    try { return super.commitText(text, cursor); }
-                    finally { endEdit(); }
+                    return edit(session, () -> super.commitText(text, cursor));
                 }
                 @Override public boolean setSelection(int start, int end) {
-                    if (connectionSession != session) return false;
-                    depth++;
-                    try { return super.setSelection(start, end); }
-                    finally { endEdit(); }
+                    return edit(session, () -> super.setSelection(start, end));
                 }
                 @Override public boolean deleteSurroundingText(int before, int after) {
-                    if (connectionSession != session) return false;
-                    if (getText().length() == 0 && !marked) {
-                        nativeIme(session, 2, "", before, after);
-                        return true;
-                    }
-                    depth++;
-                    try { return super.deleteSurroundingText(before, after); }
-                    finally { endEdit(); }
+                    return nativeDeleteOutside(session, getText().length() == 0, before, after, false)
+                            || edit(session, () -> super.deleteSurroundingText(before, after));
                 }
                 @Override public boolean deleteSurroundingTextInCodePoints(int before, int after) {
-                    if (connectionSession != session) return false;
-                    if (getText().length() == 0 && !marked) {
-                        nativeIme(session, 3, "", before, after);
-                        return true;
-                    }
-                    depth++;
-                    try { return super.deleteSurroundingTextInCodePoints(before, after); }
-                    finally { endEdit(); }
+                    return nativeDeleteOutside(session, getText().length() == 0, before, after, true)
+                            || edit(session,
+                                    () -> super.deleteSurroundingTextInCodePoints(before, after));
+                }
+                private boolean typeLineBreak() {
+                    return super.commitText("\n", 1);
                 }
                 @Override public boolean sendKeyEvent(KeyEvent event) {
-                    if (connectionSession != session) return false;
-                    if (event.getKeyCode() == KeyEvent.KEYCODE_DEL) {
-                        if (event.getAction() == KeyEvent.ACTION_DOWN) deleteSurroundingText(1, 0);
-                        return true;
-                    }
-                    if (event.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
-                        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    // The numbers are ime.rs's KeyPlan.
+                    switch (nativeKeyPlan(session, event.getKeyCode(), event.getAction(),
+                            event.isShiftPressed())) {
+                        case 1: return super.sendKeyEvent(event);
+                        case 2: return true;
+                        case 3:
+                            deleteSurroundingText(1, 0);
+                            return true;
+                        case 4:
                             finishComposingText();
-                            if (event.isShiftPressed()) {
-                                // A bare enter press would lose Shift and could submit.
-                                depth++;
-                                try { super.commitText("\n", 1); }
-                                finally { endEdit(); }
-                            } else {
-                                pressEnter();
-                            }
-                        }
-                        return true;
+                            pressEnter();
+                            return true;
+                        case 5:
+                            finishComposingText();
+                            edit(session, this::typeLineBreak);
+                            return true;
+                        default: return false;
                     }
-                    return super.sendKeyEvent(event);
                 }
                 @Override public boolean performEditorAction(int action) {
-                    if (connectionSession != session) return false;
+                    if (!nativeLive(session)) return false;
                     finishComposingText();
-                    // A single-line field gets "Done" for Enter; a terminal needs the newline.
-                    if (action == EditorInfo.IME_ACTION_DONE && !terminal) {
-                        nativeIme(session, IME_DONE, "", 0, 0);
-                    } else {
-                        pressEnter();
-                    }
+                    if (nativeEditorAction(action, getImeOptions())) pressEnter();
                     return true;
                 }
             };
         }
     }
 
-    private static native void nativeIme(long session, int kind, String text, int start, int end);
+    private native void nativeReset(long session);
+
+    private native long nativeSession();
+
+    private native boolean nativeLive(long session);
+
+    private native boolean nativeBeginEdit(long session);
+
+    private native boolean nativeTextChanged();
+
+    private native boolean nativeEndEdit(String text, boolean composing, int start, int end);
+
+    private native boolean nativeEnter(String text, boolean composing, int start, int end);
+
+    private native boolean nativeCommitIsEnter(long session, String text, boolean composing);
+
+    private native boolean nativeDeleteOutside(
+            long session, boolean empty, int before, int after, boolean codePoints);
+
+    private native boolean nativeKeyDown(int code, boolean empty);
+
+    private native int nativeKeyPlan(long session, int code, int action, boolean shift);
+
+    private native boolean nativeEditorAction(int action, int options);
 
     private static native void nativeImeInset(int bottom);
 

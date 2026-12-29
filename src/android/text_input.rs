@@ -1,6 +1,7 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 //! UI-thread IME events are queued, then applied on GPUI's native thread.
 
+use super::ime::{COMMIT, COMPOSE, DELETE_CODE_POINTS, DELETE_UTF16, DONE, ENTER, ImeEvent};
 use super::keyboard::{
     backspace_keystroke, backspaces_without_text, deletion_range, press_done, press_enter,
 };
@@ -13,21 +14,9 @@ use std::{
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
-// Event kinds `GpuiInputActivity` sends besides composing, committing and deleting.
-const IME_DONE: i32 = 5;
-const IME_ENTER: i32 = 6;
-
 static SESSION: AtomicU64 = AtomicU64::new(0);
 static COMPOSING: AtomicBool = AtomicBool::new(false);
 static EVENTS: Mutex<VecDeque<ImeEvent>> = Mutex::new(VecDeque::new());
-
-pub(super) struct ImeEvent {
-    pub session: u64,
-    pub kind: i32,
-    pub text: String,
-    pub start: usize,
-    pub end: usize,
-}
 
 #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 pub(super) fn new_session() -> u64 {
@@ -54,19 +43,19 @@ pub(super) fn drain(
         if event.session != SESSION.load(Ordering::Acquire) {
             continue;
         }
-        if event.kind == IME_DONE {
+        if event.kind == DONE {
             finish_composition(slot);
             press_done(input);
             continue;
         }
-        if event.kind == IME_ENTER {
+        if event.kind == ENTER {
             finish_composition(slot);
             // The key press may move focus: the line break belongs to the old field.
             if !press_enter(input) || event.session != SESSION.load(Ordering::Acquire) {
                 continue;
             }
             // Nothing took the key: commit the line break it stands for.
-            event.kind = 1;
+            event.kind = COMMIT;
         }
         let mut backspaces = 0;
         // No RefCell borrow spans a GPUI update (which may replace the handler).
@@ -77,7 +66,7 @@ pub(super) fn drain(
             continue;
         };
         match event.kind {
-            0 => {
+            COMPOSE => {
                 COMPOSING.store(true, Ordering::Release);
                 handler.replace_and_mark_text_in_range(
                     None,
@@ -85,12 +74,12 @@ pub(super) fn drain(
                     Some(event.start..event.end),
                 );
             }
-            1 => {
+            COMMIT => {
                 COMPOSING.store(false, Ordering::Release);
                 handler.replace_text_in_range(None, &event.text);
                 handler.unmark_text();
             }
-            2 | 3 => {
+            DELETE_UTF16 | DELETE_CODE_POINTS => {
                 let mut adjusted = None;
                 let text = handler.text_for_range(0..usize::MAX, &mut adjusted);
                 backspaces = backspaces_without_text(text.as_deref(), event.start);
@@ -103,7 +92,7 @@ pub(super) fn drain(
                             selection.range,
                             event.start,
                             event.end,
-                            event.kind == 3,
+                            event.kind == DELETE_CODE_POINTS,
                         );
                         handler.replace_text_in_range(Some(range), "");
                     }
@@ -148,8 +137,8 @@ pub(super) fn finish_composition(slot: &Rc<RefCell<Option<PlatformInputHandler>>
 /// exact UTF-16 ranges and forward deletion require PlatformInputHandler.
 fn forward_legacy_text(kind: i32, text: &str, before: usize, mut dispatch: impl FnMut(&str)) {
     match kind {
-        1 => dispatch(text),
-        2 | 3 => {
+        COMMIT => dispatch(text),
+        DELETE_UTF16 | DELETE_CODE_POINTS => {
             for _ in 0..before {
                 dispatch("\x08");
             }

@@ -162,6 +162,8 @@ pub mod display;
 mod document_picker;
 pub(crate) mod frame_source;
 pub mod host;
+mod ime;
+mod ime_jni;
 pub mod jni;
 pub mod keyboard;
 mod picker;

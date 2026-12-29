@@ -532,6 +532,10 @@ mod android_keyboard_host_tests;
 #[path = "android/picker.rs"]
 mod android_picker_host_tests;
 
+#[cfg(all(test, not(target_os = "android")))]
+#[path = "android/ime.rs"]
+mod ime;
+
 // ── public re-exports ────────────────────────────────────────────────────────
 
 #[cfg(target_os = "ios")]

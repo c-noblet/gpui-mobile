@@ -446,7 +446,7 @@ pub fn key(key_code: i32, action: i32, meta_state: i32) {
 
 /// Forward an IME update from a host-owned `InputConnection`.
 ///
-/// Mirrors what [`super::jni`]'s `nativeIme` does for `GpuiInputActivity`, exposed
+/// Mirrors what [`super::jni`]'s `ime_jni.rs` does for `GpuiInputActivity`, exposed
 /// publicly so a host with its own Activity class can route its own JNI entry point
 /// here. Safe to call from the Java UI thread — the event is queued, not applied.
 ///
@@ -454,7 +454,7 @@ pub fn key(key_code: i32, action: i32, meta_state: i32) {
 /// `3` delete-in-code-points, `5` the Done action, `6` the enter key or a submitting
 /// action: pressed as a key, and committed as a line break if nothing takes it.
 pub fn ime_event(session: u64, kind: i32, text: String, start: usize, end: usize) {
-    super::text_input::enqueue(super::text_input::ImeEvent {
+    super::text_input::enqueue(super::ime::ImeEvent {
         session,
         kind,
         text,
