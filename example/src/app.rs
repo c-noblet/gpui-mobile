@@ -70,6 +70,20 @@ impl Render for Root {
         } else {
             (0x00ff_ffff, 0x0011_1111)
         };
+        // Android 15 draws the app behind the system bars: the icons must contrast with it.
+        let icons = if dark {
+            gpui_pocket::StatusBarContentStyle::Light
+        } else {
+            gpui_pocket::StatusBarContentStyle::Dark
+        };
+        gpui_pocket::set_system_chrome_with_navigation_bar_style(
+            &gpui_pocket::SystemChromeStyle {
+                status_bar_color: Some(background),
+                status_bar_style: icons,
+                navigation_bar_color: Some(background),
+            },
+            icons,
+        );
         let safe = insets::safe_area();
         let (title, body) = match &self.screen {
             Some((screen, view)) => (screen.title(), view.clone().into_any_element()),
