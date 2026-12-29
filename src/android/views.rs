@@ -317,13 +317,11 @@ fn content<'local>(
 ) -> JavaResult<JObject<'local>> {
     match view_type {
         "webview" => web_view(env, activity, params),
-        "video_player" => package_view(
-            env,
-            activity,
-            "io.github.c_noblet.gpui_pocket.GpuiVideoPlayer",
-            jni::jni_str!("createVideoSurface"),
-            params.get("player_id"),
-        ),
+        #[cfg(feature = "video_player")]
+        "video_player" => {
+            let id = params.get("player_id").and_then(|id| id.parse().ok());
+            crate::packages::video_player::surface_view(env, activity, id.ok_or("no player id")?)
+        }
         "camera_preview" => package_view(
             env,
             activity,

@@ -64,6 +64,16 @@ impl std::fmt::Debug for VideoPlayer {
     }
 }
 
+/// The view a player draws into, for `android::views`.
+#[cfg(target_os = "android")]
+pub(crate) fn surface_view<'local>(
+    env: &mut jni::Env<'local>,
+    activity: &jni::objects::JObject<'_>,
+    id: u32,
+) -> crate::android::java::JavaResult<jni::objects::JObject<'local>> {
+    android::surface_view(env, activity, id)
+}
+
 /// Register the "video_player" platform view factory.
 ///
 /// Called lazily on first use. Subsequent calls are no-ops.
@@ -126,7 +136,7 @@ impl VideoPlayer {
         }
         #[cfg(target_os = "android")]
         {
-            android::set_url(self.id, url)
+            android::load(self.id, url)
         }
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
         {
@@ -146,7 +156,7 @@ impl VideoPlayer {
         }
         #[cfg(target_os = "android")]
         {
-            android::set_file_path(self.id, path)
+            android::load(self.id, path)
         }
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
         {

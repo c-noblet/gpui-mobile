@@ -1,349 +1,155 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
+
+//! `MediaPlayer`, drawn into a `SurfaceView` among the native views.
+//!
+//! The views belong to `android::views` and the UI thread: disposing a player touches none.
 
 use super::VideoInfo;
-use crate::android::jni::{self as jni_helpers, JniExt};
+use crate::android::java::{self, JavaResult};
+use crate::android::jni as jni_helpers;
+use crate::android::media_player::{Player, Players};
+use jni::Env;
 use jni::objects::{JObject, JValue};
+use std::ffi::c_void;
 
-const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiVideoPlayer";
+const SURFACE_CALLBACK: &str = "io.github.c_noblet.gpui_pocket.GpuiVideoSurface";
 
-/// Create a new MediaPlayer on the Java side and return its ID.
-#[expect(clippy::cast_sign_loss, unreachable_pub, reason = "baseline")]
-pub fn create_player() -> Result<u32, String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
+static PLAYERS: Players = Players::new();
 
-        let id = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("create"),
-                jni::jni_sig!("(Landroid/app/Activity;)I"),
-                &[JValue::Object(&activity)],
-            )
-            .and_then(|v| v.i())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        if id <= 0 {
-            return Err("GpuiVideoPlayer.create failed".into());
-        }
-        Ok(id as u32)
-    })
+pub(super) fn create_player() -> Result<u32, String> {
+    PLAYERS.create()
 }
 
-#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
-pub fn set_url(id: u32, url: &str) -> Result<VideoInfo, String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        let jurl = env.new_string(url).e()?;
-
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("setUrl"),
-                jni::jni_sig!("(Landroid/app/Activity;ILjava/lang/String;)Ljava/lang/String;"),
-                &[
-                    JValue::Object(&activity),
-                    JValue::Int(id as i32),
-                    JValue::Object(&jurl),
-                ],
-            )
-            .and_then(|v| v.l())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        parse_video_info(env, &result)
-    })
-}
-
-#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
-pub fn set_file_path(id: u32, path: &str) -> Result<VideoInfo, String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        let jpath = env.new_string(path).e()?;
-
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("setFilePath"),
-                jni::jni_sig!("(Landroid/app/Activity;ILjava/lang/String;)Ljava/lang/String;"),
-                &[
-                    JValue::Object(&activity),
-                    JValue::Int(id as i32),
-                    JValue::Object(&jpath),
-                ],
-            )
-            .and_then(|v| v.l())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        parse_video_info(env, &result)
-    })
-}
-
-#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
-pub fn play(id: u32) -> Result<(), String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        env.call_static_method(
-            &cls,
-            jni::jni_str!("play"),
-            jni::jni_sig!("(I)V"),
-            &[JValue::Int(id as i32)],
-        )
-        .map_err(|e| {
-            env.exception_clear();
-            e.to_string()
-        })?;
-        Ok(())
-    })
-}
-
-#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
-pub fn pause(id: u32) -> Result<(), String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        env.call_static_method(
-            &cls,
-            jni::jni_str!("pause"),
-            jni::jni_sig!("(I)V"),
-            &[JValue::Int(id as i32)],
-        )
-        .map_err(|e| {
-            env.exception_clear();
-            e.to_string()
-        })?;
-        Ok(())
-    })
-}
-
-#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
-pub fn seek(id: u32, position_ms: u64) -> Result<(), String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        env.call_static_method(
-            &cls,
-            jni::jni_str!("seek"),
-            jni::jni_sig!("(IJ)V"),
-            &[JValue::Int(id as i32), JValue::Long(position_ms as i64)],
-        )
-        .map_err(|e| {
-            env.exception_clear();
-            e.to_string()
-        })?;
-        Ok(())
-    })
-}
-
-#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
-pub fn set_volume(id: u32, volume: f32) -> Result<(), String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        env.call_static_method(
-            &cls,
-            jni::jni_str!("setVolume"),
-            jni::jni_sig!("(IF)V"),
-            &[JValue::Int(id as i32), JValue::Float(volume)],
-        )
-        .map_err(|e| {
-            env.exception_clear();
-            e.to_string()
-        })?;
-        Ok(())
-    })
-}
-
-#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
-pub fn set_speed(id: u32, speed: f32) -> Result<(), String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        env.call_static_method(
-            &cls,
-            jni::jni_str!("setSpeed"),
-            jni::jni_sig!("(IF)V"),
-            &[JValue::Int(id as i32), JValue::Float(speed)],
-        )
-        .map_err(|e| {
-            env.exception_clear();
-            e.to_string()
-        })?;
-        Ok(())
-    })
-}
-
-#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
-pub fn set_looping(id: u32, looping: bool) -> Result<(), String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        env.call_static_method(
-            &cls,
-            jni::jni_str!("setLooping"),
-            jni::jni_sig!("(IZ)V"),
-            &[JValue::Int(id as i32), JValue::Bool(looping)],
-        )
-        .map_err(|e| {
-            env.exception_clear();
-            e.to_string()
-        })?;
-        Ok(())
-    })
-}
-
-#[expect(
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    unreachable_pub,
-    reason = "baseline"
-)]
-pub fn position(id: u32) -> Result<u64, String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        let pos = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("getPosition"),
-                jni::jni_sig!("(I)J"),
-                &[JValue::Int(id as i32)],
-            )
-            .and_then(|v| v.j())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-        Ok(pos.max(0) as u64)
-    })
-}
-
-#[expect(
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    unreachable_pub,
-    reason = "baseline"
-)]
-pub fn duration(id: u32) -> Result<u64, String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        let dur = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("getDuration"),
-                jni::jni_sig!("(I)J"),
-                &[JValue::Int(id as i32)],
-            )
-            .and_then(|v| v.j())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-        Ok(dur.max(0) as u64)
-    })
-}
-
-#[expect(
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    unreachable_pub,
-    reason = "baseline"
-)]
-pub fn video_size(id: u32) -> Result<(u32, u32), String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-
-        let w = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("getWidth"),
-                jni::jni_sig!("(I)I"),
-                &[JValue::Int(id as i32)],
-            )
-            .and_then(|v| v.i())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        let h = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("getHeight"),
-                jni::jni_sig!("(I)I"),
-                &[JValue::Int(id as i32)],
-            )
-            .and_then(|v| v.i())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        Ok((w.max(0) as u32, h.max(0) as u32))
-    })
-}
-
-#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
-pub fn is_playing(id: u32) -> Result<bool, String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        let playing = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("isPlaying"),
-                jni::jni_sig!("(I)Z"),
-                &[JValue::Int(id as i32)],
-            )
-            .and_then(|v| v.z())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-        Ok(playing)
-    })
-}
-
-#[expect(clippy::cast_possible_wrap, unreachable_pub, reason = "baseline")]
-pub fn dispose(id: u32) -> Result<(), String> {
-    jni_helpers::with_env(|env| {
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-        env.call_static_method(
-            &cls,
-            jni::jni_str!("dispose"),
-            jni::jni_sig!("(I)V"),
-            &[JValue::Int(id as i32)],
-        )
-        .map_err(|e| {
-            env.exception_clear();
-            e.to_string()
-        })?;
-        Ok(())
-    })
-}
-
-/// Parse the "duration|width|height" response string from the Java helper.
-fn parse_video_info(env: &mut jni::Env<'_>, obj: &JObject<'_>) -> Result<VideoInfo, String> {
-    if obj.is_null() {
-        return Err("Failed to set video source".into());
-    }
-    let s = jni_helpers::get_string(env, obj);
-    if s.is_empty() {
-        return Err("Empty video info response".into());
-    }
-    let parts: Vec<&str> = s.split('|').collect();
-    if parts.len() != 3 {
-        return Err(format!("Invalid video info format: {s}"));
-    }
-    let duration_ms = parts[0].parse::<u64>().map_err(|e| e.to_string())?;
-    let width = parts[1].parse::<u32>().map_err(|e| e.to_string())?;
-    let height = parts[2].parse::<u32>().map_err(|e| e.to_string())?;
+/// Opens a path or an address: `MediaPlayer` tells them apart.
+pub(super) fn load(id: u32, source: &str) -> Result<VideoInfo, String> {
+    let player = PLAYERS.get(id)?;
+    player.load(source)?;
+    let (width, height) = player.video_size()?;
     Ok(VideoInfo {
-        duration_ms,
+        duration_ms: player.duration()?,
         width,
         height,
     })
+}
+
+pub(super) fn play(id: u32) -> Result<(), String> {
+    PLAYERS.get(id)?.play()
+}
+
+pub(super) fn pause(id: u32) -> Result<(), String> {
+    PLAYERS.get(id)?.pause()
+}
+
+pub(super) fn seek(id: u32, position_ms: u64) -> Result<(), String> {
+    PLAYERS.get(id)?.seek(position_ms)
+}
+
+pub(super) fn set_volume(id: u32, volume: f32) -> Result<(), String> {
+    PLAYERS.get(id)?.set_volume(volume)
+}
+
+pub(super) fn set_speed(id: u32, speed: f32) -> Result<(), String> {
+    PLAYERS.get(id)?.set_speed(speed)
+}
+
+pub(super) fn set_looping(id: u32, looping: bool) -> Result<(), String> {
+    PLAYERS.get(id)?.set_looping(looping)
+}
+
+pub(super) fn position(id: u32) -> Result<u64, String> {
+    PLAYERS.get(id)?.position()
+}
+
+pub(super) fn duration(id: u32) -> Result<u64, String> {
+    PLAYERS.get(id)?.duration()
+}
+
+pub(super) fn video_size(id: u32) -> Result<(u32, u32), String> {
+    PLAYERS.get(id)?.video_size()
+}
+
+pub(super) fn is_playing(id: u32) -> Result<bool, String> {
+    PLAYERS.get(id)?.is_playing()
+}
+
+pub(super) fn dispose(id: u32) -> Result<(), String> {
+    PLAYERS.dispose(id)
+}
+
+/// The view a player draws into. UI thread only.
+pub(super) fn surface_view<'local>(
+    env: &mut Env<'local>,
+    activity: &JObject<'_>,
+    id: u32,
+) -> JavaResult<JObject<'local>> {
+    PLAYERS.get(id)?;
+    let view = env.new_object(
+        jni::jni_str!("android/view/SurfaceView"),
+        jni::jni_sig!("(Landroid/content/Context;)V"),
+        &[JValue::Object(activity)],
+    )?;
+    // Above GPUI's own surface.
+    env.call_method(
+        &view,
+        jni::jni_str!("setZOrderOnTop"),
+        jni::jni_sig!("(Z)V"),
+        &[JValue::Bool(true)],
+    )?;
+    let holder = env
+        .call_method(
+            &view,
+            jni::jni_str!("getHolder"),
+            jni::jni_sig!("()Landroid/view/SurfaceHolder;"),
+            &[],
+        )?
+        .l()?;
+    let class = jni_helpers::load_class(env, activity, SURFACE_CALLBACK)?;
+    let player = i32::try_from(id).map_err(|_| "no such player")?;
+    let callback = env.new_object(&class, jni::jni_sig!("(I)V"), &[JValue::Int(player)])?;
+    env.call_method(
+        &holder,
+        jni::jni_str!("addCallback"),
+        jni::jni_sig!("(Landroid/view/SurfaceHolder$Callback;)V"),
+        &[JValue::Object(&callback)],
+    )?;
+    Ok(view)
+}
+
+fn attach(player: &Player, surface: Option<&JObject<'_>>) -> Result<(), String> {
+    player.set_surface(surface)?;
+    // Seeking to where it is makes the decoder draw a frame into the new surface.
+    match surface.is_some() && player.position()? > 0 {
+        true => player.seek(player.position()?),
+        false => Ok(()),
+    }
+}
+
+/// `GpuiVideoSurface`: a surface came, or went when it is null.
+///
+/// # Safety
+/// Called by JNI on the UI thread with a live `Surface` or null.
+#[unsafe(no_mangle)]
+pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiVideoSurface_nativeSurface(
+    _env: *mut c_void,
+    _callback: *mut c_void,
+    id: i32,
+    surface: *mut c_void,
+) {
+    // A disposed player has nothing left to draw.
+    let Ok(player) = u32::try_from(id)
+        .map_err(|_| String::new())
+        .and_then(|id| PLAYERS.get(id))
+    else {
+        return;
+    };
+    let attached = jni_helpers::with_env(|env| {
+        // SAFETY: JNI hands a live local reference, or null, for the length of the call.
+        let surface = unsafe { JObject::from_raw(env, surface.cast()) };
+        java::in_frame(env, |_| {
+            Ok(attach(&player, Some(&surface).filter(|s| !s.is_null()))?)
+        })
+    });
+    if let Err(error) = attached {
+        log::warn!("video_player: {error}");
+    }
 }
