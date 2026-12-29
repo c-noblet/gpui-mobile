@@ -11,7 +11,7 @@
 **Status:** ready-for-agent
 
 - [x] The list is closed before the work starts. It compares the inherited Components with the Material 3 catalogue, with the mobile parts of other GPUI libraries, and with what the owner's apps built by hand
-- [ ] At least examined: date picker, time picker, select and autocomplete, pull to refresh, swipe actions on a row, reorderable list, long lists drawn on demand, carousel, pager with dots, split button and button group, FAB menu, toolbar, banner, empty state, stepper, code entry field, rating, simple data table, image with loading and error states
+- [x] At least examined: date picker, time picker, select and autocomplete, pull to refresh, swipe actions on a row, reorderable list, long lists drawn on demand, carousel, pager with dots, split button and button group, FAB menu, toolbar, banner, empty state, stepper, code entry field, rating, simple data table, image with loading and error states
 - [x] Options dropped by the rebuild come back: error state of the checkbox, icons in the switch, elevated chips, tick marks and value label of the slider
 - [x] The bottom sheet follows the finger and can be partly open, the drawer closes with a swipe, a menu takes section headers and submenus
 - [ ] What is left out is written down with the reason
@@ -28,3 +28,7 @@ The owner chose the whole list for 0.1 on 29 December 2026.
 ## Answer (content lot)
 
 2026-12-29, branch lot/content of gpui-pocket-ui. Long list with pull to refresh, swipe row, reorderable list, data table, banner (a card), empty and error state, image, carousel, pager: host tests and off-screen pictures, no phone. Details and what was left out: `.scratch/pocket-ui-content.md`.
+
+## Answer (input lot)
+
+2026-12-29, branch lot/input of gpui-pocket-ui. Select, autocomplete, number stepper, date picker, time input, code entry, rating, flow stepper, button group and split button, FAB menu, toolbar: host tests and off-screen pictures, no phone. With the content lot, every name of the "at least examined" line has a Component or a documented use of one. Left out: the clock dial of the time picker; a connected button group is the existing segmented button. Details: `.scratch/pocket-ui-input.md`.
