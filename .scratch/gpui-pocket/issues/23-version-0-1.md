@@ -14,3 +14,7 @@
 - [ ] The temporary fix branch is gone
 - [ ] The watch companion and Rika are optional proofs: what was learned is written if they were tried
 - [ ] The owner agrees before the tags are pushed and before issues open
+
+## Notes
+
+Migration steps: `docs/migrating-from-gpui-mobile.md`.
