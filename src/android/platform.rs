@@ -1233,10 +1233,26 @@ impl Platform for AndroidPlatform {
         WindowAppearance::Dark
     }
 
+    // A URL may carry a token, so it stays out of every log here.
     fn open_url(&self, url: &str) {
-        // A full implementation would call startActivity with an ACTION_VIEW
-        // Intent via JNI.  For now, log the request.
-        log::info!("AndroidPlatform::open_url({url}) — Intent launch not yet implemented");
+        #[cfg(feature = "url_launcher")]
+        {
+            use crate::packages::url_launcher::{launch_url, system_url};
+            let Some(url) = system_url(url) else {
+                log::warn!("open_url: refused, only http, https and mailto are opened");
+                return;
+            };
+            match launch_url(&url) {
+                Ok(true) => {}
+                Ok(false) => log::warn!("open_url: no app could open the link"),
+                Err(error) => log::warn!("open_url: {error}"),
+            }
+        }
+        #[cfg(not(feature = "url_launcher"))]
+        {
+            let _ = url;
+            log::warn!("open_url: the `url_launcher` feature is off, nothing opened");
+        }
     }
 
     fn on_open_urls(&self, callback: Box<dyn FnMut(Vec<String>)>) {
