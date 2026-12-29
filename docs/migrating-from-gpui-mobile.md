@@ -20,6 +20,7 @@
 18. `notifications`: `GpuiNotifications` is gone. `show` is an error when notifications are off for the app (it answered `ok`).
 19. `location`: `GpuiLocation` is gone, `GpuiLocationListener.kt` takes its place in the same folder. A missing permission is now an error (the last known position was `None`), and the current position must be asked off GPUI's thread.
 20. Native views: `GpuiPlatformView` and `GpuiHelper` are gone; drop `src/packages/webview/java`. A gesture now stays with the native view or with GPUI from its first finger down to its last up. The web view's calls act on the view of their handle, and `user_agent` is applied.
+21. `GpuiInputActivity` (and `GpuiActivity`) now draw GPUI into a `SurfaceView` behind the window, so that native views are drawn. An activity extending them must not call `window.takeSurface`.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 

@@ -1,7 +1,8 @@
 //! The native views laid over GPUI's content, all framework classes driven from Rust.
 //!
 //! Views belong to the UI thread: every change is posted to it, in order. They live
-//! in one `FrameLayout` added to the Activity's window.
+//! in one `FrameLayout` added to the Activity's window. They are only drawn in a window
+//! whose surface was not taken: see `GpuiInputActivity.drawBelowTheViews`.
 
 use super::java::{self, JavaResult};
 use super::jni as jni_helpers;
@@ -137,9 +138,26 @@ fn root(env: &mut Env<'_>, activity: &JObject<'_>, views: &mut Views) -> JavaRes
     views.views.clear();
     let layout = frame_layout(env, activity)?;
     let params = layout_params(env, [0, 0, MATCH_PARENT, MATCH_PARENT])?;
+    // The decor view is the window: GPUI's coordinates are relative to it.
+    let window = env
+        .call_method(
+            activity,
+            jni::jni_str!("getWindow"),
+            jni::jni_sig!("()Landroid/view/Window;"),
+            &[],
+        )?
+        .l()?;
+    let decor = env
+        .call_method(
+            &window,
+            jni::jni_str!("getDecorView"),
+            jni::jni_sig!("()Landroid/view/View;"),
+            &[],
+        )?
+        .l()?;
     env.call_method(
-        activity,
-        jni::jni_str!("addContentView"),
+        &decor,
+        jni::jni_str!("addView"),
         jni::jni_sig!("(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V"),
         &[JValue::Object(&layout), JValue::Object(&params)],
     )?;

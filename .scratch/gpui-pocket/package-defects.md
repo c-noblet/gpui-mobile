@@ -16,7 +16,7 @@ Seen on the Android 17 emulator (API 37, x86_64) on 2026-12-29 unless marked oth
 
 | Area | Defect | Ticket |
 |---|---|---|
-| Native views (`native-view`, `webview`, camera preview, `maps`) | Views are laid out and receive touches but are never drawn. Likely cause, not proven: `NativeActivity` takes the window's surface, so only a view with its own surface on top (the video) shows | 10 |
+| Native views (`native-view`, `webview`, camera preview, `maps`) | Views are laid out and receive touches but are never drawn. Cause, read in AOSP (`ViewRootImpl.draw`): `NativeActivity` takes the window's surface, so the window draws no view. Fix in `GpuiInputActivity`, not run on a device | 10 |
 | `file_selector`, `image_picker` | The returned `content://` address cannot be read afterwards (`SecurityException`): the grant ends with the picker's Activity. Fixed by copying during the grant; not run on a device | 12 |
 | `video_player` | `dispose` with a surface shown touches views off the main thread (`CalledFromWrongThreadException`) | 11 |
 | `microphone` | Recording goes on after HOME | 11 |

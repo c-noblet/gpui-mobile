@@ -91,7 +91,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `native-view`
 
 - Steps: Create view; rotate; Remove view; Create view; press Back; open the screen again.
-- See: `ok PlatformView(1)` and an empty space under the result line. Defect: the light grey rectangle is laid out (it is in `dumpsys activity top`) but never drawn; only a view with its own surface on top, such as the video, shows. Remove and Back take it away.
+- See: `ok PlatformView(1)` and an empty space under the result line. The light grey rectangle shows (changed, unproven on a device: it was laid out but never drawn). Remove and Back take it away.
 - Cannot prove: that a native view receives touches (use `webview`), or z-order with GPUI content.
 - Needs: none.
 
@@ -123,7 +123,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `camera`
 
 - Steps: grant CAMERA; List cameras; Create camera; Start preview; Take picture; Start video; Stop video; Torch on; Flash off; Zoom range; Zoom in; Switch to front; Stop preview; Dispose camera. Then start a preview and press HOME, and again with a recreation.
-- See: `ok` for create and preview; video records to the cache; after Back the camera is released. Defects: no preview is visible (see `native-view`); Take picture answers `error Failed to capture photo` (no capture session); HOME leaves the camera open.
+- See: `ok` for create and preview; video records to the cache; after Back the camera is released. Defects: the preview was not visible before the window change (unproven since); Take picture answers `error Failed to capture photo` (no capture session); HOME leaves the camera open.
 - From the code, still unproven on a phone: Lock focus and Lock exposure do not lock; Switch to front does nothing. The emulator answers `Zoom range: ok 1 to 1`.
 - Cannot prove: picture quality; errors of flash, focus, exposure and zoom, which answer `ok`.
 - Needs: CAMERA.
@@ -209,7 +209,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `maps`
 
 - Steps: Create map; Set center; Set zoom; Satellite; Add marker; Remove marker; Clear markers; Dispose map.
-- See: `ok` everywhere. There is no map on Android, and the grey placeholder is never drawn (see `native-view`).
+- See: `ok` everywhere. There is no map on Android, only a grey placeholder (not drawn before the window change, unproven since).
 - Cannot prove: anything about a map.
 - Needs: none.
 
@@ -319,8 +319,9 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `webview`
 
 - Steps: Load local page; type in the web field; tap the link; Go back; Run script; Reload; Stop loading; Dismiss; Load web page; rotate; press Back. This is the screen for touches on a native view (ticket 10).
-- See: `ok loaded`, but the page is never drawn (see `native-view`). Touches still reach it: a tap in the empty space focuses the page and opens the keyboard, a selection toolbar can appear. It is gone after Back.
-- From the code, unproven while nothing is visible: Run script, Go back, Reload and Stop loading answer `ok` and do nothing.
+- See: `ok loaded` and the page. Run script changes its first line; Go back, Reload and Stop loading act on it; a tap in the field opens the keyboard. Dismiss and Back take it away.
+- Unproven on a device since the window change: before it the page was never drawn (touches did reach it), and the four calls did nothing.
+- After the change also check: text input, lifecycle (HOME and back), rotation and accessibility, since GPUI now draws into a `SurfaceView`.
 - Cannot prove: media or downloads in the page.
 - Needs: network for the web page.
 

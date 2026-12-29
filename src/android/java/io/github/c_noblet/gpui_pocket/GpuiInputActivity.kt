@@ -3,12 +3,14 @@ package io.github.c_noblet.gpui_pocket
 
 import android.app.NativeActivity
 import android.content.pm.PackageManager
+import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.Selection
 import android.text.TextWatcher
 import android.view.KeyEvent
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -40,6 +42,7 @@ open class GpuiInputActivity : NativeActivity() {
         packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
             .metaData?.getString("android.app.lib_name")?.let { System.loadLibrary(it) }
         super.onCreate(savedInstanceState)
+        drawBelowTheViews()
         trackImeInset()
         takeSystemBack()
         getSystemService(AccessibilityManager::class.java)
@@ -50,6 +53,26 @@ open class GpuiInputActivity : NativeActivity() {
         getSystemService(AccessibilityManager::class.java)
             ?.removeAccessibilityStateChangeListener(a11yListener)
         super.onDestroy()
+    }
+
+    // NativeActivity takes the window's surface, and Android then draws none of the window's
+    // views (ViewRootImpl: "The app owns the surface, we won't draw"). So the window is given
+    // back and GPUI draws into a SurfaceView behind it, whose surface NativeActivity's own
+    // callbacks hand to the native code. Input stays with the native code. In the decor view,
+    // the surface covers the whole window, insets included.
+    private fun drawBelowTheViews() {
+        window.takeSurface(null)
+        window.setFormat(PixelFormat.TRANSLUCENT)
+        val surface = SurfaceView(this)
+        surface.holder.addCallback(this)
+        (window.decorView as ViewGroup).addView(
+            surface,
+            0,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
     }
 
     // With predictive Back (targetSdk 36, or an app that opts in) Android sends no
