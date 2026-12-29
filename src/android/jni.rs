@@ -1103,8 +1103,8 @@ pub fn run_event_loop(app: &AndroidApp) {
                 platform.notify_keyboard_layout_change();
                 platform.refresh_appearance();
                 if let Some(win) = platform.primary_window().filter(|_| resized) {
-                    // Draws again, for what reads the font scale while it renders.
-                    win.handle_resize();
+                    // For what reads the font scale while it renders.
+                    win.notify_resize();
                 }
             }
         }
