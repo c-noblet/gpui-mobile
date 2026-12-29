@@ -88,6 +88,11 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 - Cannot prove: every provider (try Downloads and a cloud one); what happens if the process dies while the picker is up.
 - Needs: a made-up file on the phone. Do not pick a private one.
 
+### Screen reader announcements
+
+- Steps, on `accessibility` with TalkBack on: Change live text, without touching the line; Announce.
+- See: does TalkBack read "live region: 1" after the first button? It should say "Announced by Pocket" after the second. Not observed yet.
+
 ### `native-view`
 
 - Steps: Create view; rotate; Remove view; Create view; press Back; open the screen again.

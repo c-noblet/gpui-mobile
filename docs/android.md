@@ -114,6 +114,12 @@ It is off by default: the `SurfaceView` cost some late frames and about 45 ms of
 
 On, the system bars are made see-through: a theme's `statusBarColor` and `navigationBarColor` do not show over GPUI.
 
+## Speaking through the screen reader
+
+`gpui_pocket::announce(text)` has TalkBack say a text without moving its focus. It does nothing without a screen reader or an Activity, and nothing on iOS. It uses `View.announceForAccessibility`, deprecated in Android 16.
+
+GPUI has no live region builder; an element can set one with `a11y_synthetic_children(|tree| tree.parent_node().set_live(Live::Polite))`. From reading the vendored `accesskit_android` 0.7.5, this probably stays silent: it marks the node as a live region but sends content-changed events from the host view only, never from that node. The example's `accessibility` screen has one button for each, to decide on a phone.
+
 ## Font size
 
 `gpui_pocket::font_scale()` is the text size the person chose in the system settings, 1.0 by default, and `set_font_scale_callback` says when it changes while the app runs; the window is redrawn after a change. It is `Configuration.fontScale` itself, up to 2.0 on Android 14 and later. Android 14 applies it to `sp` non-linearly (large text grows less); a single factor applied to GPUI's rem is linear. Pocket does not resize anything by itself. On iOS it is always 1.0.

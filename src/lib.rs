@@ -471,6 +471,22 @@ pub fn safe_area_insets() -> (f32, f32, f32, f32) {
     (0.0, 0.0, 0.0, 0.0)
 }
 
+// ── Screen reader ────────────────────────────────────────────────────────────
+
+/// Asks the screen reader to say `text` without moving its focus, for a
+/// snackbar or an error. Nothing happens when no screen reader is on or no
+/// Activity is attached.
+///
+/// Android only, through `View.announceForAccessibility`, which Android 16
+/// deprecates in favour of live regions and pane titles. GPUI's live regions
+/// have not been heard through TalkBack, so this is the call until they are.
+pub fn announce(text: &str) {
+    #[cfg(target_os = "android")]
+    android::jni::announce(text.to_string());
+    #[cfg(not(target_os = "android"))]
+    let _ = text;
+}
+
 // ── platform modules ─────────────────────────────────────────────────────────
 
 #[cfg(target_os = "ios")]

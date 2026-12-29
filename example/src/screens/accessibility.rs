@@ -10,6 +10,7 @@ struct Accessibility {
     checked: bool,
     switched: bool,
     level: u8,
+    live: u8,
 }
 
 pub(super) fn build(_window: &mut Window, cx: &mut App) -> AnyView {
@@ -105,5 +106,21 @@ impl Render for Accessibility {
             .child(self.switch(cx))
             .child(self.slider(cx))
             .children(ordered)
+            // Two ways to be heard without the focus moving, to compare with TalkBack.
+            .child(
+                ui::line("live", format!("live region: {}", self.live)).a11y_synthetic_children(
+                    |tree| tree.parent_node().set_live(gpui::accesskit::Live::Polite),
+                ),
+            )
+            .child(
+                ui::button("Change live text").on_click(cx.listener(|this, _, _, cx| {
+                    this.live = this.live.wrapping_add(1);
+                    cx.notify();
+                })),
+            )
+            .child(
+                ui::button("Announce")
+                    .on_click(|_, _, _| gpui_pocket::announce("Announced by Pocket")),
+            )
     }
 }

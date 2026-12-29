@@ -1725,6 +1725,47 @@ pub(crate) fn read_font_scale() -> bool {
     }
 }
 
+/// `crate::announce`: said through the window's decor view, on the UI thread.
+pub(crate) fn announce(text: String) {
+    let say = move || {
+        let said = super::java::call(|env, activity| {
+            let window = env
+                .call_method(
+                    activity,
+                    jni::jni_str!("getWindow"),
+                    jni::jni_sig!("()Landroid/view/Window;"),
+                    &[],
+                )?
+                .l()?;
+            let view = env
+                .call_method(
+                    &window,
+                    jni::jni_str!("getDecorView"),
+                    jni::jni_sig!("()Landroid/view/View;"),
+                    &[],
+                )?
+                .l()?;
+            let text = env.new_string(&text)?;
+            env.call_method(
+                &view,
+                jni::jni_str!("announceForAccessibility"),
+                jni::jni_sig!("(Ljava/lang/CharSequence;)V"),
+                &[jni::objects::JValue::Object(&text)],
+            )?;
+            Ok(())
+        });
+        if let Err(error) = said {
+            log::debug!("announce: {error}");
+        }
+    };
+    // SAFETY: both calls only read the ids of this process and thread.
+    if unsafe { libc::gettid() == libc::getpid() } {
+        say();
+    } else if let Some(app) = android_app() {
+        app.run_on_java_main_thread(Box::new(say));
+    }
+}
+
 // ── system chrome (status bar / navigation bar) ───────────────────────────────
 
 /// Cached last-applied system chrome style.
