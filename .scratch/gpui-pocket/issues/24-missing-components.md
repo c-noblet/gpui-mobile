@@ -24,3 +24,7 @@
 2026-12-29, branch lot/options of gpui-pocket-ui. Dropped options, partial and following bottom sheet, drawer swipe, menu headers and submenus: host tests only, no phone.
 
 The owner chose the whole list for 0.1 on 29 December 2026.
+
+## Answer (content lot)
+
+2026-12-29, branch lot/content of gpui-pocket-ui. Long list with pull to refresh, swipe row, reorderable list, data table, banner (a card), empty and error state, image, carousel, pager: host tests and off-screen pictures, no phone. Details and what was left out: `.scratch/pocket-ui-content.md`.
