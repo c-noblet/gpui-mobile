@@ -701,8 +701,10 @@ impl AndroidWindow {
         state.native_window = None;
 
         state.is_active = false;
-        self.active
-            .store(false, std::sync::atomic::Ordering::Relaxed);
+        drop(state);
+        // Through `set_active`, so GPUI hears of it even when `Pause` comes later
+        // in the same pass and then sees no change.
+        self.set_active(false);
 
         // NOTE: We intentionally do NOT fire the close callback here.
         // On Android, term_window means the surface is being destroyed
