@@ -12,7 +12,7 @@ export ANDROID_SERIAL
 readonly ID=io.github.c_noblet.gpui_pocket.example
 readonly ACTIVITY=$ID/io.github.c_noblet.gpui_pocket.GpuiActivity
 readonly TRIES=5
-readonly SCROLLS=12
+readonly SCROLLS=16
 
 failed=0
 current=""
@@ -72,9 +72,11 @@ swipe() {
     tree=""
 }
 
-# Taps the node with this label, after scrolling it into the page, under the header.
+# Taps the node with this label, after scrolling it into the page, under the
+# header. A node out of the page has empty bounds, so which way it lies is
+# unknown: down first, then up once the page stops moving.
 tap() {
-    local node x1 y1 x2 y2 top
+    local node x1 y1 x2 y2 top before="" from=7 to=4
     for _ in $(seq "$SCROLLS"); do
         [[ -n $tree ]] || dump
         node=$(grep -m1 -F -- "content-desc=\"$1\"" <<<"$tree" || true)
@@ -82,7 +84,7 @@ tap() {
             x1=${BASH_REMATCH[1]} y1=${BASH_REMATCH[2]}
             x2=${BASH_REMATCH[3]} y2=${BASH_REMATCH[4]}
             top=$(page_top)
-            if ((y1 < top)); then
+            if ((y2 > y1 && y1 < top)); then
                 swipe 4 6
                 continue
             fi
@@ -92,7 +94,11 @@ tap() {
                 return 0
             fi
         fi
-        swipe 7 4
+        if [[ $tree == "$before" ]]; then
+            from=4 to=7
+        fi
+        before=$tree
+        swipe "$from" "$to"
     done
     fail "no control labelled $1"
     return 1
