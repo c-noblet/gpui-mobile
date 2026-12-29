@@ -8,7 +8,7 @@
 
 use super::jni::{self as jni_helpers, take_exception};
 use jni::Env;
-use jni::objects::{JObject, JValue};
+use jni::objects::{JObject, JObjectArray, JString, JValue};
 
 /// Why a call failed. `?` turns a `jni` error or a message into one.
 pub(crate) enum Failure {
@@ -206,4 +206,118 @@ pub(crate) fn has_permission(
         .i()?;
     // `PackageManager.PERMISSION_GRANTED`.
     Ok(result == 0)
+}
+
+pub(crate) fn new_intent<'local>(
+    env: &mut Env<'local>,
+    action: &str,
+) -> JavaResult<JObject<'local>> {
+    let action = env.new_string(action)?;
+    Ok(env.new_object(
+        jni::jni_str!("android/content/Intent"),
+        jni::jni_sig!("(Ljava/lang/String;)V"),
+        &[JValue::Object(&action)],
+    )?)
+}
+
+pub(crate) fn set_type(env: &mut Env<'_>, intent: &JObject<'_>, mime: &str) -> JavaResult<()> {
+    let mime = env.new_string(mime)?;
+    env.call_method(
+        intent,
+        jni::jni_str!("setType"),
+        jni::jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
+        &[JValue::Object(&mime)],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn add_category(
+    env: &mut Env<'_>,
+    intent: &JObject<'_>,
+    category: &str,
+) -> JavaResult<()> {
+    let category = env.new_string(category)?;
+    env.call_method(
+        intent,
+        jni::jni_str!("addCategory"),
+        jni::jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
+        &[JValue::Object(&category)],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn add_flags(env: &mut Env<'_>, intent: &JObject<'_>, flags: i32) -> JavaResult<()> {
+    env.call_method(
+        intent,
+        jni::jni_str!("addFlags"),
+        jni::jni_sig!("(I)Landroid/content/Intent;"),
+        &[JValue::Int(flags)],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn put_bool(
+    env: &mut Env<'_>,
+    intent: &JObject<'_>,
+    key: &str,
+    value: bool,
+) -> JavaResult<()> {
+    let key = env.new_string(key)?;
+    env.call_method(
+        intent,
+        jni::jni_str!("putExtra"),
+        jni::jni_sig!("(Ljava/lang/String;Z)Landroid/content/Intent;"),
+        &[JValue::Object(&key), JValue::Bool(value)],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn put_int(
+    env: &mut Env<'_>,
+    intent: &JObject<'_>,
+    key: &str,
+    value: i32,
+) -> JavaResult<()> {
+    let key = env.new_string(key)?;
+    env.call_method(
+        intent,
+        jni::jni_str!("putExtra"),
+        jni::jni_sig!("(Ljava/lang/String;I)Landroid/content/Intent;"),
+        &[JValue::Object(&key), JValue::Int(value)],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn put_string(
+    env: &mut Env<'_>,
+    intent: &JObject<'_>,
+    key: &str,
+    value: &str,
+) -> JavaResult<()> {
+    let key = env.new_string(key)?;
+    let value = env.new_string(value)?;
+    env.call_method(
+        intent,
+        jni::jni_str!("putExtra"),
+        jni::jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;"),
+        &[JValue::Object(&key), JValue::Object(&value)],
+    )?;
+    Ok(())
+}
+
+/// A Java `String[]`.
+pub(crate) fn string_array<'local>(
+    env: &mut Env<'local>,
+    values: &[&str],
+) -> JavaResult<JObjectArray<'local, JString<'local>>> {
+    let empty = env.new_string("")?;
+    let array = env.new_object_type_array::<JString>(values.len(), &empty)?;
+    for (index, value) in values.iter().enumerate() {
+        in_frame(env, |env| {
+            let value = env.new_string(value)?;
+            array.set_element(env, index, &value)?;
+            Ok(())
+        })?;
+    }
+    Ok(array)
 }

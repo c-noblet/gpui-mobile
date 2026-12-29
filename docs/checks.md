@@ -170,15 +170,15 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `file_selector`
 
 - Steps: Open file; Open files (pick two); Save path; Directory path; cancel one.
-- See: `<encoded name> at content://...`; `2: ...`; a `content://` address for save and directory; `cancelled` or `ok None`.
-- Defect: the `content://` address cannot be read afterwards (`SecurityException`), the grant ending with the picker's own Activity.
+- See: `<name> of Ok(<size>) bytes at /data/...`; `2: ...`; a `content://` address for save and directory; `cancelled` or `ok None`.
+- Changed since observed, unproven: the picked file is now a copy, before it was a `content://` address nothing could read.
 - Cannot prove: that the save and directory addresses can be written.
 - Needs: a made-up file.
 
 ### `image_picker`
 
 - Steps: Image from gallery; Several images; Video from gallery; Image from camera; Video from camera; cancel one.
-- See: a number as the name (the gallery's); `2: ...` for several; `Video from camera: ok <name>`; `cancelled`. Defect: Image from camera answers `cancelled` even after a shot. The gallery's `content://` address cannot be read afterwards either (seen with a video).
+- See: a number as the name (the gallery's); `2: ...` for several; `Video from camera: ok <name>`; `cancelled`. Changed, unproven on a device: a shot from the camera answers `IMG_<number>.jpg` (before, `cancelled`), and gallery picks are copies in the cache.
 - Cannot prove: the picked content.
 - Needs: made-up pictures; a camera app. The gallery shows the phone's pictures: by hand only, and pick nothing private.
 

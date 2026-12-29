@@ -3,7 +3,7 @@
 1. `Cargo.toml`: `gpui-mobile = { git = ".../c-noblet/gpui-mobile", ... }` becomes `gpui-pocket = { git = "https://github.com/c-noblet/gpui-pocket", ... }`. Regenerate `Cargo.lock`. No dependency in the graph may keep the old address: cargo would build two copies.
 2. Features: no Package is on by default. List the ones the app uses, including each one it got from the old defaults. `clipboard` and `url_launcher` are always built.
 3. Rust: `gpui_mobile` becomes `gpui_pocket`, including `extern crate`.
-4. Java and Kotlin imports and manifests: `dev.gpui.mobile.` becomes `io.github.c_noblet.gpui_pocket.`. Class names are unchanged (`GpuiActivity`, `GpuiInputActivity`, `GpuiPathPicker`, `GpuiPickerActivity`, `GpuiPermissionActivity`, `GpuiAuthActivity`). The first four are now Kotlin. Gone, in case an app's own code called them: `GpuiPathPicker.openFiles`, `GpuiPickerActivity.getPendingResult` and `clearPendingResult`.
+4. Java and Kotlin imports and manifests: `dev.gpui.mobile.` becomes `io.github.c_noblet.gpui_pocket.`. Class names are unchanged (`GpuiActivity`, `GpuiInputActivity`, `GpuiPathPicker`, `GpuiPickerActivity`, `GpuiPermissionActivity`, `GpuiAuthActivity`); items 11, 13 and 15 say which are gone since. Gone, in case an app's own code called them: `GpuiPathPicker.openFiles`, `GpuiPickerActivity.getPendingResult` and `clearPendingResult`.
 5. Gradle: the app now compiles Kotlin. Add each source folder to both `java` and `kotlin` source sets, set JVM 17 and `minSdk` 26, and drop the folders of the Packages that have none left (`clipboard` has none) ([android.md](android.md)).
 6. ProGuard/R8: `-keep class dev.gpui.mobile.** { *; }` must become `-keep class io.github.c_noblet.gpui_pocket.** { *; }`. Forgetting it breaks the release build only, at launch.
 7. Build tooling: scripts that locate the Java sources by the package name `"gpui-mobile"`, update scripts, `allow-git` in `deny.toml`, licence notice templates.
@@ -14,6 +14,7 @@
 12. A Package call that waits for the user returns an error on GPUI's thread and on the UI thread. It used to freeze the app there.
 13. `permission_handler`: `GpuiPermissionActivity` and `GpuiPermissions` are gone; remove the former from the manifest, `GpuiRequestActivity` takes its place. A request waits, so call it off GPUI's thread. `Photos`, `Videos`, `Audio` and `MediaLibrary` ask for `READ_EXTERNAL_STORAGE` below Android 13; on 14 declare `READ_MEDIA_VISUAL_USER_SELECTED` too and expect `Limited`. `LocationWhenInUse` asks for fine and coarse together and answers `Limited` for a coarse grant alone.
 14. `local_auth`: `GpuiLocalAuth` is gone and `GpuiAuthActivity` is Kotlin, under the same name. Add the Package folders to the `kotlin` source set too.
+15. `file_selector` and `image_picker`: `GpuiFilePicker`, `GpuiImagePicker` and `GpuiPickerActivity` are gone; remove the last one from the manifest, `GpuiRequestActivity` takes its place. A picked file is now a copy in the cache, and `path` is its file path. `get_save_path` and `get_directory_path` still give a `content://` address, now readable after the call.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 

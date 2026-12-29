@@ -169,6 +169,8 @@ pub(crate) mod java;
 pub mod jni;
 pub mod keyboard;
 mod picker;
+#[allow(dead_code, reason = "only the picker Packages use it")]
+pub(crate) mod picking;
 pub mod platform;
 pub mod platform_view;
 pub(crate) mod request;

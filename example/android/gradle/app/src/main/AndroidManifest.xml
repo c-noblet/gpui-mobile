@@ -152,13 +152,6 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
         />
-        <!-- Transparent helper Activity for file/image picker results. -->
-        <activity
-            android:name="io.github.c_noblet.gpui_pocket.GpuiPickerActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
-        />
-
         <!-- Transparent helper Activity for biometric authentication (BiometricPrompt). -->
         <activity
             android:name="io.github.c_noblet.gpui_pocket.GpuiAuthActivity"

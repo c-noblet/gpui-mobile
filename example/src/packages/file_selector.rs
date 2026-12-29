@@ -42,7 +42,7 @@ pub(crate) const SPEC: Spec = Spec::new(
     ],
 );
 
-// Android answers with a `content://` address, which `std::fs` cannot open.
 fn describe(file: &SelectedFile) -> String {
-    format!("{} at {}", file.name, file.path)
+    let read = std::fs::read(&file.path).map(|bytes| bytes.len());
+    format!("{} of {read:?} bytes at {}", file.name, file.path)
 }

@@ -84,15 +84,15 @@ All classes are in the `io.github.c_noblet.gpui_pocket` package, under a folder 
 `java` whatever their language.
 
 - `src/android/java/` holds the Kotlin classes of the core (`GpuiActivity`,
-  `GpuiInputActivity`, `GpuiRequestActivity`, `GpuiPickerActivity`) and `GpuiPlatformView`,
+  `GpuiInputActivity`, `GpuiRequestActivity`) and `GpuiPlatformView`,
   still in Java.
 - A package that needs a class of its own keeps it in `src/packages/<name>/java/`, in
   Kotlin or Java. An app adds the folder of each such package it enables, to both source
   sets. The others are all Rust.
 
 Every app adds `src/android/java` if its activity is `GpuiActivity` or `GpuiInputActivity`.
-The packages `file_selector` and `image_picker` need it too (for `GpuiPickerActivity`), and
-so do `camera`, `video_player`, `webview` and `maps` (their views are created by
+The packages `permission_handler`, `file_selector` and `image_picker` need it and its
+`GpuiRequestActivity` in the manifest, and so do `camera`, `video_player`, `webview` and `maps` (their views are created by
 `GpuiPlatformView`).
 
 `src/android/java` compiles on its own. `GpuiPlatformView` finds `GpuiVideoPlayer` and
