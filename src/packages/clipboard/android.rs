@@ -3,7 +3,7 @@
 use crate::android::jni::{self as jni_helpers, JniExt, get_string};
 use jni::objects::JValue;
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiClipboard";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiClipboard";
 
 #[expect(unreachable_pub, reason = "baseline")]
 pub fn set_text(text: &str) -> Result<(), String> {

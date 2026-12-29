@@ -4,7 +4,7 @@ use super::WebViewHandle;
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiHelper";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiHelper";
 
 #[expect(unreachable_pub, reason = "baseline")]
 pub fn evaluate_javascript(handle: &WebViewHandle, script: &str) -> Result<(), String> {

@@ -31,7 +31,8 @@ pub(super) fn prompt(
 fn pick_files(multiple: bool) -> std::result::Result<Option<Vec<PathBuf>>, String> {
     jni_helpers::with_env(|env| {
         let activity = jni_helpers::activity(env)?;
-        let class = jni_helpers::find_app_class(env, "dev.gpui.mobile.GpuiPathPicker")?;
+        let class =
+            jni_helpers::find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPathPicker")?;
         let result = env
             .call_static_method(
                 &class,

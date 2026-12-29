@@ -4,7 +4,7 @@ use super::{AudioFormat, Recording, RecordingConfig};
 use crate::android::jni::{self as jni_helpers, JniExt, get_string};
 use jni::objects::JValue;
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiMicrophone";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiMicrophone";
 
 #[expect(unreachable_pub, reason = "baseline")]
 pub fn is_available() -> bool {

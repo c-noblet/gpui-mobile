@@ -4,7 +4,7 @@ use super::{OpenFileOptions, SaveFileOptions, SelectedFile};
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::{JObject, JValue};
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiFilePicker";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiFilePicker";
 
 #[expect(unreachable_pub, reason = "baseline")]
 pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, String> {

@@ -4,7 +4,7 @@ use super::VideoInfo;
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::{JObject, JValue};
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiVideoPlayer";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiVideoPlayer";
 
 /// Create a new MediaPlayer on the Java side and return its ID.
 #[expect(clippy::cast_sign_loss, unreachable_pub, reason = "baseline")]

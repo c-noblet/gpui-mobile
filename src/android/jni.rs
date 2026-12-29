@@ -212,7 +212,7 @@ impl<T> JniExt<T> for jni::errors::Result<T> {
 /// which doesn't know about application classes.  This helper uses the
 /// Activity's classloader via `activity.getClass().getClassLoader().loadClass(name)`.
 ///
-/// `class_name` uses Java dot notation (e.g. `"dev.gpui.mobile.GpuiHelper"`).
+/// `class_name` uses Java dot notation (e.g. `"io.github.c_noblet.gpui_pocket.GpuiHelper"`).
 pub fn find_app_class<'local>(
     env: &mut jni::Env<'local>,
     class_name: &str,
@@ -238,7 +238,7 @@ pub fn find_app_class<'local>(
             msg
         })?;
 
-    // classLoader.loadClass("dev.gpui.mobile.GpuiHelper")
+    // classLoader.loadClass("io.github.c_noblet.gpui_pocket.GpuiHelper")
     let jname = env.new_string(class_name).e()?;
     let loaded = env
         .call_method(
@@ -1339,7 +1339,9 @@ fn apply_ime_inset() {
 /// Pause all platform views when the app goes to background.
 fn pause_platform_views() {
     let _ = with_env(|env| {
-        if let Ok(helper_class) = find_app_class(env, "dev.gpui.mobile.GpuiPlatformView") {
+        if let Ok(helper_class) =
+            find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")
+        {
             let _ = env.call_static_method(
                 &helper_class,
                 jni::jni_str!("pauseAll"),
@@ -1355,7 +1357,9 @@ fn pause_platform_views() {
 /// Resume all platform views when the app returns to foreground.
 fn resume_platform_views() {
     let _ = with_env(|env| {
-        if let Ok(helper_class) = find_app_class(env, "dev.gpui.mobile.GpuiPlatformView") {
+        if let Ok(helper_class) =
+            find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")
+        {
             let _ = env.call_static_method(
                 &helper_class,
                 jni::jni_str!("resumeAll"),
@@ -1371,7 +1375,9 @@ fn resume_platform_views() {
 /// Dispose all platform views during app shutdown.
 fn dispose_all_platform_views() {
     let _ = with_env(|env| {
-        if let Ok(helper_class) = find_app_class(env, "dev.gpui.mobile.GpuiPlatformView") {
+        if let Ok(helper_class) =
+            find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")
+        {
             let _ = env.call_static_method(
                 &helper_class,
                 jni::jni_str!("disposeAll"),
@@ -2187,7 +2193,7 @@ pub(super) fn reset_keyboard_composition() {
 /// Called by JNI with a valid Java string and JNI call frame.
 #[unsafe(no_mangle)]
 #[expect(clippy::cast_sign_loss, reason = "baseline")]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeIme(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeIme(
     _env: *mut c_void,
     _class: *mut c_void,
     session: i64,
@@ -2216,7 +2222,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeIme(
 /// # Safety
 /// Called by JNI on the UI thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeA11yClients(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeA11yClients(
     _env: *mut c_void,
     _class: *mut c_void,
     connected: u8,
@@ -2230,7 +2236,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeA11yClient
 /// # Safety
 /// Called by JNI on the UI thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeImeInset(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeImeInset(
     _env: *mut c_void,
     _class: *mut c_void,
     bottom: i32,
@@ -2246,7 +2252,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeImeInset(
 /// # Safety
 /// Called by JNI on the UI thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeA11yHostOffset(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeA11yHostOffset(
     _env: *mut c_void,
     _class: *mut c_void,
     x: i32,
@@ -2268,7 +2274,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeA11yHostOf
 /// # Safety
 /// Must only be called from the JVM on a valid JNI thread.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeIsInitialized(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiActivity_nativeIsInitialized(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) -> u8 {
@@ -2289,7 +2295,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeIsInitialized(
 /// Must only be called from the JVM on a valid JNI thread with a valid `url` jobject.
 #[unsafe(no_mangle)]
 #[expect(clippy::shadow_unrelated, reason = "baseline")]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeOnDeepLink(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiActivity_nativeOnDeepLink(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     url: *mut std::ffi::c_void,
@@ -2327,7 +2333,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiActivity_nativeOnDeepLink(
 /// Must only be called from the JVM on a valid JNI thread with a valid `action` jobject.
 #[cfg(feature = "media_session")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiMediaSession_nativeMediaAction(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiMediaSession_nativeMediaAction(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     action: *mut std::ffi::c_void,
@@ -2362,7 +2368,7 @@ pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiMediaSession_nativeMediaAction
 #[cfg(feature = "media_session")]
 #[unsafe(no_mangle)]
 #[expect(clippy::cast_sign_loss, reason = "baseline")]
-pub unsafe extern "C" fn Java_dev_gpui_mobile_GpuiMediaSession_nativeMediaSeek(
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiMediaSession_nativeMediaSeek(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     position_ms: i64,

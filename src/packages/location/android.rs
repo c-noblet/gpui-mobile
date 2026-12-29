@@ -4,7 +4,7 @@ use super::{LocationAccuracy, LocationSettings, Position};
 use crate::android::jni::{self as jni_helpers};
 use jni::objects::JValue;
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiLocation";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiLocation";
 
 #[expect(unreachable_pub, reason = "baseline")]
 pub fn is_location_service_enabled() -> Result<bool, String> {

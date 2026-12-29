@@ -4,7 +4,7 @@ use super::{LoopMode, PlayerState};
 use crate::android::jni::{self as jni_helpers, JniExt};
 use jni::objects::JValue;
 
-const HELPER_CLASS: &str = "dev.gpui.mobile.GpuiAudio";
+const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiAudio";
 
 #[expect(clippy::cast_sign_loss, unreachable_pub, reason = "baseline")]
 pub fn create() -> Result<u32, String> {
