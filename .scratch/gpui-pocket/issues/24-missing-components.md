@@ -10,11 +10,17 @@
 
 **Status:** ready-for-agent
 
-- [ ] The list is closed before the work starts. It compares the inherited Components with the Material 3 catalogue, with the mobile parts of other GPUI libraries, and with what the owner's apps built by hand
+- [x] The list is closed before the work starts. It compares the inherited Components with the Material 3 catalogue, with the mobile parts of other GPUI libraries, and with what the owner's apps built by hand
 - [ ] At least examined: date picker, time picker, select and autocomplete, pull to refresh, swipe actions on a row, reorderable list, long lists drawn on demand, carousel, pager with dots, split button and button group, FAB menu, toolbar, banner, empty state, stepper, code entry field, rating, simple data table, image with loading and error states
-- [ ] Options dropped by the rebuild come back: error state of the checkbox, icons in the switch, elevated chips, tick marks and value label of the slider
-- [ ] The bottom sheet follows the finger and can be partly open, the drawer closes with a swipe, a menu takes section headers and submenus
+- [x] Options dropped by the rebuild come back: error state of the checkbox, icons in the switch, elevated chips, tick marks and value label of the slider
+- [x] The bottom sheet follows the finger and can be partly open, the drawer closes with a swipe, a menu takes section headers and submenus
 - [ ] What is left out is written down with the reason
 - [ ] Each one follows the model of ticket 16: role, label, 48 dp target, visible focus and keyboard use, light and dark, colours from the app
 - [ ] A gesture (swipe, reorder, pull) always has another way that TalkBack and a keyboard can use
 - [ ] Checked in the gallery with touch and TalkBack on a phone, then labelled Ready
+
+## Answer (options lot)
+
+2026-12-29, branch lot/options of gpui-pocket-ui. Dropped options, partial and following bottom sheet, drawer swipe, menu headers and submenus: host tests only, no phone.
+
+The owner chose the whole list for 0.1 on 29 December 2026.
