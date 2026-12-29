@@ -23,3 +23,5 @@ Local part done in `~/dev/gpui-pocket-ui` (branch `main`, no remote, no tag). De
 - Components: Material, Glass and shared are in `src/`, every row of the README table is Draft. `hero_card` (Material) and `surface` went with ticket 16.1.
 - Native view element: still in Pocket, deleted from the Pocket UI tree (it remains in its history).
 - Not proven: nothing pushed and no GitHub repository (owner's agreement), CI never ran, gallery never run on a phone. "Pocket has no component left" is not done: no change was made in Pocket.
+
+Pocket side, on branch `pocket/example`: `src/components` is removed and the native view element is `gpui_pocket::platform_view_element`. Tests and clippy pass without the components.
