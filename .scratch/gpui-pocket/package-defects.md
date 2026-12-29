@@ -22,7 +22,7 @@ Seen on the Android 17 emulator (API 37, x86_64) on 2026-12-29 unless marked oth
 | `microphone` | Recording goes on after HOME | 11 |
 | `camera` | The camera stays open after HOME | 11 |
 | `lib.rs` | `keyboard_height()` is fed on iOS only, 0 on Android | 09 |
-| `notifications` | Without POST_NOTIFICATIONS, `show` answers `ok` and nothing appears | 12 |
+| `notifications` | Without POST_NOTIFICATIONS, `show` answers `ok` and nothing appears. Fixed: it is an error; not run on a device | 12 |
 
 ## Not a Package
 
