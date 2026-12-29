@@ -205,6 +205,12 @@ pub fn with_env<T>(f: impl FnOnce(&mut jni::Env) -> Result<T, String>) -> Result
     let mut result: Option<Result<T, String>> = None;
     vm.attach_current_thread(|env: &mut jni::Env| -> Result<(), jni::errors::Error> {
         result = Some(f(env));
+        // Many callers return early without clearing, and the next JNI call
+        // on this thread would then abort the process.
+        if env.exception_check() {
+            env.exception_describe();
+            env.exception_clear();
+        }
         Ok(())
     })
     .map_err(|e: jni::errors::Error| e.to_string())?;
