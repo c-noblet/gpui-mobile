@@ -4,7 +4,7 @@
 
 **What to build:** Pill uses Pocket, terminal keyboard included, and Pocket UI where it helps.
 
-**Blocked by:** 13, 17, 18, 19
+**Blocked by:** 13, 17, 18, 19, 21
 
 **Status:** ready-for-agent
 

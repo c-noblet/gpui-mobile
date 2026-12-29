@@ -4,7 +4,7 @@
 
 **What to build:** The gpui shell of jp-audio uses Pocket and Material Components, and plays and records.
 
-**Blocked by:** 13, 15, 17, 18, 19
+**Blocked by:** 13, 15, 17, 18, 19, 21
 
 **Status:** ready-for-agent
 

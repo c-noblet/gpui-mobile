@@ -44,6 +44,7 @@ Two projects of my own: Pocket for the system layer, Pocket UI for the component
 - **Kotlin.** Each JVM class is justified by an Android requirement. Logic moves to Rust. The app compiles the Kotlin files from the checkout cargo uses, as it does with Java today.
 - **Class names.** They change with the rename, before the conversion.
 - **Licence.** Apache-2.0 alone. The GPL and AGPL texts go. A NOTICE file credits the Origin Project and its contributors. The Chromium licence stays with the vendored code.
+- **Order of the apps.** Caddie migrates first, once both projects are finished. What it teaches is fixed in the projects before the next app.
 - **Priority.** Pocket and Pocket UI come before the apps. The API is not held back to spare an app a change.
 - **Apps during the work.** They stay on the last commit before the rename. A blocking fix goes on a temporary branch from that commit and is also made on the Main Line. The branch is deleted after the last migration.
 - **gpui.** It stays at 0.3.0 for the whole effort.

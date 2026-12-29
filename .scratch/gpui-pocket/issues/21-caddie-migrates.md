@@ -4,7 +4,7 @@
 
 **What to build:** Caddie uses Pocket, and Pocket UI where it helps.
 
-**Blocked by:** 13, 17, 18, 19
+**Blocked by:** 02, 05, 13, 15, 17, 18, 19, 24, 25 (both projects finished)
 
 **Status:** ready-for-agent
 
