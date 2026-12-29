@@ -204,11 +204,24 @@ pub fn with_env<T>(f: impl FnOnce(&mut jni::Env) -> Result<T, String>) -> Result
     let vm = java_vm_safe()?;
     let mut result: Option<Result<T, String>> = None;
     vm.attach_current_thread(|env: &mut jni::Env| -> Result<(), jni::errors::Error> {
-        result = Some(f(env));
+        // A call that failed in Java leaves its exception pending: it is the error,
+        // and the next call on this thread must not find it.
+        result = Some(f(env).map_err(|error| take_exception(env).unwrap_or(error)));
+        env.exception_clear();
         Ok(())
     })
     .map_err(|e: jni::errors::Error| e.to_string())?;
     result.unwrap()
+}
+
+/// Clears a pending Java exception and returns it as `class: message`.
+pub(crate) fn take_exception(env: &mut jni::Env<'_>) -> Option<String> {
+    match env.exception_catch() {
+        Err(jni::errors::Error::CaughtJavaException { name, msg, .. }) => {
+            Some(format!("{name}: {msg}"))
+        }
+        Ok(()) | Err(_) => None,
+    }
 }
 
 /// Convenience alias: kept so existing callers that import `obtain_env`
