@@ -11,6 +11,8 @@
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(target_os = "android")]
+pub(crate) use android::release_on_destroy;
 
 use std::sync::Mutex;
 

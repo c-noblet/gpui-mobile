@@ -1,7 +1,7 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
 use crate::android::jni::{self as jni_helpers, JniExt};
-use jni::objects::JValue;
+use jni::objects::{JClass, JObject, JValue};
 
 const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiMediaSession";
 
@@ -80,13 +80,24 @@ pub fn set_playback_state(is_playing: bool, position_ms: u64, speed: f32) -> Res
 pub fn release() -> Result<(), String> {
     jni_helpers::with_env(|env| {
         let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-
-        env.call_static_method(&cls, jni::jni_str!("release"), jni::jni_sig!("()V"), &[])
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        Ok(())
+        call_release(env, &cls)
     })
+}
+
+/// [`release`] for `GpuiActivity.onDestroy`, with the Activity being destroyed.
+pub(crate) fn release_on_destroy(
+    env: &mut jni::Env<'_>,
+    activity: &JObject<'_>,
+) -> Result<(), String> {
+    let cls = jni_helpers::load_class(env, activity, HELPER_CLASS)?;
+    call_release(env, &cls)
+}
+
+fn call_release(env: &mut jni::Env<'_>, cls: &JClass<'_>) -> Result<(), String> {
+    env.call_static_method(cls, jni::jni_str!("release"), jni::jni_sig!("()V"), &[])
+        .map_err(|e| {
+            env.exception_clear();
+            e.to_string()
+        })?;
+    Ok(())
 }

@@ -268,13 +268,22 @@ pub fn find_app_class<'local>(
     class_name: &str,
 ) -> Result<jni::objects::JClass<'local>, String> {
     let act = activity(env)?;
+    load_class(env, &act, class_name)
+}
 
+/// [`find_app_class`] through the class loader of `context`, for when the Activity
+/// is no longer the platform's.
+pub(crate) fn load_class<'local>(
+    env: &mut jni::Env<'local>,
+    context: &JObject<'_>,
+    class_name: &str,
+) -> Result<jni::objects::JClass<'local>, String> {
     // activity.getClassLoader() — call on the Context instance directly.
     // Do NOT use activity.getClass().getClassLoader(): NativeActivity is a
     // framework class loaded by BootClassLoader, which cannot see app classes.
     let class_loader = env
         .call_method(
-            &act,
+            context,
             jni::jni_str!("getClassLoader"),
             jni::jni_sig!("()Ljava/lang/ClassLoader;"),
             &[],
@@ -2310,12 +2319,22 @@ pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiActivity_nativeOnDestroy(
     _env: *mut std::ffi::c_void,
-    _this: *mut std::ffi::c_void,
+    this: *mut std::ffi::c_void,
 ) {
+    // When the app quits by itself, the platform has let the Activity go by now.
     #[cfg(feature = "media_session")]
-    if let Err(error) = crate::packages::media_session::release() {
-        log::error!("media session release failed: {error}");
+    {
+        let released = with_env(|env| {
+            // SAFETY: JNI hands a live reference for the length of this call.
+            let activity = unsafe { JObject::from_raw(env, this.cast()) };
+            crate::packages::media_session::release_on_destroy(env, &activity)
+        });
+        if let Err(error) = released {
+            log::error!("media session release failed: {error}");
+        }
     }
+    #[cfg(not(feature = "media_session"))]
+    let _ = this;
 }
 
 /// Called from `GpuiActivity.nativeIsInitialized()` to check whether the
