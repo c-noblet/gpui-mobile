@@ -1,0 +1,32 @@
+# Package defects
+
+Seen on the Android 17 emulator (API 37, x86_64) on 2026-12-29 unless marked otherwise. They wait for tickets 10 to 12: a conversion keeps the behaviour or changes it in its own commit. `docs/checks.md` says how to see each.
+
+## The five read from the code before
+
+| # | Package | Defect | Reproduced |
+|---|---|---|---|
+| 1 | `webview` | `evaluate_javascript`, `go_back`, `reload`, `stop_loading` act on a WebView the Rust side never creates | No: nothing is visible to judge by |
+| 2 | `media_session` | `init` fails off the UI thread. A session is still registered and takes metadata, but has no callback, so media keys are lost | Yes |
+| 3 | `deeplink` | `get_latest_link` is not updated by `onNewIntent` | Yes |
+| 4 | several | JNI paths return `Err` without `exception_clear` | Fixed in `with_env` |
+| 5 | `camera`, `image_picker`, `sensors` | Take picture fails (`Failed to capture photo`, null capture session), video records; the camera picker answers cancelled after a shot; readings are `None` | Yes |
+
+## Found by running
+
+| Area | Defect | Ticket |
+|---|---|---|
+| Native views (`native-view`, `webview`, camera preview, `maps`) | Views are laid out and receive touches but are never drawn. Likely cause, not proven: `NativeActivity` takes the window's surface, so only a view with its own surface on top (the video) shows | 10 |
+| `file_selector`, `image_picker` | The returned `content://` address cannot be read afterwards (`SecurityException`): the grant ends with the picker's Activity | 12 |
+| `video_player` | `dispose` with a surface shown touches views off the main thread (`CalledFromWrongThreadException`) | 11 |
+| `microphone` | Recording goes on after HOME | 11 |
+| `camera` | The camera stays open after HOME | 11 |
+| `lib.rs` | `keyboard_height()` is fed on iOS only, 0 on Android | 09 |
+| `notifications` | Without POST_NOTIFICATIONS, `show` answers `ok` and nothing appears | 12 |
+
+## Not a Package
+
+| Defect | Where seen |
+|---|---|
+| Without Vulkan the window never opens (`create_window_surface: BadAlloc`, "already connected"), then "not responding" on the first touch. The failure is inside `gpui_renderer_wgpu` 0.3.0 | API 26 emulator image, OpenGL ES 3.0 only |
+| Logcat warns `sending message to a Handler on a dead thread` (`IllegalStateException`); no visible effect, not investigated | Android 17 emulator |
