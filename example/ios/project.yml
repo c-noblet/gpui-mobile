@@ -10,7 +10,8 @@ options:
 
 settings:
   base:
-    DEVELOPMENT_TEAM: Z4NN89S239
+    # Your Apple team id, from the environment. build.sh defaults it to empty.
+    DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
 
 targets:
   GpuiExample:
@@ -38,7 +39,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: Z4NN89S239
         SWIFT_VERSION: "5.0"
         SWIFT_OBJC_BRIDGING_HEADER: "Embedding.h"
         CLANG_ENABLE_MODULES: YES

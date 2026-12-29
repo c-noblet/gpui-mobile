@@ -210,6 +210,7 @@ build_ios() {
     fi
 
     cd "$IOS_DIR"
+    export DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-}"
     xcodegen generate --spec project.yml
     info "Xcode project generated at: $IOS_DIR/GpuiExample.xcodeproj"
 
@@ -339,7 +340,7 @@ _ios_run_device() {
 
     if [[ -z "$app_path" ]]; then
         error "Could not find .app bundle in build output."
-        error "Make sure code signing is configured (DEVELOPMENT_TEAM in project.yml)."
+        error "Make sure code signing is configured (set DEVELOPMENT_TEAM to your team id)."
         exit 1
     fi
     info "App bundle: $app_path"
