@@ -49,7 +49,11 @@ impl Render for Lifecycle {
             ))
             .child(ui::line(
                 "keyboard",
-                format!("keyboard inset: {:.0}", gpui_pocket::keyboard_height()),
+                format!("keyboard inset: {:.0}", window.insets().ime.bottom.as_f32()),
+            ))
+            .child(ui::line(
+                "keyboard-height",
+                format!("keyboard height: {:.0}", gpui_pocket::keyboard_height()),
             ))
             .child(ui::line(
                 "size",

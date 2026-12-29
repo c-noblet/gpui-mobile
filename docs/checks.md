@@ -2,18 +2,20 @@
 
 This is the "before and after" of the Kotlin conversion: run it on the commit before a conversion and on the commit after, and compare.
 
-**The expected results below come from reading the code. None has been observed yet.** Correct this file on the first run, before converting anything.
+The results below were observed on 2026-12-29 on the Android 17 emulator (API 37, x86_64, 16 KB pages, Gboard). "Defect" lines describe what happens now: a conversion is right when it behaves the same. What an emulator cannot show (sound, vibration felt, speech, picture, swipe gestures, a real keyboard on a phone) is still unobserved.
 
 ## Emulator
 
 `scripts/emulator.sh` runs a headless emulator as `emulator-5580`, one at a time, with 3 GB of RAM and no snapshot. `POCKET_SDK` (default `~/.cache/pocket-sdk`) is an SDK holding `emulator/` and x86_64 system images; the AVD is created there on first use.
 
 ```bash
-scripts/emulator.sh start 37.2   # or 26; prints the serial once booted
+scripts/emulator.sh start 37.2   # prints the serial once booted
 (cd example && ANDROID_ABI=x86_64 ./build.sh android --emulator)
 ANDROID_SERIAL=emulator-5580 scripts/phone-check.sh
 scripts/emulator.sh stop
 ```
+
+The API 26 image boots, but the example cannot open its window there: it has no Vulkan, and the OpenGL ES renderer fails with `BadAlloc` / `already connected`, then Android reports "not responding" on the first touch. Check Android 8 on a phone.
 
 Name the emulator in every `adb` call when phones are attached. Keep the SDK's own `platform-tools` out of the way: an `adb` of another version restarts the server every device hangs off, so make `$POCKET_SDK/platform-tools/adb` a link to the `adb` you use.
 
@@ -52,6 +54,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
   6. Multi-line field: Enter and Shift+Enter add a line.
   7. Done, Go, Search, Send, Next, Previous fields: the return key shows that action; pressing it logs `key enter`. No field moves the focus by itself.
   8. Press Back with the keyboard up: the keyboard closes and the screen stays.
+- Observed (Gboard, Android 17): each field opens its keyboard and return key; on-screen keys log `commit`; Backspace on empty logs `key backspace`, Return `key enter`; Back closes the keyboard first. Accented letters, emoji, glide, suggestions and selection were not tried.
 - Script: types `abc` in the Plain field and `secret` in the Password field with `adb shell input text`.
 - Cannot prove: the fields have no caret movement or touch selection, so nothing about selection handles. `input text` sends key events and bypasses the keyboard's input connection.
 - Needs: none.
@@ -59,7 +62,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `lifecycle`
 
 - Steps: note the values; press Add one; press Show keyboard, then Hide keyboard; press HOME and return; recreate the Activity (`am start -f 0x10008000` with the screen's link, or the developer option "Don't keep activities"); toggle the system dark theme; rotate.
-- See: `count` stays at its value through HOME and recreation; `entry point runs` grows by one at each recreation; `safe area` clears the status and navigation bars; `keyboard inset` is above 0 with the keyboard up and 0 after; `appearance` and the colours follow the theme; `window` swaps on rotation; `window active: true` after returning.
+- See: `count` stays at its value through HOME and recreation; `entry point runs` grows by one at each recreation; `safe area` clears the status and navigation bars; `keyboard inset` (from GPUI's window insets) is above 0 with the keyboard up (336) and 0 after; `keyboard height` (`keyboard_height()`) stays 0, a defect: only iOS feeds it; `appearance` and the colours follow the theme; `window` swaps on rotation; `window active: true` after returning.
 - Cannot prove: state after the process is killed (the counter is in memory on purpose); an inset on a phone without a cutout.
 - Needs: none. The theme and rotation are phone settings, so they are by hand.
 
@@ -81,13 +84,14 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: Pick one file; Pick several files; Pick a directory; New path. Cancel one of them.
 - See: names with their size in bytes, which proves the copies can be read; `cancelled` after cancelling; Pick a directory answers `error Android file prompts support files only...`; New path answers `ok None`.
+- Observed: all as above.
 - Cannot prove: every provider (try Downloads and a cloud one); what happens if the process dies while the picker is up.
 - Needs: a made-up file on the phone. Do not pick a private one.
 
 ### `native-view`
 
 - Steps: Create view; rotate; Remove view; Create view; press Back; open the screen again.
-- See: a light grey rectangle under the result line, 200 dp high and as wide as the screen; it follows rotation; it disappears on Remove and on Back.
+- See: `ok PlatformView(1)` and an empty space under the result line. Defect: the light grey rectangle is laid out (it is in `dumpsys activity top`) but never drawn; only a view with its own surface on top, such as the video, shows. Remove and Back take it away.
 - Cannot prove: that a native view receives touches (use `webview`), or z-order with GPUI content.
 - Needs: none.
 
@@ -97,6 +101,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: New player; Load tone by path; Loop; Play; Is playing; Position; Duration; State; Half volume; Faster; Seek; Pause; Stop; Load tone by URL; Play; Drop player.
 - See: a beeping tone made by the app; `Load tone by path: ok Some(2000)` or close; `Is playing: ok true`; volume and pitch change by ear.
+- Observed: every call as above (`Is playing: ok false` after Stop and after loading again for a short tone); sound not heard.
 - Cannot prove: a network stream; errors, since Java failures still answer `ok`.
 - Needs: none. It makes sound.
 
@@ -118,8 +123,8 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `camera`
 
 - Steps: grant CAMERA; List cameras; Create camera; Start preview; Take picture; Start video; Stop video; Torch on; Flash off; Zoom range; Zoom in; Switch to front; Stop preview; Dispose camera. Then start a preview and press HOME, and again with a recreation.
-- See: the preview above the buttons; a torch; after HOME or Back the camera indicator goes off.
-- Known from the code, confirm: take picture and video may fail on Android 10 and later (no writable destination); Lock focus and Lock exposure do not lock; `Zoom range` always starts at 1; Switch to front does nothing.
+- See: `ok` for create and preview; video records to the cache; after Back the camera is released. Defects: no preview is visible (see `native-view`); Take picture answers `error Failed to capture photo` (no capture session); HOME leaves the camera open.
+- From the code, still unproven on a phone: Lock focus and Lock exposure do not lock; Switch to front does nothing. The emulator answers `Zoom range: ok 1 to 1`.
 - Cannot prove: picture quality; errors of flash, focus, exposure and zoom, which answer `ok`.
 - Needs: CAMERA.
 
@@ -127,6 +132,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: Set text; Get text; Has text; paste into another app.
 - See: `Get text: ok Some("set by the clipboard screen")`, `Has text: ok true`, the same text in the other app.
+- Observed: all as above; the keyboard offers the copied text.
 - Cannot prove: a background read, which Android 10 refuses.
 - Needs: none.
 
@@ -141,7 +147,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - The screen refuses on a physical device.
 - Steps: add a contact "Ada Example" with a made-up phone and address; grant READ_CONTACTS; All contacts; Search Ada; First contact.
-- See: the count and names; the phone and address of the first one.
+- See: the count and names; the phone and e-mail of the first one (`emails []` for a contact without any). The address is not shown.
 - Cannot prove: large or synced address books.
 - Needs: READ_CONTACTS; private data.
 
@@ -149,13 +155,14 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: open with `gpui://deeplink`; Launch link; Latest link; Count new links; `am start -a android.intent.action.VIEW -d gpui://again <id>`; Links counted; Latest link; Launch link.
 - See: `Some("gpui://deeplink")` twice; `Links counted: ok 1`; Latest link still `gpui://deeplink` (a new link does not update it, a known defect); Launch link then `gpui://again`.
+- Observed: all as above.
 - Cannot prove: links from a browser or another app.
 - Needs: none.
 
 ### `device_info`
 
 - Steps: press the button.
-- See: maker, model and Android version of the device; `physical true` on a phone, `false` on an emulator. The name is the device's code name.
+- See: maker, model and Android version of the device; `physical true` on a phone, `false` on an emulator (observed: `Google sdk_gphone16k_x86_64 OS 17 name emu64xa16k physical false`). The name is the device's code name.
 - Cannot prove: the emulator detection on every image.
 - Needs: none.
 
@@ -163,14 +170,14 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: Open file; Open files (pick two); Save path; Directory path; cancel one.
 - See: `<encoded name> at content://...`; `2: ...`; a `content://` address for save and directory; `cancelled` or `ok None`.
-- Cannot prove: that the address can be read or written (Pocket returns it as is).
+- Defect: the `content://` address cannot be read afterwards (`SecurityException`), the grant ending with the picker's own Activity.
+- Cannot prove: that the save and directory addresses can be written.
 - Needs: a made-up file.
 
 ### `image_picker`
 
 - Steps: Image from gallery; Several images; Video from gallery; Image from camera; Video from camera; cancel one.
-- See: a file name; a count and names; `cancelled`.
-- Known from the code, confirm: Image from camera answers `cancelled` even after a shot.
+- See: a number as the name (the gallery's); `2: ...` for several; `Video from camera: ok <name>`; `cancelled`. Defect: Image from camera answers `cancelled` even after a shot. The gallery's `content://` address cannot be read afterwards either (seen with a video).
 - Cannot prove: the picked content.
 - Needs: made-up pictures; a camera app. The gallery shows the phone's pictures: by hand only, and pick nothing private.
 
@@ -185,7 +192,8 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: Device supported; Can authenticate; Biometrics; Authenticate, once with success and once cancelled.
 - See: booleans matching the phone's enrolled biometrics; the system prompt; `Success`, then `ErrorUserCancelled`.
-- Known from the code, confirm: below Android 10, Can authenticate is `false` and Authenticate shows no prompt.
+- On an emulator: set a PIN, enrol a finger in Settings, touch with `adb emu finger touch 1`; observed `Biometrics: [Fingerprint]`, `Success`, `ErrorUserCancelled`.
+- From the code, unproven: below Android 10, Can authenticate is `false` and Authenticate shows no prompt.
 - Cannot prove: lockout.
 - Needs: an enrolled fingerprint or face (private). By hand.
 
@@ -193,13 +201,14 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: grant both location permissions; Service enabled; Last known position; Current position (outdoors or near a window); Distance; Bearing; turn location off and repeat Service enabled.
 - See: booleans; a position near you, or `error Failed to get current position` after up to 30 s; `Distance: ok 343...` (metres, Paris to London).
+- On an emulator, `adb emu geo fix <lon> <lat>` gives the position; Last known position answered `None` first.
 - Cannot prove: accuracy.
 - Needs: ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION; your position is private, do not copy it into a report.
 
 ### `maps`
 
 - Steps: Create map; Set center; Set zoom; Satellite; Add marker; Remove marker; Clear markers; Dispose map.
-- See: a grey placeholder (there is no map on Android); `ok` everywhere; the grey view disappears on Dispose.
+- See: `ok` everywhere. There is no map on Android, and the grey placeholder is never drawn (see `native-view`).
 - Cannot prove: anything about a map.
 - Needs: none.
 
@@ -213,15 +222,14 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `media_session` (Android only)
 
 - Steps: Init session; Set metadata; Say playing; look at the notification shade and lock screen; press a headset key; Last action; Say paused; Release session.
-- Known from the code, confirm: Init session is likely to fail, because it runs on a thread with no Java looper; the other calls then answer `ok` and do nothing.
-- See, if Init works: the title and artist in the media controls; `Last action: ok Some("Play")`; nothing left after Release.
+- Defect: Init session answers `error Java exception was thrown`. A session is still registered and takes the metadata (`dumpsys media_session`), but no callback: `Last action: ok None` after a media key. Release removes it.
 - Cannot prove: headset keys without a headset.
 - Needs: POST_NOTIFICATIONS on Android 13 and later.
 
 ### `microphone`
 
 - Steps: grant RECORD_AUDIO; Microphone available; Start recording; speak; Amplitude; Is recording; Pause; Resume; Stop recording. Start again and press HOME, then Back.
-- See: `ok "<cache path>"`; an amplitude between 0 and 1 that follows your voice; `Stop recording: ok <ms> ms at <path>`; the indicator goes off after Stop and Back.
+- See: `ok "<cache path>"`; an amplitude between 0 and 1 that follows your voice; `Stop recording: ok <ms> ms at <path>`; the indicator goes off after Stop and Back. Defect: HOME leaves it recording. With no sound the amplitude is 0.0.
 - Cannot prove: the sound of the file.
 - Needs: RECORD_AUDIO; the recording is private, keep it on the device.
 
@@ -236,6 +244,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: grant POST_NOTIFICATIONS on Android 13 and later; Initialize; Show notification; look at the shade; Cancel notification; Show; Cancel all.
 - See: "gpui-pocket / Notification from the example", then gone.
+- Observed: all as above.
 - Cannot prove: tapping it (no payload or action is attached).
 - Needs: POST_NOTIFICATIONS on Android 13 and later.
 
@@ -263,14 +272,14 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `sensors`
 
 - Steps: press the five buttons.
-- See: availability flags matching the phone; `ok None` for every reading, which is not implemented on Android.
+- See: availability flags matching the phone; `ok None` for every reading, which is not implemented on Android (observed: all available, `ok None`).
 - Cannot prove: any reading.
 - Needs: none.
 
 ### `share`
 
 - Steps: Share text; Share with title; Share address; close the sheet each time.
-- See: the share sheet with the text or address; `ok ()` as soon as the sheet opens.
+- See: the share sheet with the text or address; `ok ()` as soon as the sheet opens; Share with title shows the title in the sheet.
 - Cannot prove: what the receiving app gets (share into a notes app once).
 - Needs: none.
 
@@ -285,6 +294,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: Can launch web link; Can launch unknown scheme; Launch web link.
 - See: `ok true`, `ok false`, then the browser.
+- Observed: all as above; a fresh browser shows its welcome screen.
 - Cannot prove: every scheme.
 - Needs: a browser.
 
@@ -298,16 +308,17 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `video_player`
 
 - Steps: New player; Choose video; Load by URL; Play; Position; Duration; Video size; Is playing; Half volume; Faster; Seek; Loop; Pause; Dispose player. Then New player, Load by path, and Show surface, Hide surface.
-- See: the video above the buttons; its duration and size.
-- Known from the code, confirm: Load by path fails, the picker giving a `content://` address; Show surface and Hide surface change nothing visible.
+- Defect: Load by path and Load by URL both answer `error Failed to set video source`, the chosen address being unreadable (see `file_selector`), so the screen cannot play a picked video.
+- With a path in the app's cache (a temporary edit of `choose`): the video shows above the buttons, `3984 ms 1080x2400`; Dispose player then answers `error Java exception was thrown` (`CalledFromWrongThreadException`).
+- From the code, unproven: Show surface and Hide surface change nothing visible.
 - Cannot prove: streams.
 - Needs: a made-up video on the phone.
 
 ### `webview`
 
 - Steps: Load local page; type in the web field; tap the link; Go back; Run script; Reload; Stop loading; Dismiss; Load web page; rotate; press Back. This is the screen for touches on a native view (ticket 10).
-- See: the page above the buttons; touch, typing and the link work inside it; it disappears on Dismiss and on Back.
-- Known from the code, confirm: Run script, Go back, Reload and Stop loading answer `ok` and do nothing.
+- See: `ok loaded`, but the page is never drawn (see `native-view`). Touches still reach it: a tap in the empty space focuses the page and opens the keyboard, a selection toolbar can appear. It is gone after Back.
+- From the code, unproven while nothing is visible: Run script, Go back, Reload and Stop loading answer `ok` and do nothing.
 - Cannot prove: media or downloads in the page.
 - Needs: network for the web page.
 
