@@ -57,7 +57,8 @@ pub(super) fn drain(
         }
         if event.kind == 6 {
             finish_composition(slot);
-            if !press_enter(input) {
+            // The key press may move focus: the line break belongs to the old field.
+            if !press_enter(input) || event.session != SESSION.load(Ordering::Acquire) {
                 continue;
             }
             // Nothing took the key: commit the line break it stands for.
