@@ -9,7 +9,7 @@
 **Status:** ready-for-agent
 
 - [x] The only Java is the vendored accessibility class
-- [ ] CI fails on a new Java file
+- [x] CI fails on a new Java file
 - [ ] Lines of Kotlin are given per class, with the reason for each
 - [ ] A review covers the whole conversion: correctness, security, standards, licence, design
 - [ ] A full phone run passes on Android 8 and 11, and on an emulator with a recent Android
