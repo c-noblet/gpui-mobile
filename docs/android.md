@@ -66,6 +66,8 @@ android {
 
 ## Run the example
 
+The example has one screen per system feature and per Package; `gpui://<name>` opens one at launch. See [example/README.md](../example/README.md) and [checks.md](checks.md).
+
 ### Prerequisites
 
 - **Rust** 1.100+ (the official `gpui-macros` 0.3.0 uses `str::trim_prefix`, stable since 1.100.0)

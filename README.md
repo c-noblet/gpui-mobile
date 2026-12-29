@@ -6,6 +6,8 @@ The Android and iOS platform layer for [GPUI](https://github.com/zed-industries/
 
 It serves its owner's apps. They prove it and adapt to it.
 
+It has no component: Material, Glass and shared widgets live in gpui-pocket-ui, which depends on this crate. The element that places a native view stays here, as `gpui_pocket::platform_view_element`.
+
 ## State
 
 Before 0.1. No promise of a stable API or of support. Issues and pull requests are closed to others, nothing is published on crates.io, and security problems can be [reported in private](SECURITY.md).
@@ -24,7 +26,11 @@ Version 0.1 is a Git tag on gpui-pocket and on gpui-pocket-ui. It comes when:
 | Other Android versions | Not tried on a phone. The minimum is API 26. |
 | iOS (experimental) | CI compiles it. Nobody tests it on a device, and it gains nothing until an app needs it. |
 
-The example app has not been launched since the rename.
+The example app has not been launched since it was rewritten.
+
+## Example
+
+[`example/`](example/README.md) has one plain screen per system feature and per Package. [docs/checks.md](docs/checks.md) says what to check on each, and `scripts/phone-check.sh` runs what can be scripted.
 
 ## Use it from an app
 

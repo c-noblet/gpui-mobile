@@ -9,6 +9,7 @@
 7. Build tooling: scripts that locate the Java sources by the package name `"gpui-mobile"`, update scripts, `allow-git` in `deny.toml`, licence notice templates.
 8. Test scripts that start `dev.gpui.mobile.GpuiActivity` with `adb`: new class name.
 9. Regenerate the licence notices.
+10. Components: `gpui_mobile::components` is gone. Material, Glass and shared are in the gpui-pocket-ui crate. `components::platform_view_element` is now `gpui_pocket::platform_view_element`.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 
