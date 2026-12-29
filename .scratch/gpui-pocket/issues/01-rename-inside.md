@@ -6,11 +6,11 @@
 
 **Blocked by:** The batch of recovered fixes is on `main`
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The last commit before the rename is tagged: apps stay on it or on an earlier commit until they migrate
+- [x] The last commit before the rename is tagged: apps stay on it or on an earlier commit until they migrate
 - [x] Crate, Rust paths, Android package, manifests, JNI names, log tags, CI and documentation use the new names. A search for the old ones finds only credits, history and modification notices
-- [ ] Every JNI entry point is checked: a wrong name compiles and fails at launch. The example is launched on a phone and each Package screen opened
+- [x] Every JNI entry point is checked: a wrong name compiles and fails at launch. The example is launched on a phone and each Package screen opened
 - [x] Both crates cannot be published, and the publish workflow is gone
 - [x] `AGENTS.md`, `CODING_STANDARDS.md` and the templates of modification notices describe an independent project
 
@@ -25,3 +25,4 @@ Four commits on `pocket/rename`: crate and Rust paths, Android package, publish 
 
 Still open: the tag on the last commit before the rename (fixes may still be added to the batch under phone test), and the launch of the example on a phone with each Package screen opened.
 
+Merged and proven: tag `before-gpui-pocket`, first launch on Android 8.0 (Galaxy S7 edge) without a link or class error, every scripted Package screen opened there and on an Android 17 emulator.
