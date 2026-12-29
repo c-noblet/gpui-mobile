@@ -290,25 +290,6 @@ fn load(env: &mut Env<'_>, view: &JObject<'_>, params: &HashMap<String, String>)
 }
 
 /// The view of a media Package, from the static method of its class.
-fn package_view<'local>(
-    env: &mut Env<'local>,
-    activity: &JObject<'_>,
-    class: &str,
-    method: &jni::strings::JNIStr,
-    id: Option<&String>,
-) -> JavaResult<JObject<'local>> {
-    let id: i32 = id.and_then(|id| id.parse().ok()).ok_or("no media id")?;
-    let class = jni_helpers::load_class(env, activity, class)?;
-    Ok(env
-        .call_static_method(
-            &class,
-            method,
-            jni::jni_sig!("(Landroid/app/Activity;I)Landroid/view/View;"),
-            &[JValue::Object(activity), JValue::Int(id)],
-        )?
-        .l()?)
-}
-
 fn content<'local>(
     env: &mut Env<'local>,
     activity: &JObject<'_>,
@@ -322,13 +303,11 @@ fn content<'local>(
             let id = params.get("player_id").and_then(|id| id.parse().ok());
             crate::packages::video_player::surface_view(env, activity, id.ok_or("no player id")?)
         }
-        "camera_preview" => package_view(
-            env,
-            activity,
-            "io.github.c_noblet.gpui_pocket.GpuiCamera",
-            jni::jni_str!("createPreviewSurface"),
-            params.get("session_id"),
-        ),
+        #[cfg(feature = "camera")]
+        "camera_preview" => {
+            let id = params.get("session_id").and_then(|id| id.parse().ok());
+            crate::packages::camera::preview_view(env, activity, id.ok_or("no camera id")?)
+        }
         // A map is a placeholder: the real one needs the Maps SDK.
         "map" => {
             let view = frame_layout(env, activity)?;

@@ -7,12 +7,20 @@
 //! - iOS: AVFoundation (`AVCaptureSession`, `AVCaptureDevice`) via Objective-C
 //! - Android: Camera2 API via JNI
 //!
+//! On Android the camera is released when the app is paused (HOME, a permission dialog,
+//! a picker): call [`start_preview`] again to open it, and again after [`set_camera`]
+//! fails. Until then the other calls are errors. A video recording is stopped, and
+//! [`stop_video_recording`] returns what it had. Pictures need a running preview, and
+//! none can be taken while recording.
+//!
 //! Inspired by [camera](https://pub.dev/packages/camera).
 //!
 //! Feature-gated behind `camera`.
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(any(test, target_os = "android"))]
+mod geometry;
 #[cfg(target_os = "ios")]
 mod ios;
 
@@ -101,6 +109,22 @@ impl CameraHandle {
             preview_handle: None,
         }
     }
+}
+
+/// The view the preview draws into, for `android::views`. UI thread only.
+#[cfg(target_os = "android")]
+pub(crate) fn preview_view<'local>(
+    env: &mut jni::Env<'local>,
+    activity: &jni::objects::JObject<'_>,
+    id: u32,
+) -> crate::android::java::JavaResult<jni::objects::JObject<'local>> {
+    android::preview_view(env, activity, id)
+}
+
+/// Android paused the app.
+#[cfg(target_os = "android")]
+pub(crate) fn app_paused() {
+    android::app_paused();
 }
 
 /// Register the "camera_preview" platform view factory.
@@ -201,6 +225,9 @@ pub fn create_camera(
 pub fn start_preview(handle: &mut CameraHandle) -> Result<(), String> {
     // Dispose existing preview if any
     stop_preview(handle)?;
+
+    #[cfg(target_os = "android")]
+    android::reopen(handle)?;
 
     ensure_factory_registered();
 

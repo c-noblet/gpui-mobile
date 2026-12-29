@@ -98,4 +98,6 @@ pub mod microphone;
 pub(crate) fn app_paused() {
     #[cfg(feature = "microphone")]
     microphone::app_paused();
+    #[cfg(feature = "camera")]
+    camera::app_paused();
 }
