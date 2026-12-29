@@ -56,31 +56,11 @@ pub(super) fn ui_keyboard_type(keyboard_type: crate::KeyboardType) -> isize {
 ///
 /// # Safety
 /// `view` must be a live UITextView, accessed on the UIKit main thread.
+#[expect(clippy::wildcard_enum_match_arm, reason = "baseline")]
 pub(super) unsafe fn configure_field_traits(
     view: *mut objc2::runtime::AnyObject,
     keyboard_type: crate::KeyboardType,
     secure: bool,
-    action: gpui::TextInputAction,
-) {
-    let send_bool: unsafe extern "C-unwind" fn(
-        *mut objc2::runtime::AnyObject,
-        objc2::runtime::Sel,
-        bool,
-    ) = unsafe { std::mem::transmute(objc2::ffi::objc_msgSend as unsafe extern "C-unwind" fn()) };
-    unsafe {
-        configure_keyboard_traits(view, ui_keyboard_type(keyboard_type));
-        send_bool(view, objc2::sel!(setSecureTextEntry:), secure);
-        configure_return_key(view, action);
-    }
-}
-
-/// Set the return key of the native text view, reloading a keyboard that is up.
-///
-/// # Safety
-/// `view` must be a live UITextView, accessed on the UIKit main thread.
-#[expect(clippy::wildcard_enum_match_arm, reason = "baseline")]
-pub(super) unsafe fn configure_return_key(
-    view: *mut objc2::runtime::AnyObject,
     action: gpui::TextInputAction,
 ) {
     use gpui::TextInputAction;
@@ -98,7 +78,14 @@ pub(super) unsafe fn configure_return_key(
         objc2::runtime::Sel,
         isize,
     ) = unsafe { std::mem::transmute(objc2::ffi::objc_msgSend as unsafe extern "C-unwind" fn()) };
+    let send_bool: unsafe extern "C-unwind" fn(
+        *mut objc2::runtime::AnyObject,
+        objc2::runtime::Sel,
+        bool,
+    ) = unsafe { std::mem::transmute(objc2::ffi::objc_msgSend as unsafe extern "C-unwind" fn()) };
     unsafe {
+        configure_keyboard_traits(view, ui_keyboard_type(keyboard_type));
+        send_bool(view, objc2::sel!(setSecureTextEntry:), secure);
         send_int(view, objc2::sel!(setReturnKeyType:), return_key);
         let first_responder: bool = objc2::msg_send![view, isFirstResponder];
         if first_responder {

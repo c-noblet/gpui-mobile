@@ -310,7 +310,8 @@ pub fn show_keyboard_with_type(keyboard_type: KeyboardType) {
 /// An `action` other than `Unspecified` wins over the one the focused field
 /// configures through GPUI's `TextInputConfiguration`, of which only `Go`,
 /// `Search`, `Send`, `Next` and `Previous` are honoured. The other preferences
-/// there (autocorrect, capitalisation, suggestions) are not.
+/// there (autocorrect, capitalisation, suggestions) are not. iOS honours none of
+/// it: its return key types a line break and sends no `enter` key press.
 /// A secure field gets a password input type, which keyboards neither learn from
 /// nor offer suggestions for. On Android, [`KeyboardType::Terminal`] ignores
 /// `action`, so that Enter stays a newline. On desktop this is a no-op.
@@ -394,7 +395,7 @@ pub fn hide_keyboard() {
 ///
 /// A configured `Done` is left out. It would send Escape when Enter is not handled,
 /// and component libraries report it for a field that configured nothing.
-#[cfg(any(target_os = "android", target_os = "ios", test))]
+#[cfg(any(target_os = "android", test))]
 pub(crate) fn return_key_action(
     asked: gpui::TextInputAction,
     configured: gpui::TextInputAction,
