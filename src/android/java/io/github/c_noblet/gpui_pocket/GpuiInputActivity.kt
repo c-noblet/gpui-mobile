@@ -3,6 +3,7 @@ package io.github.c_noblet.gpui_pocket
 
 import android.app.NativeActivity
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
@@ -63,6 +65,7 @@ open class GpuiInputActivity : NativeActivity() {
     private fun drawBelowTheViews() {
         window.takeSurface(null)
         window.setFormat(PixelFormat.TRANSLUCENT)
+        showBehindSystemBars()
         val surface = SurfaceView(this)
         surface.holder.addCallback(this)
         (window.decorView as ViewGroup).addView(
@@ -73,6 +76,19 @@ open class GpuiInputActivity : NativeActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
+    }
+
+    // A drawn window paints its system bars over GPUI, black with a theme that does not ask
+    // to draw them. They stay see-through, so GPUI's own colours show under the icons.
+    @Suppress("DEPRECATION") // Android 15 ignores the colours: its bars are see-through.
+    private fun showBehindSystemBars() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
     }
 
     // With predictive Back (targetSdk 36, or an app that opts in) Android sends no
