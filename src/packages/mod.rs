@@ -92,3 +92,10 @@ pub mod deeplink;
 
 #[cfg(feature = "microphone")]
 pub mod microphone;
+
+/// Android paused the app: what holds the camera or the microphone gives it back.
+#[cfg(target_os = "android")]
+pub(crate) fn app_paused() {
+    #[cfg(feature = "microphone")]
+    microphone::app_paused();
+}

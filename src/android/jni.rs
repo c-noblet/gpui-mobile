@@ -88,6 +88,8 @@ pub static NATIVE_INITIALIZED: AtomicBool = AtomicBool::new(false);
 /// processes them AFTER `poll_events` returns.
 static PAUSE_PENDING: AtomicBool = AtomicBool::new(false);
 static RESUME_PENDING: AtomicBool = AtomicBool::new(false);
+/// `onPause` itself: `PAUSE_PENDING` is also set by a mere loss of focus.
+static BACKGROUND_PENDING: AtomicBool = AtomicBool::new(false);
 static TERM_WINDOW_PENDING: AtomicBool = AtomicBool::new(false);
 static INIT_WINDOW_PENDING: AtomicBool = AtomicBool::new(false);
 static WINDOW_RESIZED_PENDING: AtomicBool = AtomicBool::new(false);
@@ -1067,6 +1069,10 @@ pub fn run_event_loop(app: &AndroidApp) {
             }
         }
 
+        if BACKGROUND_PENDING.swap(false, Ordering::Relaxed) {
+            crate::packages::app_paused();
+        }
+
         // 5. Pause / background
         if PAUSE_PENDING.swap(false, Ordering::Relaxed) {
             log::info!("deferred: Pause (iter={})", iteration);
@@ -1172,6 +1178,8 @@ pub fn run_event_loop(app: &AndroidApp) {
     }
 
     log::info!("run_event_loop: exiting main loop");
+    // A pause that came with the destruction may not have been handled.
+    crate::packages::app_paused();
     end_activity(app);
 }
 
@@ -1436,6 +1444,7 @@ fn handle_main_event(_app: &AndroidApp, event: MainEvent<'_>) {
 
         MainEvent::Pause => {
             log::info!("MainEvent::Pause");
+            BACKGROUND_PENDING.store(true, Ordering::Relaxed);
             // set_active uses AtomicBool so it never blocks.
             PAUSE_PENDING.store(true, Ordering::Relaxed);
         }

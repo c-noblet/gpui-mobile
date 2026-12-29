@@ -10,6 +10,7 @@ use jni::objects::{JObject, JValue};
 use jni::refs::Global;
 use jni::strings::JNIStr;
 use parking_lot::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 /// `MediaRecorder.AudioSource.MIC`.
@@ -27,9 +28,12 @@ struct Session {
 enum State {
     Idle,
     Recording(Session),
+    /// The app was paused: what the recording gave, until it is asked for.
+    Interrupted(Result<Recording, String>),
 }
 
 static STATE: Mutex<State> = Mutex::new(State::Idle);
+static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
 
 /// The file extension, `MediaRecorder.OutputFormat` and `MediaRecorder.AudioEncoder`.
 /// Android has no WAV output: it picks its default under that name.
@@ -43,6 +47,10 @@ fn encoding(format: AudioFormat) -> (&'static str, i32, i32) {
 
 pub(super) fn is_available() -> bool {
     java::call(|_, _| Ok(())).is_ok()
+}
+
+pub(super) fn set_background_recording(keep: bool) {
+    IN_BACKGROUND.store(keep, Ordering::Release);
 }
 
 fn new_path(env: &mut Env<'_>, activity: &JObject<'_>, extension: &str) -> JavaResult<String> {
@@ -193,8 +201,21 @@ fn finish(session: Session) -> Result<Recording, String> {
 pub(super) fn stop_recording() -> Result<Recording, String> {
     match std::mem::replace(&mut *STATE.lock(), State::Idle) {
         State::Recording(session) => finish(session),
+        State::Interrupted(recording) => recording,
         State::Idle => Err("not recording".into()),
     }
+}
+
+/// Gives the microphone back, unless the app asked to record in the background.
+pub(super) fn app_paused() {
+    if IN_BACKGROUND.load(Ordering::Acquire) {
+        return;
+    }
+    let mut state = STATE.lock();
+    *state = match std::mem::replace(&mut *state, State::Idle) {
+        State::Recording(session) => State::Interrupted(finish(session)),
+        other @ (State::Idle | State::Interrupted(_)) => other,
+    };
 }
 
 pub(super) fn is_recording() -> bool {
