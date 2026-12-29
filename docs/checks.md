@@ -246,6 +246,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 - Steps: grant POST_NOTIFICATIONS on Android 13 and later; Initialize; Show notification; look at the shade; Cancel notification; Show; Cancel all.
 - See: "gpui-pocket / Notification from the example", then gone.
 - Observed: all as above.
+- Observed without the permission: both calls answer `ok ()`, nothing is shown and nothing is asked.
 - Cannot prove: tapping it (no payload or action is attached).
 - Needs: POST_NOTIFICATIONS on Android 13 and later.
 

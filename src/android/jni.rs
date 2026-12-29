@@ -204,10 +204,14 @@ pub fn with_env<T>(f: impl FnOnce(&mut jni::Env) -> Result<T, String>) -> Result
     let vm = java_vm_safe()?;
     let mut result: Option<Result<T, String>> = None;
     vm.attach_current_thread(|env: &mut jni::Env| -> Result<(), jni::errors::Error> {
-        // A call that failed in Java leaves its exception pending: it is the error,
-        // and the next call on this thread must not find it.
+        // A call that failed in Java leaves its exception pending: it is the error.
         result = Some(f(env).map_err(|error| take_exception(env).unwrap_or(error)));
-        env.exception_clear();
+        // Some callers return early without clearing one, and the next JNI call
+        // on this thread would then abort the process.
+        if env.exception_check() {
+            env.exception_describe();
+            env.exception_clear();
+        }
         Ok(())
     })
     .map_err(|e: jni::errors::Error| e.to_string())?;
