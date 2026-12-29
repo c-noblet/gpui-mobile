@@ -78,6 +78,7 @@ pub use gpui;
     allow(dead_code, reason = "baseline")
 )]
 pub(crate) mod fling_guard;
+mod font_scale;
 #[cfg_attr(not(target_os = "ios"), allow(dead_code, reason = "baseline"))]
 pub(crate) mod frame_demand;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
@@ -86,6 +87,7 @@ pub(crate) mod frame_pacer;
 pub(crate) mod handler_slot;
 #[cfg(any(target_os = "android", target_os = "ios", test))]
 mod link;
+pub use font_scale::{font_scale, set_font_scale_callback};
 pub mod momentum;
 pub mod packages;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
@@ -469,6 +471,22 @@ pub fn safe_area_insets() -> (f32, f32, f32, f32) {
     (0.0, 0.0, 0.0, 0.0)
 }
 
+// ── Screen reader ────────────────────────────────────────────────────────────
+
+/// Asks the screen reader to say `text` without moving its focus, for a
+/// snackbar or an error. Nothing happens when no screen reader is on or no
+/// Activity is attached.
+///
+/// Android only, through `View.announceForAccessibility`, which Android 16
+/// deprecates in favour of live regions and pane titles. GPUI's live regions
+/// have not been heard through TalkBack, so this is the call until they are.
+pub fn announce(text: &str) {
+    #[cfg(target_os = "android")]
+    android::jni::announce(text.to_string());
+    #[cfg(not(target_os = "android"))]
+    let _ = text;
+}
+
 // ── platform modules ─────────────────────────────────────────────────────────
 
 #[cfg(target_os = "ios")]
@@ -527,6 +545,14 @@ mod deep_link_tests {
 #[cfg(all(test, not(target_os = "android")))]
 #[path = "android/keyboard.rs"]
 mod android_keyboard_host_tests;
+
+#[cfg(all(test, not(target_os = "android")))]
+#[path = "android/picker.rs"]
+mod android_picker_host_tests;
+
+#[cfg(all(test, not(target_os = "android")))]
+#[path = "android/ime.rs"]
+mod ime;
 
 // ── public re-exports ────────────────────────────────────────────────────────
 

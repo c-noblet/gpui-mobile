@@ -88,6 +88,8 @@ pub static NATIVE_INITIALIZED: AtomicBool = AtomicBool::new(false);
 /// processes them AFTER `poll_events` returns.
 static PAUSE_PENDING: AtomicBool = AtomicBool::new(false);
 static RESUME_PENDING: AtomicBool = AtomicBool::new(false);
+/// `onPause` itself: `PAUSE_PENDING` is also set by a mere loss of focus.
+static BACKGROUND_PENDING: AtomicBool = AtomicBool::new(false);
 static TERM_WINDOW_PENDING: AtomicBool = AtomicBool::new(false);
 static INIT_WINDOW_PENDING: AtomicBool = AtomicBool::new(false);
 static WINDOW_RESIZED_PENDING: AtomicBool = AtomicBool::new(false);
@@ -171,7 +173,7 @@ fn leave_activity() {
 
 use android_activity::{AndroidApp, MainEvent, PollEvent};
 
-use super::keyboard::{KeyboardTraits, android_keyboard_request};
+use super::keyboard::{KeyboardTraits, editor_settings};
 use super::platform::{AndroidPlatform, SharedPlatform};
 
 use jni::JavaVM;
@@ -204,11 +206,28 @@ pub fn with_env<T>(f: impl FnOnce(&mut jni::Env) -> Result<T, String>) -> Result
     let vm = java_vm_safe()?;
     let mut result: Option<Result<T, String>> = None;
     vm.attach_current_thread(|env: &mut jni::Env| -> Result<(), jni::errors::Error> {
-        result = Some(f(env));
+        // A call that failed in Java leaves its exception pending: it is the error.
+        result = Some(f(env).map_err(|error| take_exception(env).unwrap_or(error)));
+        // Some callers return early without clearing one, and the next JNI call
+        // on this thread would then abort the process.
+        if env.exception_check() {
+            env.exception_describe();
+            env.exception_clear();
+        }
         Ok(())
     })
     .map_err(|e: jni::errors::Error| e.to_string())?;
     result.unwrap()
+}
+
+/// Clears a pending Java exception and returns it as `class: message`.
+pub(crate) fn take_exception(env: &mut jni::Env<'_>) -> Option<String> {
+    match env.exception_catch() {
+        Err(jni::errors::Error::CaughtJavaException { name, msg, .. }) => {
+            Some(format!("{name}: {msg}"))
+        }
+        Ok(()) | Err(_) => None,
+    }
 }
 
 /// Convenience alias: kept so existing callers that import `obtain_env`
@@ -256,25 +275,39 @@ impl<T> JniExt<T> for jni::errors::Result<T> {
     }
 }
 
+/// Whether this thread is an `android_main`: GPUI's thread.
+pub(crate) fn on_gpui_thread() -> bool {
+    OWN_PLATFORM.with(Cell::get).is_some()
+}
+
 /// Find an application class by name using the Activity's classloader.
 ///
 /// From native threads, `JNIEnv::FindClass` uses the system classloader
 /// which doesn't know about application classes.  This helper uses the
 /// Activity's classloader via `activity.getClass().getClassLoader().loadClass(name)`.
 ///
-/// `class_name` uses Java dot notation (e.g. `"io.github.c_noblet.gpui_pocket.GpuiHelper"`).
+/// `class_name` uses Java dot notation (e.g. `"io.github.c_noblet.gpui_pocket.GpuiLocationListener"`).
 pub fn find_app_class<'local>(
     env: &mut jni::Env<'local>,
     class_name: &str,
 ) -> Result<jni::objects::JClass<'local>, String> {
     let act = activity(env)?;
+    load_class(env, &act, class_name)
+}
 
+/// [`find_app_class`] through the class loader of `context`, for when the Activity
+/// is no longer the platform's.
+pub(crate) fn load_class<'local>(
+    env: &mut jni::Env<'local>,
+    context: &JObject<'_>,
+    class_name: &str,
+) -> Result<jni::objects::JClass<'local>, String> {
     // activity.getClassLoader() — call on the Context instance directly.
     // Do NOT use activity.getClass().getClassLoader(): NativeActivity is a
     // framework class loaded by BootClassLoader, which cannot see app classes.
     let class_loader = env
         .call_method(
-            &act,
+            context,
             jni::jni_str!("getClassLoader"),
             jni::jni_sig!("()Ljava/lang/ClassLoader;"),
             &[],
@@ -288,7 +321,7 @@ pub fn find_app_class<'local>(
             msg
         })?;
 
-    // classLoader.loadClass("io.github.c_noblet.gpui_pocket.GpuiHelper")
+    // classLoader.loadClass("io.github.c_noblet.gpui_pocket.GpuiLocationListener")
     let jname = env.new_string(class_name).e()?;
     let loaded = env
         .call_method(
@@ -691,44 +724,19 @@ fn process_input_events(app: &AndroidApp) {
                                 return android_activity::InputStatus::Unhandled;
                             }
 
-                            // Check if this touch lands on a platform view.
-                            //
-                            // On Android with NativeActivity, ALL touch events go
-                            // to the native surface first. Platform views are real
-                            // Java Views in a FrameLayout overlay, but they won't
-                            // receive touches unless we skip GPUI dispatch and let
-                            // Android's view hierarchy handle the event instead.
-                            //
-                            // We use the primary pointer for the hit-test on DOWN
-                            // actions. Physical pixel coordinates are converted to
-                            // logical pixels to match PlatformViewBounds.
-                            let hits_platform_view = {
-                                let registry = crate::platform_view::PlatformViewRegistry::global();
-                                if registry.active_view_count() > 0 {
-                                    let primary = motion_event.pointer_at_index(
-                                        match action {
-                                            MotionAction::PointerDown | MotionAction::PointerUp => {
-                                                motion_event.pointer_index()
-                                            }
-                                            _ => 0,
-                                        }
-                                    );
-                                    let scale = win.scale_factor();
-                                    let logical_x = primary.x() / scale;
-                                    let logical_y = primary.y() / scale;
-                                    registry.hit_test(logical_x, logical_y)
-                                } else {
-                                    false
-                                }
-                            };
-
-                            if hits_platform_view {
-                                log::debug!(
-                                    "process_input_events: touch hits platform view, skipping GPUI dispatch",
-                                );
-                                // Return Unhandled so android-activity can pass
-                                // the event back to the Java view hierarchy where
-                                // the platform view's FrameLayout lives.
+                            // A gesture that starts on a native view is left unhandled
+                            // to its end: Android then hands it to the views.
+                            static TOUCH: crate::platform_view::TouchOwner =
+                                crate::platform_view::TouchOwner::new();
+                            let starts = matches!(action, MotionAction::Down);
+                            let to_native = TOUCH.to_native(starts, || {
+                                let registry =
+                                    crate::platform_view::PlatformViewRegistry::global();
+                                let primary = motion_event.pointer_at_index(0);
+                                let scale = win.scale_factor();
+                                registry.hit_test(primary.x() / scale, primary.y() / scale)
+                            });
+                            if to_native {
                                 return android_activity::InputStatus::Unhandled;
                             }
 
@@ -837,6 +845,40 @@ fn process_input_events(app: &AndroidApp) {
 
 // ── main event loop ───────────────────────────────────────────────────────────
 
+/// The first window did not open, so nothing will ever be drawn and the splash
+/// screen would stay until Android reports the app as not responding. Says so in
+/// words and leaves.
+fn give_up_without_graphics(app: &AndroidApp) {
+    app.run_on_java_main_thread(Box::new(|| {
+        let left = super::java::call(|env, activity| {
+            let text = env.new_string(NO_GRAPHICS)?;
+            let toast = env
+                .call_static_method(
+                    jni::jni_str!("android/widget/Toast"),
+                    jni::jni_str!("makeText"),
+                    jni::jni_sig!(
+                        "(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;"
+                    ),
+                    &[
+                        jni::objects::JValue::Object(activity),
+                        jni::objects::JValue::Object(&text),
+                        // `Toast.LENGTH_LONG`.
+                        jni::objects::JValue::Int(1),
+                    ],
+                )?
+                .l()?;
+            env.call_method(&toast, jni::jni_str!("show"), jni::jni_sig!("()V"), &[])?;
+            env.call_method(activity, jni::jni_str!("finish"), jni::jni_sig!("()V"), &[])?;
+            Ok(())
+        });
+        if let Err(error) = left {
+            log::error!("cannot leave after the window failed to open: {error}");
+        }
+    }));
+}
+
+const NO_GRAPHICS: &str = "This app cannot start: no usable graphics on this device.";
+
 /// The event loop that processes `android-activity` events and drives the
 /// platform.
 ///
@@ -906,7 +948,7 @@ pub fn run_event_loop(app: &AndroidApp) {
         if let Some(platform) = platform() {
             if platform.should_quit() {
                 log::info!("run_event_loop: platform requested quit");
-                dispose_all_platform_views();
+                super::views::dispose_all();
                 break;
             }
             // Android started a new Activity before destroying this one, and its
@@ -1026,6 +1068,7 @@ pub fn run_event_loop(app: &AndroidApp) {
                             }
                             Err(e) => {
                                 log::error!("failed to open window: {e:#}");
+                                give_up_without_graphics(app);
                             }
                         }
                     }
@@ -1055,10 +1098,19 @@ pub fn run_event_loop(app: &AndroidApp) {
             if let Some((active_hz, _)) = query_display_refresh_rates() {
                 super::frame_source::set_refresh_rate_hz(active_hz);
             }
+            let resized = read_font_scale();
             if let Some(platform) = platform() {
                 platform.notify_keyboard_layout_change();
                 platform.refresh_appearance();
+                if let Some(win) = platform.primary_window().filter(|_| resized) {
+                    // Draws again, for what reads the font scale while it renders.
+                    win.handle_resize();
+                }
             }
+        }
+
+        if BACKGROUND_PENDING.swap(false, Ordering::Relaxed) {
+            crate::packages::app_paused();
         }
 
         // 5. Pause / background
@@ -1071,7 +1123,7 @@ pub fn run_event_loop(app: &AndroidApp) {
                 }
             }
             // Pause platform views
-            pause_platform_views();
+            super::views::pause();
         }
 
         // 6. Resume / foreground
@@ -1090,7 +1142,7 @@ pub fn run_event_loop(app: &AndroidApp) {
                 }
             }
             // Resume platform views
-            resume_platform_views();
+            super::views::resume();
             rearm_deferred_system_chrome();
         }
 
@@ -1166,6 +1218,8 @@ pub fn run_event_loop(app: &AndroidApp) {
     }
 
     log::info!("run_event_loop: exiting main loop");
+    // A pause that came with the destruction may not have been handled.
+    crate::packages::app_paused();
     end_activity(app);
 }
 
@@ -1387,60 +1441,6 @@ fn apply_ime_inset() {
     }
 }
 
-/// Pause all platform views when the app goes to background.
-fn pause_platform_views() {
-    let _ = with_env(|env| {
-        if let Ok(helper_class) =
-            find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")
-        {
-            let _ = env.call_static_method(
-                &helper_class,
-                jni::jni_str!("pauseAll"),
-                jni::jni_sig!("()V"),
-                &[],
-            );
-            env.exception_clear();
-        }
-        Ok(())
-    });
-}
-
-/// Resume all platform views when the app returns to foreground.
-fn resume_platform_views() {
-    let _ = with_env(|env| {
-        if let Ok(helper_class) =
-            find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")
-        {
-            let _ = env.call_static_method(
-                &helper_class,
-                jni::jni_str!("resumeAll"),
-                jni::jni_sig!("()V"),
-                &[],
-            );
-            env.exception_clear();
-        }
-        Ok(())
-    });
-}
-
-/// Dispose all platform views during app shutdown.
-fn dispose_all_platform_views() {
-    let _ = with_env(|env| {
-        if let Ok(helper_class) =
-            find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")
-        {
-            let _ = env.call_static_method(
-                &helper_class,
-                jni::jni_str!("disposeAll"),
-                jni::jni_sig!("()V"),
-                &[],
-            );
-            env.exception_clear();
-        }
-        Ok(())
-    });
-}
-
 /// Handle a single `MainEvent` from `android-activity`.
 #[expect(
     clippy::too_many_lines,
@@ -1484,6 +1484,7 @@ fn handle_main_event(_app: &AndroidApp, event: MainEvent<'_>) {
 
         MainEvent::Pause => {
             log::info!("MainEvent::Pause");
+            BACKGROUND_PENDING.store(true, Ordering::Relaxed);
             // set_active uses AtomicBool so it never blocks.
             PAUSE_PENDING.store(true, Ordering::Relaxed);
         }
@@ -1673,6 +1674,7 @@ pub fn init_platform(app: &AndroidApp) -> &'static Arc<AndroidPlatform> {
     log::info!("init_platform: AndroidPlatform created");
 
     OWN_PLATFORM.with(|own| own.set(Some(platform)));
+    crate::packages::clipboard::android::prime(app);
     MAIN_THREAD.with(|thread| thread.set(Some(MainThread::count())));
     if let Some(earlier) = lock(&PLATFORM).replace(platform) {
         // An earlier `android_main` has not ended its loop: wake it, in case it is
@@ -1682,7 +1684,86 @@ pub fn init_platform(app: &AndroidApp) -> &'static Arc<AndroidPlatform> {
     }
     wait_for_earlier_main_threads();
     reset_keyboard_state();
+    super::views::forget_all();
+    read_font_scale();
     platform
+}
+
+/// Reads `Configuration.fontScale`, and says whether it changed.
+pub(crate) fn read_font_scale() -> bool {
+    let scale = super::java::call(|env, activity| {
+        let resources = env
+            .call_method(
+                activity,
+                jni::jni_str!("getResources"),
+                jni::jni_sig!("()Landroid/content/res/Resources;"),
+                &[],
+            )?
+            .l()?;
+        let configuration = env
+            .call_method(
+                &resources,
+                jni::jni_str!("getConfiguration"),
+                jni::jni_sig!("()Landroid/content/res/Configuration;"),
+                &[],
+            )?
+            .l()?;
+        Ok(env
+            .get_field(
+                &configuration,
+                jni::jni_str!("fontScale"),
+                jni::jni_sig!("F"),
+            )?
+            .f()?)
+    });
+    match scale {
+        Ok(scale) => crate::font_scale::update(scale),
+        Err(error) => {
+            log::warn!("font scale: {error}");
+            false
+        }
+    }
+}
+
+/// `crate::announce`: said through the window's decor view, on the UI thread.
+pub(crate) fn announce(text: String) {
+    let say = move || {
+        let said = super::java::call(|env, activity| {
+            let window = env
+                .call_method(
+                    activity,
+                    jni::jni_str!("getWindow"),
+                    jni::jni_sig!("()Landroid/view/Window;"),
+                    &[],
+                )?
+                .l()?;
+            let view = env
+                .call_method(
+                    &window,
+                    jni::jni_str!("getDecorView"),
+                    jni::jni_sig!("()Landroid/view/View;"),
+                    &[],
+                )?
+                .l()?;
+            let text = env.new_string(&text)?;
+            env.call_method(
+                &view,
+                jni::jni_str!("announceForAccessibility"),
+                jni::jni_sig!("(Ljava/lang/CharSequence;)V"),
+                &[jni::objects::JValue::Object(&text)],
+            )?;
+            Ok(())
+        });
+        if let Err(error) = said {
+            log::debug!("announce: {error}");
+        }
+    };
+    // SAFETY: both calls only read the ids of this process and thread.
+    if unsafe { libc::gettid() == libc::getpid() } {
+        say();
+    } else if let Some(app) = android_app() {
+        app.run_on_java_main_thread(Box::new(say));
+    }
 }
 
 // ── system chrome (status bar / navigation bar) ───────────────────────────────
@@ -2172,18 +2253,18 @@ pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
 #[expect(clippy::cast_possible_wrap, reason = "baseline")]
 pub(crate) fn show_configured_keyboard_android() {
     KEYBOARD_SHOWN.store(true, Ordering::Release);
-    let request = android_keyboard_request(effective_traits());
+    let settings = editor_settings(effective_traits());
     let session = super::text_input::new_session();
     if let Err(error) = with_env(|env| {
         let activity = activity(env)?;
         env.call_method(
             &activity,
             jni::jni_str!("gpuiShowKeyboard"),
-            jni::jni_sig!("(IZIJ)V"),
+            jni::jni_sig!("(IIZJ)V"),
             &[
-                JValue::Int(request.kind),
-                JValue::Bool(request.secure),
-                JValue::Int(request.action),
+                JValue::Int(settings.input_type),
+                JValue::Int(settings.ime_options),
+                JValue::Bool(settings.no_autofill),
                 JValue::Long(session as i64),
             ],
         )
@@ -2236,34 +2317,6 @@ pub(super) fn reset_keyboard_composition() {
         );
         env.exception_clear();
         result.map_err(|e| e.to_string())?;
-        Ok(())
-    });
-}
-
-/// Receive Java InputConnection updates without touching GPUI on the UI thread.
-///
-/// # Safety
-/// Called by JNI with a valid Java string and JNI call frame.
-#[unsafe(no_mangle)]
-#[expect(clippy::cast_sign_loss, reason = "baseline")]
-pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeIme(
-    _env: *mut c_void,
-    _class: *mut c_void,
-    session: i64,
-    kind: i32,
-    text: *mut c_void,
-    start: i32,
-    end: i32,
-) {
-    let _ = with_env(|env| {
-        let text = unsafe { JObject::from_raw(env, text as jni::sys::jobject) };
-        super::text_input::enqueue(super::text_input::ImeEvent {
-            session: session as u64,
-            kind,
-            text: get_string(env, &text),
-            start: start.max(0) as usize,
-            end: end.max(0) as usize,
-        });
         Ok(())
     });
 }
@@ -2331,6 +2384,31 @@ pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity
 
 // ── JNI export for GpuiActivity splash screen ────────────────────────────────
 
+/// `GpuiActivity.onDestroy`: releases the media session, which is not part of every build.
+///
+/// # Safety
+/// Must only be called from the JVM on a valid JNI thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiActivity_nativeOnDestroy(
+    _env: *mut std::ffi::c_void,
+    this: *mut std::ffi::c_void,
+) {
+    // When the app quits by itself, the platform has let the Activity go by now.
+    #[cfg(feature = "media_session")]
+    {
+        let released = with_env(|env| {
+            // SAFETY: JNI hands a live reference for the length of this call.
+            let activity = unsafe { JObject::from_raw(env, this.cast()) };
+            crate::packages::media_session::release_on_destroy(env, &activity)
+        });
+        if let Err(error) = released {
+            log::error!("media session release failed: {error}");
+        }
+    }
+    #[cfg(not(feature = "media_session"))]
+    let _ = this;
+}
+
 /// Called from `GpuiActivity.nativeIsInitialized()` to check whether the
 /// native library has finished initializing (first frame rendered).
 ///
@@ -2389,58 +2467,6 @@ pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiActivity_nati
         drop(url_string);
         Ok(())
     });
-}
-
-/// JNI bridge: receive a media action from `GpuiMediaSession` system controls.
-///
-/// Actions: "play", "pause", "stop", "next", "previous"
-///
-/// # Safety
-/// Must only be called from the JVM on a valid JNI thread with a valid `action` jobject.
-#[cfg(feature = "media_session")]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiMediaSession_nativeMediaAction(
-    _env: *mut std::ffi::c_void,
-    _class: *mut std::ffi::c_void,
-    action: *mut std::ffi::c_void,
-) {
-    let action_raw = action as jni::sys::jobject;
-    let _ = with_env(|env| {
-        let action_obj = unsafe { JObject::from_raw(env, action_raw) };
-        let action_str = get_string(env, &action_obj);
-
-        let media_action = match action_str.as_str() {
-            "play" => crate::packages::media_session::MediaAction::Play,
-            "pause" => crate::packages::media_session::MediaAction::Pause,
-            "stop" => crate::packages::media_session::MediaAction::Stop,
-            "next" => crate::packages::media_session::MediaAction::Next,
-            "previous" => crate::packages::media_session::MediaAction::Previous,
-            other => {
-                log::warn!("nativeMediaAction: unknown action '{}'", other);
-                return Ok(());
-            }
-        };
-
-        log::info!("nativeMediaAction: {:?}", media_action);
-        crate::packages::media_session::notify_action(media_action);
-        Ok(())
-    });
-}
-
-/// JNI bridge: receive a seek request from `GpuiMediaSession` system controls.
-///
-/// # Safety
-/// Must only be called from the JVM on a valid JNI thread.
-#[cfg(feature = "media_session")]
-#[unsafe(no_mangle)]
-#[expect(clippy::cast_sign_loss, reason = "baseline")]
-pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiMediaSession_nativeMediaSeek(
-    _env: *mut std::ffi::c_void,
-    _class: *mut std::ffi::c_void,
-    position_ms: i64,
-) {
-    log::info!("nativeMediaSeek: {}ms", position_ms);
-    crate::packages::media_session::notify_seek(position_ms as u64);
 }
 
 #[cfg(test)]

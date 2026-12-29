@@ -62,13 +62,18 @@ impl Default for ImagePickerOptions {
 /// A file picked by the user.
 #[derive(Debug, Clone)]
 pub struct PickedFile {
-    /// Absolute file path (or content URI on Android).
+    /// Absolute file path: on Android, a copy in the app's cache.
     pub path: String,
     /// Display name of the file.
     pub name: String,
 }
 
 /// Pick a single image from the gallery or camera.
+///
+/// It waits for the user, so on Android it is an error on GPUI's and the UI thread,
+/// like the other calls here. On Android a picture
+/// from the camera needs `GpuiCaptureProvider` in the manifest, with the authority
+/// `<application id>.gpui.capture`, and the Kotlin folder of this Package.
 ///
 /// Returns `Ok(None)` if the user cancelled.
 pub fn pick_image(options: &ImagePickerOptions) -> Result<Option<PickedFile>, String> {

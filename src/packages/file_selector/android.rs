@@ -1,188 +1,153 @@
-// Modified by the shared fork (c-noblet/gpui-mobile).
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
 
-use super::{OpenFileOptions, SaveFileOptions, SelectedFile};
-use crate::android::jni::{self as jni_helpers, JniExt};
+//! The Storage Access Framework, through `GpuiRequestActivity`.
+
+use super::{OpenFileOptions, SaveFileOptions, SelectedFile, TypeGroup};
+use crate::android::java::{self, JavaResult};
+use crate::android::picking::{Picked, pick};
+use jni::Env;
 use jni::objects::{JObject, JValue};
+use std::path::PathBuf;
 
-const HELPER_CLASS: &str = "io.github.c_noblet.gpui_pocket.GpuiFilePicker";
+const OPEN: &str = "android.intent.action.OPEN_DOCUMENT";
+const CREATE: &str = "android.intent.action.CREATE_DOCUMENT";
+const TREE: &str = "android.intent.action.OPEN_DOCUMENT_TREE";
+const OPENABLE: &str = "android.intent.category.OPENABLE";
+/// `FLAG_GRANT_READ_URI_PERMISSION | FLAG_GRANT_WRITE_URI_PERMISSION`.
+const GRANT_READ_WRITE: i32 = 3;
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, String> {
-    let mime_types = build_mime_string(options);
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-
-        let j_mime = env.new_string(&mime_types).e()?;
-
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("openFile"),
-                jni::jni_sig!("(Landroid/app/Activity;Ljava/lang/String;)Ljava/lang/String;"),
-                &[JValue::Object(&activity), JValue::Object(&j_mime)],
-            )
-            .and_then(|v| v.l())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        if result.is_null() {
-            return Ok(None);
-        }
-
-        let path = jni_helpers::get_string(env, &result);
-        let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-        Ok(Some(SelectedFile { path, name }))
-    })
+fn open(options: &OpenFileOptions, multiple: bool) -> Result<Vec<SelectedFile>, String> {
+    let types = mime_types(&options.accept_type_groups);
+    let picked = pick(move |env| {
+        let intent = java::new_intent(env, OPEN)?;
+        java::add_category(env, &intent, OPENABLE)?;
+        java::put_bool(
+            env,
+            &intent,
+            "android.intent.extra.ALLOW_MULTIPLE",
+            multiple,
+        )?;
+        accept(env, &intent, &types)?;
+        Ok(intent)
+    })?;
+    let Some(picked) = picked else {
+        return Ok(Vec::new());
+    };
+    let uris = picked.uris()?;
+    Ok(picked.import(&uris)?.into_iter().map(selected).collect())
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String> {
-    let mime_types = build_mime_string(options);
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-
-        let j_mime = env.new_string(&mime_types).e()?;
-
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("openFiles"),
-                jni::jni_sig!("(Landroid/app/Activity;Ljava/lang/String;)[Ljava/lang/String;"),
-                &[JValue::Object(&activity), JValue::Object(&j_mime)],
-            )
-            .and_then(|v| v.l())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        if result.is_null() {
-            return Ok(vec![]);
-        }
-
-        let arr = unsafe { jni::objects::JObjectArray::<JObject>::from_raw(env, result.as_raw()) };
-        let len = arr.len(env).e()?;
-        let mut files = Vec::with_capacity(len);
-        for i in 0..len {
-            let obj: JObject = arr.get_element(env, i).e()?;
-            let path = jni_helpers::get_string(env, &obj);
-            let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-            files.push(SelectedFile { path, name });
-        }
-        Ok(files)
-    })
-}
-
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-
-        let mime_types = build_mime_string_from_save(options);
-        let j_mime = env.new_string(&mime_types).e()?;
-        let j_name = env
-            .new_string(options.suggested_name.as_deref().unwrap_or("untitled"))
-            .e()?;
-
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("getSavePath"),
-                jni::jni_sig!(
-                    "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"
-                ),
-                &[
-                    JValue::Object(&activity),
-                    JValue::Object(&j_mime),
-                    JValue::Object(&j_name),
-                ],
-            )
-            .and_then(|v| v.l())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        if result.is_null() {
-            return Ok(None);
-        }
-
-        let path = jni_helpers::get_string(env, &result);
-        Ok(Some(path))
-    })
-}
-
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn get_directory_path(_initial_directory: Option<&str>) -> Result<Option<String>, String> {
-    jni_helpers::with_env(|env| {
-        let activity = jni_helpers::activity(env)?;
-        let cls = jni_helpers::find_app_class(env, HELPER_CLASS)?;
-
-        let result = env
-            .call_static_method(
-                &cls,
-                jni::jni_str!("getDirectoryPath"),
-                jni::jni_sig!("(Landroid/app/Activity;)Ljava/lang/String;"),
-                &[JValue::Object(&activity)],
-            )
-            .and_then(|v| v.l())
-            .map_err(|e| {
-                env.exception_clear();
-                e.to_string()
-            })?;
-
-        if result.is_null() {
-            return Ok(None);
-        }
-
-        let path = jni_helpers::get_string(env, &result);
-        Ok(Some(path))
-    })
-}
-
-fn build_mime_string(options: &OpenFileOptions) -> String {
-    if options.accept_type_groups.is_empty() {
-        return "*/*".to_string();
+fn selected(file: PathBuf) -> SelectedFile {
+    let name = file
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    SelectedFile {
+        path: file.to_string_lossy().into_owned(),
+        name,
     }
-    let mut mimes: Vec<String> = Vec::new();
-    for group in &options.accept_type_groups {
-        if !group.mime_types.is_empty() {
-            mimes.extend(group.mime_types.iter().cloned());
-        } else if !group.extensions.is_empty() {
-            for ext in &group.extensions {
-                mimes.push(extension_to_mime(ext));
+}
+
+fn accept(env: &mut Env<'_>, intent: &JObject<'_>, types: &[String]) -> JavaResult<()> {
+    match types {
+        [only] => java::set_type(env, intent, only),
+        _ => {
+            java::set_type(env, intent, "*/*")?;
+            if types.is_empty() {
+                return Ok(());
             }
+            let types: Vec<&str> = types.iter().map(String::as_str).collect();
+            let array = java::string_array(env, &types)?;
+            let key = env.new_string("android.intent.extra.MIME_TYPES")?;
+            env.call_method(
+                intent,
+                jni::jni_str!("putExtra"),
+                jni::jni_sig!("(Ljava/lang/String;[Ljava/lang/String;)Landroid/content/Intent;"),
+                &[JValue::Object(&key), JValue::Object(&array)],
+            )?;
+            Ok(())
+        }
+    }
+}
+
+pub(super) fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, String> {
+    Ok(open(options, false)?.into_iter().next())
+}
+
+pub(super) fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String> {
+    open(options, true)
+}
+
+/// The address of what was created or chosen, with a grant the app keeps: a
+/// document to write or a directory cannot be copied into the cache.
+fn keep(picked: Option<Picked>) -> Result<Option<String>, String> {
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let (Some(data), Some(uri)) = (&picked.data, picked.uris()?.into_iter().next()) else {
+        return Ok(None);
+    };
+    java::call(|env, activity| {
+        let flags = env
+            .call_method(data, jni::jni_str!("getFlags"), jni::jni_sig!("()I"), &[])?
+            .i()?;
+        let resolver = env
+            .call_method(
+                activity,
+                jni::jni_str!("getContentResolver"),
+                jni::jni_sig!("()Landroid/content/ContentResolver;"),
+                &[],
+            )?
+            .l()?;
+        env.call_method(
+            &resolver,
+            jni::jni_str!("takePersistableUriPermission"),
+            jni::jni_sig!("(Landroid/net/Uri;I)V"),
+            &[JValue::Object(&uri), JValue::Int(flags & GRANT_READ_WRITE)],
+        )?;
+        crate::android::import::string_of(env, &uri, jni::jni_str!("toString"))
+    })
+}
+
+pub(super) fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String> {
+    let mime = mime_types(&options.accept_type_groups)
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| "*/*".into());
+    let name = options
+        .suggested_name
+        .clone()
+        .unwrap_or_else(|| "untitled".into());
+    keep(pick(move |env| {
+        let intent = java::new_intent(env, CREATE)?;
+        java::add_category(env, &intent, OPENABLE)?;
+        java::set_type(env, &intent, &mime)?;
+        java::put_string(env, &intent, "android.intent.extra.TITLE", &name)?;
+        Ok(intent)
+    })?)
+}
+
+pub(super) fn get_directory_path(
+    _initial_directory: Option<&str>,
+) -> Result<Option<String>, String> {
+    keep(pick(|env| java::new_intent(env, TREE))?)
+}
+
+/// The MIME types of the groups; empty when any file is accepted.
+fn mime_types(groups: &[TypeGroup]) -> Vec<String> {
+    let mut types = Vec::new();
+    for group in groups {
+        if !group.mime_types.is_empty() {
+            types.extend(group.mime_types.iter().cloned());
+        } else if !group.extensions.is_empty() {
+            types.extend(group.extensions.iter().map(|ext| extension_to_mime(ext)));
         } else {
-            mimes.push("*/*".to_string());
+            return Vec::new();
         }
     }
-    if mimes.is_empty() {
-        "*/*".to_string()
-    } else {
-        mimes.join("|")
+    if types.iter().any(|mime| mime == "*/*") {
+        types.clear();
     }
-}
-
-fn build_mime_string_from_save(options: &SaveFileOptions) -> String {
-    if options.accept_type_groups.is_empty() {
-        return "*/*".to_string();
-    }
-    let mut mimes: Vec<String> = Vec::new();
-    for group in &options.accept_type_groups {
-        if !group.mime_types.is_empty() {
-            mimes.extend(group.mime_types.iter().cloned());
-        } else if !group.extensions.is_empty() {
-            for ext in &group.extensions {
-                mimes.push(extension_to_mime(ext));
-            }
-        }
-    }
-    mimes.first().cloned().unwrap_or_else(|| "*/*".to_string())
+    types
 }
 
 fn extension_to_mime(ext: &str) -> String {

@@ -86,6 +86,25 @@ fn send_window_content_changed(env: &mut JNIEnv, host: &JObject, virtual_view_id
     send_completed_event(env, host, event);
 }
 
+/// How many UTF-16 units were removed and added after the common prefix, up to the common
+/// suffix. The indices are signed: an empty text has its last one at -1.
+fn changed_counts(old: &[u16], new: &[u16], prefix: usize) -> (jint, jint) {
+    let first_difference = prefix as jint;
+    let mut old_index = old.len() as jint - 1;
+    let mut new_index = new.len() as jint - 1;
+    while old_index >= first_difference && new_index >= first_difference {
+        if old[old_index as usize] != new[new_index as usize] {
+            break;
+        }
+        old_index -= 1;
+        new_index -= 1;
+    }
+    (
+        old_index - first_difference + 1,
+        new_index - first_difference + 1,
+    )
+}
+
 fn send_text_changed(
     env: &mut JNIEnv,
     host: &JObject,
@@ -123,32 +142,22 @@ fn send_text_changed(
     let new = env.new_string(new).unwrap();
     env.call_method(&text_list, "add", "(Ljava/lang/Object;)Z", &[(&new).into()])
         .unwrap();
-    // Note: This algorithm, translated from code in Flutter, assumes
-    // that the indices are signed.
+    let (removed, added) = changed_counts(&old_u16, &new_u16, i);
     let first_difference = i as jint;
     env.call_method(&event, "setFromIndex", "(I)V", &[first_difference.into()])
         .unwrap();
-    let mut old_index = (old_u16.len() - 1) as jint;
-    let mut new_index = (new_u16.len() - 1) as jint;
-    while old_index >= first_difference && new_index >= first_difference {
-        if old_u16[old_index as usize] != new_u16[new_index as usize] {
-            break;
-        }
-        old_index -= 1;
-        new_index -= 1;
-    }
     env.call_method(
         &event,
         "setRemovedCount",
         "(I)V",
-        &[(old_index - first_difference + 1).into()],
+        &[removed.into()],
     )
     .unwrap();
     env.call_method(
         &event,
         "setAddedCount",
         "(I)V",
-        &[(new_index - first_difference + 1).into()],
+        &[added.into()],
     )
     .unwrap();
     send_completed_event(env, host, event);
@@ -421,5 +430,29 @@ impl QueuedEvents {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::changed_counts;
+
+    fn counts(old: &str, new: &str) -> (i32, i32) {
+        let old = old.encode_utf16().collect::<Vec<_>>();
+        let new = new.encode_utf16().collect::<Vec<_>>();
+        let prefix = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+        changed_counts(&old, &new, prefix)
+    }
+
+    #[test]
+    fn a_text_that_was_or_becomes_empty() {
+        assert_eq!(counts("", "abc"), (0, 3));
+        assert_eq!(counts("a", ""), (1, 0));
+    }
+
+    #[test]
+    fn a_change_in_the_middle() {
+        assert_eq!(counts("abc", "abXc"), (0, 1));
+        assert_eq!(counts("abc", "ac"), (1, 0));
     }
 }

@@ -157,17 +157,34 @@ pub fn size<T>(width: T, height: T) -> Size<T> {
 // ── sub-modules ──────────────────────────────────────────────────────────────
 
 mod a11y;
+#[allow(dead_code, reason = "only the calendar and contacts Packages use it")]
+pub(crate) mod cursor;
 pub mod dispatcher;
 pub mod display;
 mod document_picker;
 pub(crate) mod frame_source;
 pub mod host;
+mod ime;
+mod ime_jni;
+pub(crate) mod import;
+pub(crate) mod java;
 pub mod jni;
 pub mod keyboard;
+#[cfg(any(feature = "audio", feature = "video_player"))]
+pub(crate) mod media_player;
+mod picker;
+#[allow(dead_code, reason = "only the picker Packages use it")]
+pub(crate) mod picking;
 pub mod platform;
 pub mod platform_view;
+pub(crate) mod request;
 mod system_font_fallback;
 mod text_input;
+#[cfg_attr(
+    not(feature = "webview"),
+    allow(dead_code, reason = "the web calls are the webview Package's")
+)]
+pub(crate) mod views;
 pub mod window;
 
 // ── public re-exports ─────────────────────────────────────────────────────────

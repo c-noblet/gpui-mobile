@@ -52,7 +52,7 @@ pub struct SaveFileOptions {
 /// A file selected by the user.
 #[derive(Debug, Clone)]
 pub struct SelectedFile {
-    /// Absolute path or content URI of the file.
+    /// Absolute path of the file: on Android and iOS, a copy the app owns.
     pub path: String,
     /// Display name of the file.
     pub name: String,
@@ -60,7 +60,8 @@ pub struct SelectedFile {
 
 /// Open a file picker to select a single file.
 ///
-/// Returns `Ok(None)` if the user cancelled.
+/// Returns `Ok(None)` if the user cancelled. It waits for the user, so on Android it
+/// is an error on GPUI's and the UI thread, like the other calls here.
 pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, String> {
     #[cfg(target_os = "ios")]
     {
@@ -97,6 +98,9 @@ pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String
 }
 
 /// Open a save dialog to get a file path from the user.
+///
+/// On Android this and [`get_directory_path`] give a `content://` address, with a
+/// grant the app keeps; write to it through `ContentResolver`.
 ///
 /// Returns `Ok(None)` if the user cancelled.
 pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String> {

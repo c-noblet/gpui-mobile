@@ -1,4 +1,9 @@
 //! Microphone — audio recording support.
+//!
+//! On Android the microphone is released when the app is paused (HOME, a permission
+//! dialog, a picker), unless [`set_background_recording`] says otherwise. The recording
+//! made until then is kept: [`stop_recording`] returns it, [`is_recording`] is `false`, and
+//! the app calls [`start_recording`] again to go on, in a new file.
 
 #[cfg(target_os = "android")]
 mod android;
@@ -82,6 +87,28 @@ pub fn start_recording(config: &RecordingConfig) -> Result<String, String> {
         let _ = config;
         Err("microphone is only available on iOS and Android".into())
     }
+}
+
+/// Whether a recording goes on once the app is paused. Off by default.
+///
+/// This only stops this crate from releasing the microphone. To hear anything from the
+/// background, Android 9 and later also want a foreground service of type `microphone`,
+/// which the app has to run itself. Android only: does nothing elsewhere.
+pub fn set_background_recording(keep: bool) {
+    #[cfg(target_os = "android")]
+    {
+        android::set_background_recording(keep);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = keep;
+    }
+}
+
+/// Android paused the app.
+#[cfg(target_os = "android")]
+pub(crate) fn app_paused() {
+    android::app_paused();
 }
 
 /// Stop recording and return the recording result.

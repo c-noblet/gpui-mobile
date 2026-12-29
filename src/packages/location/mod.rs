@@ -75,6 +75,9 @@ pub fn is_location_service_enabled() -> Result<bool, String> {
 }
 
 /// Get the current position (one-shot).
+///
+/// It waits up to 30 seconds, so on Android it is an error on GPUI's and the UI thread.
+/// Without a location permission it is an error too.
 #[allow(unused_variables, reason = "baseline")]
 pub fn get_current_position(settings: &LocationSettings) -> Result<Position, String> {
     #[cfg(target_os = "ios")]

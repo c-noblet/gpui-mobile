@@ -21,14 +21,20 @@
 //! ```
 
 use crate::platform_view::{PlatformViewBounds, PlatformViewHandle};
-use gpui::{ParentElement, Styled, div};
+use gpui::{Bounds, ElementId, ParentElement, Pixels, Styled, Window, div, px};
 use std::sync::Arc;
 
 /// Create a GPUI element that hosts a native platform view.
 ///
 /// The element reserves layout space and updates the platform view's
-/// position and size on every paint. The native view is shown when
-/// painted and hidden when the element is removed from the tree.
+/// position and size on every paint. On Android the view is clipped to the
+/// part of the element that GPUI shows (its content mask), so it does not cover
+/// what is around a scrolled list; iOS does not clip it yet. It is hidden when
+/// no part shows and when the element is no longer painted.
+///
+/// A native view is above everything GPUI draws: a menu, a dialog or a label
+/// painted over the element stays under it, and so do rounded corners and
+/// opacity. It also follows a scroll a frame or so late.
 ///
 /// The returned element can be styled with `.w()`, `.h()`, `.size()`,
 /// `.flex_grow(1.)`, etc. to control how much space it occupies in the layout.
@@ -38,19 +44,55 @@ pub fn platform_view_element(handle: Arc<PlatformViewHandle>) -> gpui::Div {
             // Prepaint: capture bounds
             move |bounds, _window, _cx| bounds,
             // Paint: synchronize native view position
-            move |_bounds, prepaint_bounds, _window, _cx| {
-                let logical_bounds = PlatformViewBounds {
-                    x: prepaint_bounds.origin.x.as_f32(),
-                    y: prepaint_bounds.origin.y.as_f32(),
-                    width: prepaint_bounds.size.width.as_f32(),
-                    height: prepaint_bounds.size.height.as_f32(),
-                };
-                handle.set_bounds(logical_bounds);
-                handle.set_visible(true);
+            move |_bounds, prepaint_bounds, window, _cx| {
+                let shown = prepaint_bounds.intersect(&window.content_mask().bounds);
+                handle.set_frame(logical(prepaint_bounds), logical(shown));
+                handle.set_visible(shown.size.width > px(0.) && shown.size.height > px(0.));
+                hide_when_not_painted(&handle, window);
             },
         )
         .size_full(),
     )
+}
+
+fn logical(bounds: Bounds<Pixels>) -> PlatformViewBounds {
+    PlatformViewBounds {
+        x: bounds.origin.x.as_f32(),
+        y: bounds.origin.y.as_f32(),
+        width: bounds.size.width.as_f32(),
+        height: bounds.size.height.as_f32(),
+    }
+}
+
+/// Kept in GPUI's element state, which is dropped after the first frame that does
+/// not paint the element: left out of the tree, or scrolled out of a `list`.
+struct Painted {
+    handle: Arc<PlatformViewHandle>,
+    paint: u64,
+}
+
+impl Drop for Painted {
+    fn drop(&mut self) {
+        // Painted since, under another parent: the view belongs there now.
+        if self.handle.paints() == self.paint {
+            self.handle.set_visible(false);
+        }
+    }
+}
+
+fn hide_when_not_painted(handle: &Arc<PlatformViewHandle>, window: &mut Window) {
+    let paint = handle.count_paint();
+    let id = ElementId::NamedInteger("platform-view".into(), handle.id().0);
+    window.with_global_id(id, |id, window| {
+        window.with_element_state(id, |state: Option<Painted>, _| {
+            let mut state = state.unwrap_or_else(|| Painted {
+                handle: handle.clone(),
+                paint,
+            });
+            state.paint = paint;
+            ((), state)
+        });
+    });
 }
 
 /// A higher-level wrapper that creates the platform view from the registry

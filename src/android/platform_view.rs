@@ -3,9 +3,10 @@
 //! Android platform view implementation.
 //!
 //! Embeds native Android `View` instances in the GPUI render tree using
-//! hybrid composition. Native views are added to the NativeActivity's
-//! content view hierarchy and positioned to match GPUI element bounds.
+//! hybrid composition: they are added to the Activity's window and positioned to
+//! match GPUI element bounds (`views.rs`).
 
+use super::views;
 use crate::platform_view::{
     PlatformView, PlatformViewBounds, PlatformViewFactory, PlatformViewId, PlatformViewParams,
 };
@@ -19,182 +20,45 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub struct AndroidPlatformView {
     id: PlatformViewId,
     view_type: String,
-    /// JNI global reference to the Android View object.
-    /// 0 means no view (disposed or not yet created).
-    #[allow(dead_code, reason = "baseline")]
-    java_view_ref: std::sync::atomic::AtomicUsize,
     disposed: AtomicBool,
-    bounds: std::sync::Mutex<PlatformViewBounds>,
+    /// Where the view was last placed, and the part to show: a paint repeats them
+    /// on every frame.
+    placed: parking_lot::Mutex<(PlatformViewBounds, Option<PlatformViewBounds>)>,
 }
 
 impl AndroidPlatformView {
-    /// Create a new Android platform view.
-    ///
-    /// This allocates the Rust-side state. The actual Android `View` is
-    /// created via JNI in a separate step.
+    /// Create a new Android platform view. The view itself appears on the UI
+    /// thread's next turn; a failure there is logged.
     pub fn new(view_type: &str, params: &PlatformViewParams) -> Result<Self, String> {
         let id = PlatformViewId::next();
-
-        let view = Self {
+        views::create(
+            id,
+            view_type.to_string(),
+            params.bounds,
+            params.creation_params.clone(),
+        )?;
+        Ok(Self {
             id,
             view_type: view_type.to_string(),
-            java_view_ref: std::sync::atomic::AtomicUsize::new(0),
             disposed: AtomicBool::new(false),
-            bounds: std::sync::Mutex::new(params.bounds),
-        };
-
-        // Create the native Android view via JNI
-        view.create_native_view(params)?;
-
-        Ok(view)
-    }
-
-    /// Create the native Android View via JNI.
-    #[expect(clippy::cast_possible_wrap, clippy::unwrap_used, reason = "baseline")]
-    fn create_native_view(&self, params: &PlatformViewParams) -> Result<(), String> {
-        use super::jni::{JniExt, activity, find_app_class, with_env};
-        use jni::objects::JValue;
-
-        with_env(|env| {
-            let helper_class =
-                find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")?;
-            let view_type_jstr = env.new_string(&self.view_type).map_err(|e| e.to_string())?;
-            let view_id = self.id.0 as i64;
-
-            let bounds = self.bounds.lock().unwrap();
-            let x = bounds.x;
-            let y = bounds.y;
-            let width = bounds.width;
-            let height = bounds.height;
-            drop(bounds);
-
-            // Serialize creation_params as "key1=value1|key2=value2"
-            let creation_params_str: String = params
-                .creation_params
-                .iter()
-                .map(|(k, v)| format!("{}={}", k, v))
-                .collect::<Vec<_>>()
-                .join("|");
-            let creation_params_jstr = env.new_string(&creation_params_str).e()?;
-
-            let act = activity(env)?;
-
-            let result = env
-                .call_static_method(
-                    &helper_class,
-                    jni::jni_str!("createView"),
-                    jni::jni_sig!(
-                        "(Landroid/app/Activity;Ljava/lang/String;JFFFFLjava/lang/String;)Z"
-                    ),
-                    &[
-                        JValue::Object(&act),
-                        JValue::Object(&view_type_jstr),
-                        JValue::Long(view_id),
-                        JValue::Float(x),
-                        JValue::Float(y),
-                        JValue::Float(width),
-                        JValue::Float(height),
-                        JValue::Object(&creation_params_jstr),
-                    ],
-                )
-                .map_err(|e| {
-                    env.exception_clear();
-                    format!("createView JNI call failed: {}", e)
-                })?;
-
-            let success = result.z().unwrap_or(false);
-            if !success {
-                return Err("GpuiPlatformView.createView returned false".to_string());
-            }
-
-            log::info!(
-                "AndroidPlatformView: created native view id={} type='{}'",
-                self.id,
-                self.view_type
-            );
-            Ok(())
+            placed: parking_lot::Mutex::new((params.bounds, None)),
         })
     }
 
-    /// Update the native view's bounds via JNI.
-    #[expect(clippy::cast_possible_wrap, reason = "baseline")]
-    fn update_native_bounds(&self, bounds: &PlatformViewBounds) {
-        use super::jni::{find_app_class, with_env};
-        use jni::objects::JValue;
-
-        let view_id = self.id.0 as i64;
-        let _ = with_env(|env| {
-            let helper_class =
-                find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")?;
-            let _ = env
-                .call_static_method(
-                    &helper_class,
-                    jni::jni_str!("setBounds"),
-                    jni::jni_sig!("(JFFFF)V"),
-                    &[
-                        JValue::Long(view_id),
-                        JValue::Float(bounds.x),
-                        JValue::Float(bounds.y),
-                        JValue::Float(bounds.width),
-                        JValue::Float(bounds.height),
-                    ],
-                )
-                .map_err(|e| {
-                    env.exception_clear();
-                    format!("setBounds failed: {}", e)
-                })?;
-            Ok(())
-        });
+    fn place(&self, bounds: PlatformViewBounds, visible: Option<PlatformViewBounds>) {
+        let previous = std::mem::replace(&mut *self.placed.lock(), (bounds, visible));
+        if previous != (bounds, visible) {
+            self.apply(|| views::set_bounds(self.id, bounds, visible));
+        }
     }
 
-    /// Update the native view's visibility via JNI.
-    #[expect(clippy::cast_possible_wrap, reason = "baseline")]
-    fn update_native_visibility(&self, visible: bool) {
-        use super::jni::{find_app_class, with_env};
-        use jni::objects::JValue;
-
-        let view_id = self.id.0 as i64;
-        let _ = with_env(|env| {
-            let helper_class =
-                find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")?;
-            let _ = env
-                .call_static_method(
-                    &helper_class,
-                    jni::jni_str!("setVisible"),
-                    jni::jni_sig!("(JZ)V"),
-                    &[JValue::Long(view_id), JValue::Bool(visible)],
-                )
-                .map_err(|e| {
-                    env.exception_clear();
-                    format!("setVisible failed: {}", e)
-                })?;
-            Ok(())
-        });
-    }
-
-    /// Remove and dispose the native view via JNI.
-    #[expect(clippy::cast_possible_wrap, reason = "baseline")]
-    fn dispose_native_view(&self) {
-        use super::jni::{find_app_class, with_env};
-        use jni::objects::JValue;
-
-        let view_id = self.id.0 as i64;
-        let _ = with_env(|env| {
-            let helper_class =
-                find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")?;
-            let _ = env
-                .call_static_method(
-                    &helper_class,
-                    jni::jni_str!("disposeView"),
-                    jni::jni_sig!("(J)V"),
-                    &[JValue::Long(view_id)],
-                )
-                .map_err(|e| {
-                    env.exception_clear();
-                    format!("disposeView failed: {}", e)
-                })?;
-            Ok(())
-        });
+    fn apply(&self, change: impl FnOnce() -> Result<(), String>) {
+        if self.disposed.load(Ordering::Relaxed) {
+            return;
+        }
+        if let Err(error) = change() {
+            log::warn!("{}: {error}", self.id);
+        }
     }
 }
 
@@ -207,55 +71,29 @@ impl PlatformView for AndroidPlatformView {
         &self.view_type
     }
 
-    #[expect(clippy::unwrap_used, reason = "baseline")]
     fn set_bounds(&self, bounds: PlatformViewBounds) {
-        if self.disposed.load(Ordering::Relaxed) {
-            return;
-        }
-        *self.bounds.lock().unwrap() = bounds;
-        self.update_native_bounds(&bounds);
+        self.place(bounds, None);
+    }
+
+    fn set_frame(&self, bounds: PlatformViewBounds, visible: PlatformViewBounds) {
+        self.place(bounds, Some(visible));
     }
 
     fn set_visible(&self, visible: bool) {
-        if self.disposed.load(Ordering::Relaxed) {
-            return;
-        }
-        self.update_native_visibility(visible);
+        self.apply(|| views::set_visible(self.id, visible));
     }
 
-    #[expect(clippy::cast_possible_wrap, reason = "baseline")]
     fn set_z_index(&self, z_index: i32) {
-        if self.disposed.load(Ordering::Relaxed) {
-            return;
-        }
-        use super::jni::{find_app_class, with_env};
-        use jni::objects::JValue;
-
-        let view_id = self.id.0 as i64;
-        let _ = with_env(|env| {
-            let helper_class =
-                find_app_class(env, "io.github.c_noblet.gpui_pocket.GpuiPlatformView")?;
-            let _ = env
-                .call_static_method(
-                    &helper_class,
-                    jni::jni_str!("setZIndex"),
-                    jni::jni_sig!("(JI)V"),
-                    &[JValue::Long(view_id), JValue::Int(z_index)],
-                )
-                .map_err(|e| {
-                    env.exception_clear();
-                    format!("setZIndex failed: {}", e)
-                })?;
-            Ok(())
-        });
+        self.apply(|| views::set_z_index(self.id, z_index));
     }
 
     fn dispose(&self) {
         if self.disposed.swap(true, Ordering::Relaxed) {
             return; // Already disposed
         }
-        self.dispose_native_view();
-        log::info!("AndroidPlatformView: disposed view {}", self.id);
+        if let Err(error) = views::dispose(self.id) {
+            log::warn!("{}: {error}", self.id);
+        }
     }
 
     fn is_disposed(&self) -> bool {
@@ -265,8 +103,7 @@ impl PlatformView for AndroidPlatformView {
 
 /// Generic Android platform view factory.
 ///
-/// Delegates view creation to the Java-side `GpuiPlatformView` helper,
-/// which handles the actual `View` instantiation based on the type string.
+/// The type string picks the `View` to instantiate.
 pub struct AndroidPlatformViewFactory {
     view_type: String,
 }

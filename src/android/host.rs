@@ -212,6 +212,7 @@ fn render_thread(launch: Launch) {
     // `ALooper_forThread()`, and GPUI compares it against the calling thread forever after.
     let platform = Arc::new(AndroidPlatform::new(false));
     super::jni::set_host_platform(Arc::clone(&platform));
+    super::jni::read_font_scale();
 
     let mut app = HostApp {
         launch: Some(launch),
@@ -237,7 +238,10 @@ fn render_thread(launch: Launch) {
                     CURRENT_SURFACE.store(std::ptr::null_mut(), Ordering::SeqCst);
                     SURFACE_RELEASED.store(true, Ordering::SeqCst);
                 }
-                Command::ConfigurationChanged => platform.refresh_appearance(),
+                Command::ConfigurationChanged => {
+                    super::jni::read_font_scale();
+                    platform.refresh_appearance();
+                }
                 Command::Resumed => {
                     platform.did_become_active();
                     platform.refresh_appearance();
@@ -392,22 +396,19 @@ pub fn surface_destroyed() {
 /// (`POINTER_DOWN`/`POINTER_UP` collapsed to `DOWN`/`UP` for the affected pointer
 /// only) is the same one [`super::jni`] applies on the `android-activity` path.
 ///
-/// Returns `false` when the touch lands on a platform view. The host should then
+/// Returns `false` for a gesture that started on a platform view. The host should then
 /// return `false` from `onTouchEvent` so the Java view hierarchy handles it.
 pub fn motion_event(action: u32, action_index: usize, pointers: &[Pointer]) -> bool {
-    let registry = crate::platform_view::PlatformViewRegistry::global();
-    if registry.active_view_count() > 0 {
-        let primary_index = match action {
-            ACTION_POINTER_DOWN | ACTION_POINTER_UP => action_index,
-            _ => 0,
-        };
-        if let Some(primary) = pointers.get(primary_index) {
-            let scale = f32::from_bits(SCALE_BITS.load(Ordering::Relaxed)).max(f32::EPSILON);
-            if registry.hit_test(primary.x / scale, primary.y / scale) {
-                log::debug!("gpui-main: touch hits platform view, skipping GPUI dispatch");
-                return false;
-            }
-        }
+    static TOUCH: crate::platform_view::TouchOwner = crate::platform_view::TouchOwner::new();
+    let to_native = TOUCH.to_native(action == ACTION_DOWN, || {
+        let registry = crate::platform_view::PlatformViewRegistry::global();
+        let scale = f32::from_bits(SCALE_BITS.load(Ordering::Relaxed)).max(f32::EPSILON);
+        pointers
+            .first()
+            .is_some_and(|primary| registry.hit_test(primary.x / scale, primary.y / scale))
+    });
+    if to_native {
+        return false;
     }
 
     for (index, pointer) in pointers.iter().enumerate() {
@@ -446,7 +447,7 @@ pub fn key(key_code: i32, action: i32, meta_state: i32) {
 
 /// Forward an IME update from a host-owned `InputConnection`.
 ///
-/// Mirrors what [`super::jni`]'s `nativeIme` does for `GpuiInputActivity`, exposed
+/// Mirrors what [`super::jni`]'s `ime_jni.rs` does for `GpuiInputActivity`, exposed
 /// publicly so a host with its own Activity class can route its own JNI entry point
 /// here. Safe to call from the Java UI thread — the event is queued, not applied.
 ///
@@ -454,7 +455,7 @@ pub fn key(key_code: i32, action: i32, meta_state: i32) {
 /// `3` delete-in-code-points, `5` the Done action, `6` the enter key or a submitting
 /// action: pressed as a key, and committed as a line break if nothing takes it.
 pub fn ime_event(session: u64, kind: i32, text: String, start: usize, end: usize) {
-    super::text_input::enqueue(super::text_input::ImeEvent {
+    super::text_input::enqueue(super::ime::ImeEvent {
         session,
         kind,
         text,

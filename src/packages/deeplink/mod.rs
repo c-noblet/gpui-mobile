@@ -24,6 +24,8 @@ pub fn set_deep_link_handler(handler: impl Fn(&str) + Send + 'static) {
 #[allow(dead_code, reason = "baseline")]
 #[expect(clippy::unwrap_used, reason = "baseline")]
 pub(crate) fn notify_deep_link(url: &str) {
+    #[cfg(target_os = "android")]
+    android::received(url);
     if let Some(cb) = CALLBACK.lock().unwrap().as_ref() {
         cb(url);
     }

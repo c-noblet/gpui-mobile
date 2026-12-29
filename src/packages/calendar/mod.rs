@@ -46,6 +46,9 @@ pub struct CalendarEvent {
 }
 
 /// Get all calendars on the device.
+///
+/// On Android the calls here need `READ_CALENDAR`, and `WRITE_CALENDAR` to create
+/// or delete; without it they return an error.
 pub fn get_calendars() -> Result<Vec<Calendar>, String> {
     #[cfg(target_os = "ios")]
     {

@@ -2,12 +2,14 @@
 # Starts and stops the headless emulator used for the checks of docs/checks.md.
 # Usage: emulator.sh start <api> | stop | serial
 # POCKET_SDK is the SDK holding emulator/ and the system images.
+# POCKET_MEMORY_MB and POCKET_CORES size the emulator on a machine with little to spare.
 set -euo pipefail
 
 readonly SDK=${POCKET_SDK:-$HOME/.cache/pocket-sdk}
 readonly PORT=5580
 readonly SERIAL=emulator-$PORT
-readonly MEMORY_MB=3072
+readonly MEMORY_MB=${POCKET_MEMORY_MB:-3072}
+readonly CORES=${POCKET_CORES:-4}
 readonly BOOT_SECONDS=600
 readonly STOP_SECONDS=60
 
@@ -57,7 +59,7 @@ hw.audioInput=yes
 hw.camera.back=virtualscene
 hw.camera.front=emulated
 hw.cpu.arch=x86_64
-hw.cpu.ncore=4
+hw.cpu.ncore=$CORES
 hw.fingerprint=yes
 hw.gps=yes
 hw.keyboard=no
@@ -72,6 +74,9 @@ EOF
 }
 
 start() {
+    # Recent images raise -memory to their own minimum; a chosen size goes to QEMU too.
+    local qemu=()
+    [[ -z ${POCKET_MEMORY_MB:-} ]] || qemu=(-qemu -m "${MEMORY_MB}M")
     local api=${1:?usage: emulator.sh start <api>}
     local name=pocket-$api
     [[ -x $SDK/emulator/emulator ]] || die "no emulator in $SDK"
@@ -82,8 +87,8 @@ start() {
 
     ANDROID_SDK_ROOT=$SDK ANDROID_HOME=$SDK ANDROID_AVD_HOME=$SDK/avd \
         nohup "$SDK/emulator/emulator" -avd "$name" -port "$PORT" \
-        -no-metrics -no-window -no-audio -no-boot-anim -no-snapshot -memory "$MEMORY_MB" \
-        -gpu "${POCKET_GPU:-swiftshader_indirect}" \
+        -no-metrics -no-window -no-audio -no-boot-anim -no-snapshot -memory "$MEMORY_MB" -cores "$CORES" \
+        -gpu "${POCKET_GPU:-swiftshader_indirect}" ${qemu[@]+"${qemu[@]}"} \
         >"$SDK/avd/$name.log" 2>&1 &
     wait_for_boot "$!" "$SDK/avd/$name.log"
     echo "$SERIAL"

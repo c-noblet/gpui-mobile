@@ -117,7 +117,7 @@
         -->
         <activity
             android:name="io.github.c_noblet.gpui_pocket.GpuiActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|fontScale"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="unspecified"
@@ -130,6 +130,13 @@
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="${nativeLibraryName}"
+            />
+
+            <!-- Lets GPUI draw into a SurfaceView, so that the web view, the camera
+                 preview, the video and other native views can be seen. -->
+            <meta-data
+                android:name="io.github.c_noblet.gpui_pocket.native_views"
+                android:value="true"
             />
 
             <!-- Mark this activity as the main launcher entry point. -->
@@ -147,25 +154,16 @@
             </intent-filter>
         </activity>
         <activity
-            android:name="io.github.c_noblet.gpui_pocket.GpuiPathPicker"
+            android:name="io.github.c_noblet.gpui_pocket.GpuiRequestActivity"
             android:exported="false"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|fontScale"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
         />
-        <!-- Transparent helper Activity for file/image picker results. -->
-        <activity
-            android:name="io.github.c_noblet.gpui_pocket.GpuiPickerActivity"
+        <!-- The buttons of the media_session notification, before Android 13. -->
+        <receiver
+            android:name="io.github.c_noblet.gpui_pocket.GpuiMediaReceiver"
             android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
         />
-
-        <!-- Transparent helper Activity for runtime permission requests. -->
-        <activity
-            android:name="io.github.c_noblet.gpui_pocket.GpuiPermissionActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
-        />
-
         <!-- Transparent helper Activity for biometric authentication (BiometricPrompt). -->
         <activity
             android:name="io.github.c_noblet.gpui_pocket.GpuiAuthActivity"
@@ -173,6 +171,13 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
         />
 
+
+        <!-- image_picker: where the camera app writes a picture. -->
+        <provider
+            android:name="io.github.c_noblet.gpui_pocket.GpuiCaptureProvider"
+            android:authorities="${applicationId}.gpui.capture"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 
 </manifest>

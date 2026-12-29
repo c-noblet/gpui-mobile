@@ -8,8 +8,12 @@
 
 **Status:** ready-for-agent
 
-- [ ] The only Java is the vendored accessibility class
+- [x] The only Java is the vendored accessibility class
 - [ ] CI fails on a new Java file
 - [ ] Lines of Kotlin are given per class, with the reason for each
 - [ ] A review covers the whole conversion: correctness, security, standards, licence, design
 - [ ] A full phone run passes on Android 8 and 11, and on an emulator with a recent Android
+
+## Answer
+
+First criterion only, with ticket 11: `git ls-files '*.java'` answers `vendor/accesskit_android/java/dev/accesskit/android/Delegate.java`.

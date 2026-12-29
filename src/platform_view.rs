@@ -66,6 +66,7 @@
 //! ```
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 /// Unique identifier for a platform view instance.
@@ -75,7 +76,6 @@ pub struct PlatformViewId(pub u64);
 impl PlatformViewId {
     #[expect(missing_docs, reason = "baseline")]
     pub fn next() -> Self {
-        use std::sync::atomic::{AtomicU64, Ordering};
         static COUNTER: AtomicU64 = AtomicU64::new(1);
         Self(COUNTER.fetch_add(1, Ordering::Relaxed))
     }
@@ -88,7 +88,7 @@ impl std::fmt::Display for PlatformViewId {
 }
 
 /// Bounds for positioning a platform view, in logical pixels.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 #[expect(missing_docs, reason = "baseline")]
 pub struct PlatformViewBounds {
     pub x: f32,
@@ -122,6 +122,15 @@ pub trait PlatformView: Send + Sync {
     /// Called on every frame where the element's bounds have changed.
     /// Coordinates are in logical pixels relative to the window origin.
     fn set_bounds(&self, bounds: PlatformViewBounds);
+
+    /// Place the view at `bounds` and show only the part inside `visible`,
+    /// both in logical pixels relative to the window origin.
+    ///
+    /// The default does not clip.
+    fn set_frame(&self, bounds: PlatformViewBounds, visible: PlatformViewBounds) {
+        let _ = visible;
+        self.set_bounds(bounds);
+    }
 
     /// Show or hide the native view.
     ///
@@ -165,6 +174,7 @@ pub trait PlatformViewFactory: Send + Sync {
 /// disposal on drop.
 pub struct PlatformViewHandle {
     view: Box<dyn PlatformView>,
+    paints: AtomicU64,
 }
 
 impl std::fmt::Debug for PlatformViewHandle {
@@ -179,7 +189,19 @@ impl std::fmt::Debug for PlatformViewHandle {
 impl PlatformViewHandle {
     /// Create a new handle wrapping the given view.
     pub fn new(view: Box<dyn PlatformView>) -> Self {
-        Self { view }
+        Self {
+            view,
+            paints: AtomicU64::new(0),
+        }
+    }
+
+    /// Counts a paint of the view's element, and says which one it is.
+    pub(crate) fn count_paint(&self) -> u64 {
+        self.paints.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
+    }
+
+    pub(crate) fn paints(&self) -> u64 {
+        self.paints.load(Ordering::Relaxed)
     }
 
     /// Get the view's unique identifier.
@@ -199,6 +221,12 @@ impl PlatformViewHandle {
     pub fn set_bounds(&self, bounds: PlatformViewBounds) {
         self.view.set_bounds(bounds);
         PlatformViewRegistry::global().update_view_bounds(self.view.id(), bounds);
+    }
+
+    /// Place the view and clip it to `visible`. Only the visible part takes touches.
+    pub fn set_frame(&self, bounds: PlatformViewBounds, visible: PlatformViewBounds) {
+        self.view.set_frame(bounds, visible);
+        PlatformViewRegistry::global().update_view_bounds(self.view.id(), visible);
     }
 
     /// Show or hide the view.
@@ -349,7 +377,9 @@ impl PlatformViewRegistry {
     pub fn hit_test(&self, x: f32, y: f32) -> bool {
         let views = self.views.lock().unwrap();
         for bounds in views.values() {
-            if x >= bounds.x
+            if bounds.width > 0.0
+                && bounds.height > 0.0
+                && x >= bounds.x
                 && x <= bounds.x + bounds.width
                 && y >= bounds.y
                 && y <= bounds.y + bounds.height
@@ -360,11 +390,164 @@ impl PlatformViewRegistry {
         false
     }
 
+    /// Stops tracking every view, those of an Activity that is gone.
+    #[cfg(target_os = "android")]
+    pub(crate) fn forget_views(&self) {
+        self.views
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+    }
+
+    /// Whether the view is still on screen or waiting to be.
+    #[cfg(all(target_os = "android", feature = "webview"))]
+    pub(crate) fn contains(&self, id: PlatformViewId) -> bool {
+        self.views
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains_key(&id)
+    }
+
     /// Returns the number of currently tracked views.
     ///
     /// Useful for quick checks — if zero, hit-testing can be skipped entirely.
     #[expect(clippy::unwrap_used, reason = "baseline")]
     pub fn active_view_count(&self) -> usize {
         self.views.lock().unwrap().len()
+    }
+}
+
+/// A view's rectangle in physical pixels: left, top, width and height. Edges are
+/// rounded, so that neighbours stay neighbours.
+#[cfg_attr(
+    not(any(target_os = "android", test)),
+    allow(dead_code, reason = "Android places views in physical pixels")
+)]
+#[expect(clippy::cast_possible_truncation, reason = "screen coordinates")]
+pub(crate) fn pixel_rect(bounds: PlatformViewBounds, density: f32) -> [i32; 4] {
+    let edge = |value: f32| (value * density).round() as i32;
+    let (left, top) = (edge(bounds.x), edge(bounds.y));
+    [
+        left,
+        top,
+        edge(bounds.x + bounds.width).saturating_sub(left).max(0),
+        edge(bounds.y + bounds.height).saturating_sub(top).max(0),
+    ]
+}
+
+/// Where to put a view clipped to `visible`, in physical pixels: the rectangle of
+/// its container in the window, and that of the view inside the container.
+#[cfg_attr(
+    not(any(target_os = "android", test)),
+    allow(dead_code, reason = "only Android clips")
+)]
+pub(crate) fn clip_rects(
+    bounds: PlatformViewBounds,
+    visible: Option<PlatformViewBounds>,
+    density: f32,
+) -> ([i32; 4], [i32; 4]) {
+    let [left, top, width, height] = pixel_rect(bounds, density);
+    let Some([l, t, w, h]) = visible.map(|visible| pixel_rect(visible, density)) else {
+        return ([left, top, width, height], [0, 0, width, height]);
+    };
+    let clipped_left = l.max(left);
+    let clipped_top = t.max(top);
+    let right = l.saturating_add(w).min(left.saturating_add(width));
+    let bottom = t.saturating_add(h).min(top.saturating_add(height));
+    (
+        [
+            clipped_left,
+            clipped_top,
+            right.saturating_sub(clipped_left).max(0),
+            bottom.saturating_sub(clipped_top).max(0),
+        ],
+        [
+            left.saturating_sub(clipped_left),
+            top.saturating_sub(clipped_top),
+            width,
+            height,
+        ],
+    )
+}
+
+/// Who a touch gesture belongs to: a native view or GPUI, decided where it starts
+/// and kept until the next one, so that neither gets half a gesture.
+#[cfg_attr(
+    not(any(target_os = "android", test)),
+    allow(dead_code, reason = "UIKit routes touches itself")
+)]
+#[derive(Debug, Default)]
+pub(crate) struct TouchOwner {
+    native: std::sync::atomic::AtomicBool,
+}
+
+#[cfg_attr(
+    not(any(target_os = "android", test)),
+    allow(dead_code, reason = "UIKit routes touches itself")
+)]
+impl TouchOwner {
+    pub(crate) const fn new() -> Self {
+        Self {
+            native: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
+
+    /// Whether this event goes to the native views. `starts` is the first finger
+    /// down; `hit` says whether it is on a view.
+    pub(crate) fn to_native(&self, starts: bool, hit: impl FnOnce() -> bool) -> bool {
+        if starts {
+            self.native.store(hit(), Ordering::Relaxed);
+        }
+        self.native.load(Ordering::Relaxed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PlatformViewBounds, TouchOwner, clip_rects, pixel_rect};
+
+    #[test]
+    fn edges_are_rounded_to_pixels() {
+        let bounds = |x, width| PlatformViewBounds {
+            x,
+            y: 0.0,
+            width,
+            height: 10.0,
+        };
+        assert_eq!(pixel_rect(bounds(0.3, 10.0), 2.625), [1, 0, 26, 26]);
+        let [left, _, width, _] = pixel_rect(bounds(0.0, 10.3), 2.625);
+        assert_eq!(pixel_rect(bounds(10.3, 5.0), 2.625)[0], left + width);
+        assert_eq!(pixel_rect(bounds(1.0, -3.0), 1.0)[2], 0);
+    }
+
+    #[test]
+    fn a_view_scrolled_under_the_top_is_cut_and_keeps_its_content_in_place() {
+        let at = |y, height| PlatformViewBounds {
+            x: 10.0,
+            y,
+            width: 100.0,
+            height,
+        };
+        assert_eq!(
+            clip_rects(at(20.0, 200.0), Some(at(70.0, 150.0)), 2.0),
+            ([20, 140, 200, 300], [0, -100, 200, 400])
+        );
+        assert_eq!(
+            clip_rects(at(20.0, 200.0), None, 1.0),
+            ([10, 20, 100, 200], [0, 0, 100, 200])
+        );
+        assert_eq!(
+            clip_rects(at(-300.0, 200.0), Some(at(0.0, 0.0)), 1.0).0[3],
+            0
+        );
+    }
+
+    #[test]
+    fn a_gesture_stays_where_it_started() {
+        let owner = TouchOwner::new();
+        assert!(owner.to_native(true, || true));
+        assert!(owner.to_native(false, || false));
+        assert!(!owner.to_native(true, || false));
+        assert!(!owner.to_native(false, || true));
     }
 }

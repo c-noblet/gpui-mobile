@@ -1,14 +1,70 @@
 # Android
 
+## What an app's build needs
+
+The classes Android requires ship as sources with the crate, in Kotlin and Java, and the
+app compiles them from the checkout cargo uses (`cargo metadata` gives its path), so that
+they match the native library. The app needs:
+
+- **Kotlin.** AGP 9 compiles it itself; pin its version with
+  `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")`, the one the example is
+  built with. On AGP 8, apply `org.jetbrains.kotlin.android` (not tried here).
+- **`minSdk` 26** or later.
+- **JVM 17**: `sourceCompatibility` and `targetCompatibility` at `JavaVersion.VERSION_17`.
+  Kotlin follows them.
+- **R8 rules**, when a build is minified, since manifests, JNI and Rust name these classes
+  and their members as strings:
+
+```proguard
+-keep class io.github.c_noblet.gpui_pocket.** { *; }
+```
+
+- **The source folders**, each in both source sets:
+
+```kotlin
+android {
+    sourceSets {
+        getByName("main") {
+            for (folder in listOf("android/java")) {
+                java.directories.add("<gpui-pocket checkout>/src/$folder")
+                kotlin.directories.add("<gpui-pocket checkout>/src/$folder")
+            }
+        }
+    }
+}
+```
+
+### Debug builds on old Mali drivers
+
+In a debug build, wgpu turns its debugging flags on, and the Vulkan driver of a Mali-T880 on Android 8.0 (Galaxy S7 edge) then loses the device while it compiles a shader: no window opens. It decides from the debug assertions of `wgpu-types`, so an app that runs debug builds on such phones turns them off for that crate alone, in the `Cargo.toml` at the root of its workspace (profiles of a library are ignored):
+
+```toml
+[profile.dev.package.wgpu-types]
+debug-assertions = false
+```
+
+A custom profile that inherits from `dev` keeps this; one that inherits from `release` has no debug assertions already.
+
 ## Custom Android hosts
 
 Custom Android hosts should extend `io.github.c_noblet.gpui_pocket.GpuiInputActivity` instead of
 `android.app.NativeActivity` to receive multistage IME composition through a
-native `InputConnection`. Include `GpuiInputActivity.java` and retain the usual
-`android.app.lib_name` metadata. For GPUI file prompts, also package
-`GpuiPathPicker.java` and register its non-exported Activity as shown in the
+native `InputConnection`. Include `src/android/java` (see above) and retain the usual
+`android.app.lib_name` metadata. For GPUI file prompts, also register the non-exported
+`GpuiRequestActivity` as shown in the
 example manifest. The picker imports documents into app cache before returning
 filesystem paths; it does not require broad storage permissions.
+
+## Permissions and pickers
+
+`GpuiRequestActivity` receives what Android only answers to an Activity: the result of
+the file prompt and of the picker Packages, and the answer to a permission request.
+Register it, not exported, translucent, with the same `configChanges` as the launcher
+activity. One request is open at a time.
+
+A Package call that waits for the user (a permission request, a picker, biometrics, the
+current location) returns an error on GPUI's thread and on the UI thread, where the
+answer could never arrive. Call it from a thread of your own.
 
 ## Back
 
@@ -33,44 +89,57 @@ listener that tells Rust when a client connects or the last one leaves. A host t
 extend it needs the same two pieces; without them accessibility stays off and a warning is
 logged.
 
-## Android Java sources
+## Source folders
 
-Several packages call into small Java helper classes in the `io.github.c_noblet.gpui_pocket`
-package. They ship with the crate:
+All classes are in the `io.github.c_noblet.gpui_pocket` package, under a folder named
+`java` whatever their language.
 
-- Each package keeps its own helpers in `src/packages/<name>/java/`, for
-  example `src/packages/clipboard/java/io/github/c_noblet/gpui_pocket/GpuiClipboard.java`.
-- Classes used by the core or by more than one package (`GpuiActivity`,
-  `GpuiInputActivity`, `GpuiPathPicker`, `GpuiPickerActivity`,
-  `GpuiPlatformView`) are in `src/android/java/`.
+- `src/android/java/` holds the Kotlin classes of the core (`GpuiActivity`,
+  `GpuiInputActivity`, `GpuiRequestActivity`).
+- A package that needs a class of its own keeps it in `src/packages/<name>/java/`, in
+  Kotlin or Java. An app adds the folder of each such package it enables, to both source
+  sets. The others are all Rust.
 
-An app adds the `java` folder of each package it enables to its Gradle source
-set.
+Every app adds `src/android/java` if its activity is `GpuiActivity` or `GpuiInputActivity`.
+The packages `permission_handler`, `file_selector` and `image_picker` need it too, and its
+`GpuiRequestActivity` in the manifest. Native views (`webview`, `maps`, the camera
+preview, the video) are made from Rust and need [a setting](#native-views); the last two report their surfaces through the
+classes of their Package's folder.
 
-It also adds `src/android/java` when it uses the shared classes. These
-packages need it: `file_selector` and `image_picker` (for
-`GpuiPickerActivity`), and `camera`, `video_player`, `webview` and `maps`
-(their views are created by `GpuiPlatformView`). So does any app that uses
-`GpuiActivity` as its activity.
+`camera`, `media_session`, `video_player` and `image_picker` have such a folder. The last
+one also needs its `GpuiCaptureProvider` in the manifest, with the authority
+`<application id>.gpui.capture`, not exported, `grantUriPermissions` on. `media_session`
+needs its `GpuiMediaReceiver` there for the notification buttons before Android 13.
 
-`src/android/java` compiles on its own. It finds `GpuiMediaSession`,
-`GpuiVideoPlayer` and `GpuiCamera` by name at runtime, so the `media_session`,
-`video_player` and `camera` folders are needed only when the app uses that
-package.
+## Native views
 
-Every app also adds `src/packages/clipboard/java`, since the clipboard is always built. Without it, copy and paste only work inside the app.
+A `NativeActivity` takes the window's surface, and Android then draws none of the window's views. An app that shows a native view (platform view, web view, camera preview, video surface, map) asks Pocket to give the window back and draw GPUI into a `SurfaceView` behind it, with a `<meta-data>` on its activity:
 
-For example:
-
-```kotlin
-android {
-    sourceSets {
-        getByName("main") {
-            java.directories.add("<path to gpui-pocket>/src/packages/clipboard/java")
-        }
-    }
-}
+```xml
+<meta-data
+    android:name="io.github.c_noblet.gpui_pocket.native_views"
+    android:value="true" />
 ```
+
+It is off by default: the `SurfaceView` cost some late frames and about 45 ms of cold start on a Galaxy S7 edge (Android 8.0). While it is off, creating a native view returns an error that names the setting. An activity extending `GpuiInputActivity` with the setting on must not call `window.takeSurface`. A plain `NativeActivity` that is not a `GpuiInputActivity` cannot show native views. The embedded mode, where the host app owns its Activity and window, needs no setting.
+
+On, the system bars are made see-through: a theme's `statusBarColor` and `navigationBarColor` do not show over GPUI.
+
+## Speaking through the screen reader
+
+`gpui_pocket::announce(text)` has TalkBack say a text without moving its focus. It does nothing without a screen reader or an Activity, and nothing on iOS. It uses `View.announceForAccessibility`, deprecated in Android 16.
+
+GPUI has no live region builder; an element can set one with `a11y_synthetic_children(|tree| tree.parent_node().set_live(Live::Polite))`. From reading the vendored `accesskit_android` 0.7.5, this probably stays silent: it marks the node as a live region but sends content-changed events from the host view only, never from that node. The example's `accessibility` screen has one button for each, to decide on a phone.
+
+## Font size
+
+`gpui_pocket::font_scale()` is the text size the person chose in the system settings, 1.0 by default, and `set_font_scale_callback` says when it changes while the app runs; the window is redrawn after a change. It is `Configuration.fontScale` itself, up to 2.0 on Android 14 and later. Android 14 applies it to `sp` non-linearly (large text grows less); a single factor applied to GPUI's rem is linear. Pocket does not resize anything by itself. On iOS it is always 1.0.
+
+Add `fontScale` to the `configChanges` of the launcher Activity (and of `GpuiRequestActivity`). Without it Android recreates the Activity on a change and the app starts over.
+
+## A device without usable graphics
+
+When the first window cannot open for want of a graphics adapter, Pocket logs the reason, shows a toast ("This app cannot start: no usable graphics on this device.") and finishes the Activity. In the embedded mode it only logs: the host app owns its Activity.
 
 ## Run the example
 
