@@ -593,6 +593,17 @@ fn process_input_events(app: &AndroidApp) {
                                 pointer_count,
                             );
 
+                            // Touch exploration (TalkBack) arrives as hover, which only
+                            // the accessibility listener on the Java view can use.
+                            if matches!(
+                                action,
+                                MotionAction::HoverEnter
+                                    | MotionAction::HoverMove
+                                    | MotionAction::HoverExit
+                            ) {
+                                return android_activity::InputStatus::Unhandled;
+                            }
+
                             // Check if this touch lands on a platform view.
                             //
                             // On Android with NativeActivity, ALL touch events go
