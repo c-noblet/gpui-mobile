@@ -84,7 +84,10 @@ android {
             File(crateSrc, "packages")
                 .listFiles { dir -> File(dir, "java").isDirectory }
                 ?.sortedBy { it.name }
-                ?.forEach { java.srcDir(File(it, "java")) }
+                ?.forEach {
+                    java.srcDir(File(it, "java"))
+                    kotlin.srcDir(File(it, "java"))
+                }
         }
     }
 

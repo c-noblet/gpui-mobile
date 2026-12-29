@@ -10,6 +10,8 @@
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(any(target_os = "android", test))]
+mod codes;
 #[cfg(target_os = "ios")]
 mod ios;
 
@@ -86,6 +88,8 @@ pub fn get_available_biometrics() -> Result<Vec<BiometricType>, String> {
 
 /// Authenticate the user with biometrics.
 /// `reason` is displayed to the user explaining why authentication is needed.
+/// On Android it waits for the user, so it is an error on GPUI's and the UI thread.
+/// On Android it waits for the user, so it is an error on GPUI's and the UI thread.
 pub fn authenticate(reason: &str) -> Result<AuthResult, String> {
     #[cfg(target_os = "ios")]
     {

@@ -33,6 +33,12 @@ pub(crate) enum Answer {
         allow(dead_code, reason = "only permission requests read it")
     )]
     Permissions { answered: bool },
+    /// A biometric prompt's answer: its error code, 0 for success.
+    #[cfg_attr(
+        not(feature = "local_auth"),
+        allow(dead_code, reason = "only local_auth reads it")
+    )]
+    Prompt { error: i32 },
     /// The Activity went away with no result: the request was cancelled.
     Cancelled,
     /// Nothing could be asked.
@@ -132,9 +138,10 @@ pub(crate) fn wait(
     })?;
     match receiver.recv().map_err(|error| error.to_string())? {
         Answer::Failed(error) => Err(error),
-        answer @ (Answer::Result { .. } | Answer::Permissions { .. } | Answer::Cancelled) => {
-            Ok(answer)
-        }
+        answer @ (Answer::Result { .. }
+        | Answer::Permissions { .. }
+        | Answer::Prompt { .. }
+        | Answer::Cancelled) => Ok(answer),
     }
 }
 
@@ -260,6 +267,16 @@ pub(crate) fn permissions_answered(screen: *mut c_void, answered: bool) {
     native(screen, |env, screen, id| {
         if let Some(pending) = take(id) {
             (pending.done)(env, Answer::Permissions { answered });
+        }
+        finish(env, screen)
+    });
+}
+
+#[allow(dead_code, reason = "only local_auth calls it")]
+pub(crate) fn prompt_answered(screen: *mut c_void, error: i32) {
+    native(screen, |env, screen, id| {
+        if let Some(pending) = take(id) {
+            (pending.done)(env, Answer::Prompt { error });
         }
         finish(env, screen)
     });

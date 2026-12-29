@@ -105,7 +105,10 @@ fn picked(env: &mut Env<'_>, answer: Answer, sender: &Sender) {
             Ok(uris) => import_then_finish(screen, uris, sender.clone()),
             Err(error) => complete(sender, Err(anyhow!(error))),
         },
-        Answer::Result { .. } | Answer::Permissions { .. } | Answer::Cancelled => {
+        Answer::Result { .. }
+        | Answer::Permissions { .. }
+        | Answer::Prompt { .. }
+        | Answer::Cancelled => {
             complete(sender, Ok(None));
         }
         Answer::Failed(error) => complete(sender, Err(anyhow!(error))),
