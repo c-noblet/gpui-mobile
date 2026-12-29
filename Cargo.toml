@@ -9,7 +9,6 @@ authors = ["Balamurali Pandranki <balamurali@live.com>"]
 license = "Apache-2.0"
 description = "Mobile platform support for GPUI — iOS (wgpu/Metal) and Android (wgpu/Vulkan)"
 repository = "https://github.com/c-noblet/gpui-pocket"
-homepage = "https://github.com/c-noblet/gpui-pocket"
 keywords = ["gui", "mobile", "ios", "android", "gpui"]
 categories = ["gui", "os"]
 readme = "README.md"
