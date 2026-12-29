@@ -1,6 +1,6 @@
 # Package defects
 
-Seen on the Android 17 emulator (API 37, x86_64) on 2026-12-29 unless marked otherwise. They wait for tickets 10 to 12: a conversion keeps the behaviour or changes it in its own commit. `docs/checks.md` says how to see each.
+Seen on the Android 17 emulator (API 37, x86_64) on 2026-12-29 unless marked otherwise. A later run the same day, after the conversions, saw the fixes of the camera, microphone, media session, video player, native views, web view, sensors, notifications and `keyboard_height()` work on the emulator. They wait for tickets 10 to 12: a conversion keeps the behaviour or changes it in its own commit. `docs/checks.md` says how to see each.
 
 ## The five read from the code before
 
@@ -21,7 +21,11 @@ Seen on the Android 17 emulator (API 37, x86_64) on 2026-12-29 unless marked oth
 | `video_player` | `dispose` with a surface shown touches views off the main thread (`CalledFromWrongThreadException`) Fixed; not run on a device | 11 |
 | `microphone` | Recording goes on after HOME Fixed; not run on a device | 11 |
 | `camera` | The camera stays open after HOME Fixed; not run on a device | 11 |
-| `lib.rs` | `keyboard_height()` is fed on iOS only, 0 on Android | 09 |
+| `lib.rs` | `keyboard_height()` is fed on iOS only, 0 on Android. Fixed | 09 |
+| `GpuiInputActivity` | Once the window draws views, both system bars were painted black over GPUI. Fixed | 10 |
+| accessibility | A text change from or to an empty text aborted a debug build while TalkBack or `uiautomator` listened. Fixed in the vendored adapter | 13 |
+| native views | Not clipped by GPUI: a scrolled camera preview covers the header and the status bar. Open | 10 |
+| scrolling | On the software emulator, frames take 98 ms with GPUI in a `SurfaceView` against 75 ms without. Not measured on a phone | 10 |
 | `notifications` | Without POST_NOTIFICATIONS, `show` answers `ok` and nothing appears. Fixed: it is an error; not run on a device | 12 |
 
 ## Not a Package

@@ -6,7 +6,7 @@ The results below were observed on 2026-12-29 on the Android 17 emulator (API 37
 
 ## Emulator
 
-`scripts/emulator.sh` runs a headless emulator as `emulator-5580`, one at a time, with 3 GB of RAM, 4 cores (`POCKET_MEMORY_MB`, `POCKET_CORES`) and no snapshot. `POCKET_SDK` (default `~/.cache/pocket-sdk`) is an SDK holding `emulator/` and x86_64 system images; the AVD is created there on first use.
+`scripts/emulator.sh` runs a headless emulator as `emulator-5580`, one at a time, with 3 GB of RAM, 4 cores (`POCKET_MEMORY_MB`, `POCKET_CORES`) and no snapshot. Android 17 raises the guest to 4 GB unless `POCKET_MEMORY_MB` is set, and 2 GB is too little (the keyboard gets killed). If the emulator dies with a segmentation fault once GPUI draws, set `POCKET_GPU=lavapipe`. `POCKET_SDK` (default `~/.cache/pocket-sdk`) is an SDK holding `emulator/` and x86_64 system images; the AVD is created there on first use.
 
 ```bash
 scripts/emulator.sh start 37.2   # prints the serial once booted
@@ -62,7 +62,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `lifecycle`
 
 - Steps: note the values; press Add one; press Show keyboard, then Hide keyboard; press HOME and return; recreate the Activity (`am start -f 0x10008000` with the screen's link, or the developer option "Don't keep activities"); toggle the system dark theme; rotate.
-- See: `count` stays at its value through HOME and recreation; `entry point runs` grows by one at each recreation; `safe area` clears the status and navigation bars; `keyboard inset` (from GPUI's window insets) is above 0 with the keyboard up (336) and 0 after; `keyboard height` (`keyboard_height()`) stays 0, a defect: only iOS feeds it; `appearance` and the colours follow the theme; `window` swaps on rotation; `window active: true` after returning.
+- See: `count` stays at its value through HOME and recreation; `entry point runs` grows by one at each recreation; `safe area` clears the status and navigation bars; `keyboard inset` (from GPUI's window insets) is above 0 with the keyboard up (336) and 0 after; `keyboard height` (`keyboard_height()`) matches the inset (336 on the emulator); `appearance` and the colours follow the theme; `window` swaps on rotation; `window active: true` after returning.
 - Cannot prove: state after the process is killed (the counter is in memory on purpose); an inset on a phone without a cutout.
 - Needs: none. The theme and rotation are phone settings, so they are by hand.
 
@@ -91,7 +91,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `native-view`
 
 - Steps: Create view; rotate; Remove view; Create view; press Back; open the screen again.
-- See: `ok PlatformView(1)` and an empty space under the result line. The light grey rectangle shows (changed, unproven on a device: it was laid out but never drawn). Remove and Back take it away.
+- See: `ok PlatformView(1)` and an empty space under the result line. The light grey rectangle shows and follows rotation (observed). Remove and Back take it away. A native view is not clipped by GPUI: in a scrolled list it covers what is above it.
 - Cannot prove: that a native view receives touches (use `webview`), or z-order with GPUI content.
 - Needs: none.
 
@@ -101,7 +101,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: New player; Load tone by path; Loop; Play; Is playing; Position; Duration; State; Half volume; Faster; Seek; Pause; Stop; Load tone by URL; Play; Drop player.
 - See: a beeping tone made by the app; `Load tone by path: ok Some(2000)` or close; `Is playing: ok true`; volume and pitch change by ear.
-- Changed since observed, unproven: after Drop player, and before a load, calls answer errors. Playing goes on after HOME, as before.
+- Changed since observed, not tried by hand: after Drop player, and before a load, calls answer errors. Playing goes on after HOME, as before.
 - Observed: every call as above (`Is playing: ok false` after Stop and after loading again for a short tone); sound not heard.
 - Cannot prove: a network stream.
 - Needs: none. It makes sound.
@@ -124,7 +124,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `camera`
 
 - Steps: grant CAMERA; List cameras; Create camera; Start preview; Take picture; Start video; Stop video; Torch on; Flash off; Lock focus; Auto focus; Lock exposure; Auto exposure; Zoom range; Zoom in; Switch to front; Take picture; Stop preview; Dispose camera. Then start a preview and a video, press HOME, return, Stop video, Start preview. Repeat with a recreation.
-- See (all unproven on a device): the preview shows; Take picture answers a size and a path in the cache; zoom and Switch to front change the preview; the locks hold while the phone moves. The camera indicator goes off on HOME; Stop video then answers the recorded file; calls answer that the camera was released until Start preview.
+- See (observed on the emulator except flash, locks and recreation of a recording): the preview shows; Take picture answers a size and a path in the cache; zoom and Switch to front change the preview; the locks hold while the phone moves. The camera indicator goes off on HOME; Stop video then answers the recorded file; calls answer that the camera was released until Start preview.
 - Errors that are expected: Take picture without a preview, while recording, or right after Start preview; Torch or a lock on a camera that has none.
 - Observed before the rewrite: create and video worked, Take picture failed, HOME left the camera open.
 - Cannot prove: picture quality and orientation (neither pictures nor videos carry a rotation).
@@ -279,7 +279,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: press the five buttons.
 - See: availability flags matching the phone; values for each reading the phone has (about 9.8 on one axis of the accelerometer at rest), `None` for a missing sensor.
-- Unproven on a device: readings were always `None` before (observed: all available).
+- Observed: all four read values on the emulator (they were always `None` before).
 - Cannot prove: the accuracy of a value.
 - Needs: none.
 
@@ -315,7 +315,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 ### `video_player`
 
 - Steps: New player; Choose video; Load by URL; Play; Position; Duration; Video size; Is playing; Half volume; Faster; Seek; Loop; Pause; Dispose player. Then New player, Load by path, and Show surface, Hide surface.
-- See (unproven on a device): a picked video loads by path and by address; it shows above the buttons with its duration and size; Show surface and Hide surface show and remove it; Dispose player answers `ok`.
+- See: a picked video loads by path and by address, with its duration and size; Show surface shows it above the buttons and Hide surface removes it; Dispose player answers `ok`. Observed on the emulator.
 - Observed before the rewrite: picked videos failed to load, and Dispose player failed off the UI thread.
 - Cannot prove: streams.
 - Needs: a made-up video on the phone.
@@ -324,7 +324,7 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 - Steps: Load local page; type in the web field; tap the link; Go back; Run script; Reload; Stop loading; Dismiss; Load web page; rotate; press Back. This is the screen for touches on a native view (ticket 10).
 - See: `ok loaded` and the page. Run script changes its first line; Go back, Reload and Stop loading act on it; a tap in the field opens the keyboard. Dismiss and Back take it away.
-- Unproven on a device since the window change: before it the page was never drawn (touches did reach it), and the four calls did nothing.
+- Observed on the emulator: the page is drawn; script, typing, Reload, Dismiss and Back work.
 - After the change also check: text input, lifecycle (HOME and back), rotation and accessibility, since GPUI now draws into a `SurfaceView`.
 - Cannot prove: media or downloads in the page.
 - Needs: network for the web page.
