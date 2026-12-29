@@ -609,14 +609,14 @@ impl AndroidWindow {
         state.native_window = Some(native_window);
         state.width = width;
         state.height = height;
-        state.is_active = true;
-        self.active
-            .store(true, std::sync::atomic::Ordering::Relaxed);
         // The swapchain behind this surface is empty — make the next frame repaint
         // everything instead of only what GPUI currently considers dirty.
         self.force_render_once
             .store(true, std::sync::atomic::Ordering::Relaxed);
         drop(state);
+        // Through `set_active`, so GPUI hears of it: a new surface can arrive before
+        // `Resume`, which then sees no change and runs no callback.
+        self.set_active(true);
         // That repaint is not something GPUI knows it wants: ask the loop for
         // the frame ourselves.
         super::frame_source::resume();
