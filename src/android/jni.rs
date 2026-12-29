@@ -2066,9 +2066,10 @@ pub(crate) fn set_keyboard_traits(
         secure,
         action,
     };
-    let previous = std::mem::replace(&mut *KEYBOARD_TRAITS.lock().expect("poisoned"), traits);
+    let previous = effective_traits();
+    *lock(&KEYBOARD_TRAITS) = traits;
     // Showing again restarts the input, which would drop a composition for nothing.
-    if previous != traits && KEYBOARD_SHOWN.load(Ordering::Acquire) {
+    if previous != effective_traits() && KEYBOARD_SHOWN.load(Ordering::Acquire) {
         show_configured_keyboard_android();
     }
 }
