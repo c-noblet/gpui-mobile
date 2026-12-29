@@ -1,6 +1,6 @@
 // Modified by gpui-pocket (c-noblet/gpui-pocket).
 
-//! `MediaPlayer`, drawn into a `SurfaceView` among the native views.
+//! `MediaPlayer`, drawn into a `TextureView` among the native views.
 //!
 //! The views belong to `android::views` and the UI thread: disposing a player touches none.
 
@@ -83,33 +83,19 @@ pub(super) fn surface_view<'local>(
     id: u32,
 ) -> JavaResult<JObject<'local>> {
     PLAYERS.get(id)?;
+    // A `TextureView` is drawn with the window, so it can be clipped like the others.
     let view = env.new_object(
-        jni::jni_str!("android/view/SurfaceView"),
+        jni::jni_str!("android/view/TextureView"),
         jni::jni_sig!("(Landroid/content/Context;)V"),
         &[JValue::Object(activity)],
     )?;
-    // Above GPUI's own surface.
-    env.call_method(
-        &view,
-        jni::jni_str!("setZOrderOnTop"),
-        jni::jni_sig!("(Z)V"),
-        &[JValue::Bool(true)],
-    )?;
-    let holder = env
-        .call_method(
-            &view,
-            jni::jni_str!("getHolder"),
-            jni::jni_sig!("()Landroid/view/SurfaceHolder;"),
-            &[],
-        )?
-        .l()?;
     let class = jni_helpers::load_class(env, activity, SURFACE_CALLBACK)?;
     let player = i32::try_from(id).map_err(|_| "no such player")?;
     let callback = env.new_object(&class, jni::jni_sig!("(I)V"), &[JValue::Int(player)])?;
     env.call_method(
-        &holder,
-        jni::jni_str!("addCallback"),
-        jni::jni_sig!("(Landroid/view/SurfaceHolder$Callback;)V"),
+        &view,
+        jni::jni_str!("setSurfaceTextureListener"),
+        jni::jni_sig!("(Landroid/view/TextureView$SurfaceTextureListener;)V"),
         &[JValue::Object(&callback)],
     )?;
     Ok(view)
