@@ -21,8 +21,9 @@ pub struct AndroidPlatformView {
     id: PlatformViewId,
     view_type: String,
     disposed: AtomicBool,
-    /// Where the view was last placed: a paint repeats it on every frame.
-    bounds: parking_lot::Mutex<PlatformViewBounds>,
+    /// Where the view was last placed, and the part to show: a paint repeats them
+    /// on every frame.
+    placed: parking_lot::Mutex<(PlatformViewBounds, Option<PlatformViewBounds>)>,
 }
 
 impl AndroidPlatformView {
@@ -40,8 +41,15 @@ impl AndroidPlatformView {
             id,
             view_type: view_type.to_string(),
             disposed: AtomicBool::new(false),
-            bounds: parking_lot::Mutex::new(params.bounds),
+            placed: parking_lot::Mutex::new((params.bounds, None)),
         })
+    }
+
+    fn place(&self, bounds: PlatformViewBounds, visible: Option<PlatformViewBounds>) {
+        let previous = std::mem::replace(&mut *self.placed.lock(), (bounds, visible));
+        if previous != (bounds, visible) {
+            self.apply(|| views::set_bounds(self.id, bounds, visible));
+        }
     }
 
     fn apply(&self, change: impl FnOnce() -> Result<(), String>) {
@@ -64,10 +72,11 @@ impl PlatformView for AndroidPlatformView {
     }
 
     fn set_bounds(&self, bounds: PlatformViewBounds) {
-        let previous = std::mem::replace(&mut *self.bounds.lock(), bounds);
-        if previous != bounds {
-            self.apply(|| views::set_bounds(self.id, bounds));
-        }
+        self.place(bounds, None);
+    }
+
+    fn set_frame(&self, bounds: PlatformViewBounds, visible: PlatformViewBounds) {
+        self.place(bounds, Some(visible));
     }
 
     fn set_visible(&self, visible: bool) {

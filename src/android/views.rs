@@ -7,7 +7,9 @@
 
 use super::java::{self, JavaResult};
 use super::jni as jni_helpers;
-use crate::platform_view::{PlatformViewBounds, PlatformViewId, PlatformViewRegistry, pixel_rect};
+use crate::platform_view::{
+    PlatformViewBounds, PlatformViewId, PlatformViewRegistry, clip_rects, pixel_rect,
+};
 use jni::Env;
 use jni::objects::{JObject, JValue};
 use jni::refs::Global;
@@ -403,20 +405,29 @@ pub(crate) fn create(
     })
 }
 
-pub(crate) fn set_bounds(id: PlatformViewId, bounds: PlatformViewBounds) -> Result<(), String> {
+/// Sizes the container to the part of the view that shows, and shifts the view in it
+/// by what is cut: a `FrameLayout` does not draw its children outside of itself.
+pub(crate) fn set_bounds(
+    id: PlatformViewId,
+    bounds: PlatformViewBounds,
+    visible: Option<PlatformViewBounds>,
+) -> Result<(), String> {
     on_ui(move |env, activity| {
         let density = density(env, activity)?;
         let views = VIEWS.lock();
         let Some(view) = views.views.get(&id.0) else {
             return Ok(());
         };
-        let params = layout_params(env, pixel_rect(bounds, density))?;
-        env.call_method(
-            &view.container,
-            jni::jni_str!("setLayoutParams"),
-            jni::jni_sig!("(Landroid/view/ViewGroup$LayoutParams;)V"),
-            &[JValue::Object(&params)],
-        )?;
+        let (outer, inner) = clip_rects(bounds, visible, density);
+        for (target, rect) in [(&view.container, outer), (&view.content, inner)] {
+            let params = layout_params(env, rect)?;
+            env.call_method(
+                target,
+                jni::jni_str!("setLayoutParams"),
+                jni::jni_sig!("(Landroid/view/ViewGroup$LayoutParams;)V"),
+                &[JValue::Object(&params)],
+            )?;
+        }
         Ok(())
     })
 }
