@@ -6,7 +6,7 @@ The results below were observed on 2026-12-29 on the Android 17 emulator (API 37
 
 ## Emulator
 
-`scripts/emulator.sh` runs a headless emulator as `emulator-5580`, one at a time, with 3 GB of RAM and no snapshot. `POCKET_SDK` (default `~/.cache/pocket-sdk`) is an SDK holding `emulator/` and x86_64 system images; the AVD is created there on first use.
+`scripts/emulator.sh` runs a headless emulator as `emulator-5580`, one at a time, with 3 GB of RAM, 4 cores (`POCKET_MEMORY_MB`, `POCKET_CORES`) and no snapshot. `POCKET_SDK` (default `~/.cache/pocket-sdk`) is an SDK holding `emulator/` and x86_64 system images; the AVD is created there on first use.
 
 ```bash
 scripts/emulator.sh start 37.2   # prints the serial once booted
