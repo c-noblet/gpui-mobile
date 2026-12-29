@@ -34,6 +34,17 @@ android {
 }
 ```
 
+### Debug builds on old Mali drivers
+
+In a debug build, wgpu turns its debugging flags on, and the Vulkan driver of a Mali-T880 on Android 8.0 (Galaxy S7 edge) then loses the device while it compiles a shader: no window opens. It decides from the debug assertions of `wgpu-types`, so an app that runs debug builds on such phones turns them off for that crate alone, in the `Cargo.toml` at the root of its workspace (profiles of a library are ignored):
+
+```toml
+[profile.dev.package.wgpu-types]
+debug-assertions = false
+```
+
+A custom profile that inherits from `dev` keeps this; one that inherits from `release` has no debug assertions already.
+
 ## Custom Android hosts
 
 Custom Android hosts should extend `io.github.c_noblet.gpui_pocket.GpuiInputActivity` instead of
