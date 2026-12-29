@@ -62,7 +62,7 @@ The Android code of most Packages was rewritten in Rust. The scripted checks pas
 | `contacts` | Unverified | emulator, Android 17, 2026-12-29: list, made-up contact, rewritten code |
 | `deeplink` | Unverified | emulator, Android 17, 2026-12-29: launch link and new links counted, rewritten code |
 | `device_info` | Unverified | emulator, Android 17, 2026-12-29: right values, not physical |
-| `file_selector` | Unverified | emulator, Android 17, 2026-12-29: picks answer; the address cannot be read afterwards |
+| `file_selector` | Unverified | emulator, Android 17, 2026-12-29: picks answer; a picked video is readable, rewritten code |
 | `image_picker` | Unverified | emulator, Android 17, 2026-12-29: camera picture answers a file, rewritten code; gallery seen before the rewrite |
 | `in_app_review` | Unverified | emulator, Android 17, 2026-12-29: available, both open the store page |
 | `local_auth` | Unverified | emulator, Android 17, 2026-12-29: fingerprint success and cancel |
