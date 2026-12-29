@@ -54,7 +54,7 @@ use std::{
     ffi::c_void,
     sync::{
         Arc, OnceLock,
-        atomic::{AtomicBool, AtomicI32, Ordering},
+        atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -95,6 +95,8 @@ static CONFIG_CHANGED_PENDING: AtomicBool = AtomicBool::new(false);
 /// What the soft keyboard covers, in physical pixels, until the window has taken it.
 static IME_BOTTOM: AtomicI32 = AtomicI32::new(0);
 static IME_PENDING: AtomicBool = AtomicBool::new(false);
+/// Backs the system's dispatcher reported and the loop has not delivered yet.
+static BACK_PENDING: AtomicU32 = AtomicU32::new(0);
 
 /// GPUI consumed the key-down of the Back press in flight, so its key-up is
 /// GPUI's too.
@@ -116,6 +118,54 @@ fn key_falls_through_to_activity(key_code: i32, is_down: bool, consumed_by_gpui:
         !consumed_by_gpui
     } else {
         !BACK_DOWN_CONSUMED.swap(false, Ordering::AcqRel)
+    }
+}
+
+/// Deliver one Back that did not arrive as a key event, as both halves of a press
+/// of the key `back`. Returns whether GPUI consumed it.
+fn press_back(mut deliver: impl FnMut(super::AndroidKeyEvent) -> bool) -> bool {
+    let key = |action| super::AndroidKeyEvent {
+        key_code: super::keyboard::AKEYCODE_BACK,
+        action,
+        meta_state: 0,
+        unicode_char: 0,
+    };
+    let consumed = deliver(key(0));
+    deliver(key(1));
+    consumed
+}
+
+/// Hand the pending Backs to GPUI, and leave the Activity for one nothing took.
+fn apply_back() {
+    let Some(win) = platform().and_then(|p| p.primary_window()) else {
+        return;
+    };
+    for _ in 0..BACK_PENDING.swap(0, Ordering::AcqRel) {
+        let consumed = press_back(|event| {
+            super::window::LAST_KEY_CONSUMED.store(false, Ordering::Release);
+            win.handle_key_event(event);
+            super::window::LAST_KEY_CONSUMED.load(Ordering::Acquire)
+        });
+        if !consumed {
+            leave_activity();
+        }
+    }
+}
+
+fn leave_activity() {
+    let left = with_env(|env| {
+        let activity = activity(env)?;
+        let result = env.call_method(
+            &activity,
+            jni::jni_str!("gpuiLeave"),
+            jni::jni_sig!("()V"),
+            &[],
+        );
+        env.exception_clear();
+        result.map(|_| ()).map_err(|e| e.to_string())
+    });
+    if let Err(error) = left {
+        log::warn!("could not leave the Activity on Back: {error}");
     }
 }
 
@@ -997,6 +1047,7 @@ pub fn run_event_loop(app: &AndroidApp) {
         }
 
         apply_ime_inset();
+        apply_back();
 
         // 4. ConfigChanged
         if CONFIG_CHANGED_PENDING.swap(false, Ordering::Relaxed) {
@@ -1527,6 +1578,7 @@ pub fn poll_events(timeout_ms: i32) -> bool {
     });
 
     process_input_events(&app);
+    apply_back();
 
     // Drive the GPUI rendering pipeline (same as run_event_loop).
     if let Some(platform) = platform() {
@@ -2048,6 +2100,7 @@ fn reset_keyboard_state() {
     *lock(&KEYBOARD_TRAITS) = DEFAULT_KEYBOARD_TRAITS;
     *lock(&FIELD_ACTION) = gpui::TextInputAction::Unspecified;
     IME_PENDING.store(false, Ordering::Release);
+    BACK_PENDING.store(0, Ordering::Release);
 }
 
 /// Re-request the keyboard on the current Activity if one was showing.
@@ -2246,6 +2299,19 @@ pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity
     super::frame_source::wake();
 }
 
+/// `GpuiInputActivity`'s `OnBackInvokedCallback`: Android's Back under predictive Back.
+///
+/// # Safety
+/// Called by JNI on the UI thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeBack(
+    _env: *mut c_void,
+    _class: *mut c_void,
+) {
+    BACK_PENDING.fetch_add(1, Ordering::AcqRel);
+    super::frame_source::wake();
+}
+
 /// `GpuiInputActivity`'s layout listener on the accessibility host view: where
 /// that view sits in the window, in physical pixels (see `a11y::set_host_offset`).
 ///
@@ -2403,6 +2469,20 @@ mod tests {
             *FIELD_ACTION.lock().expect("poisoned"),
             gpui::TextInputAction::Unspecified
         );
+    }
+
+    #[test]
+    fn a_system_back_is_a_whole_press_of_back() {
+        let mut seen = Vec::new();
+        let consumed = press_back(|event| {
+            seen.push((event.key_code, event.action));
+            event.action == 0
+        });
+
+        let back = super::super::keyboard::AKEYCODE_BACK;
+        assert_eq!(seen, [(back, 0), (back, 1)]);
+        assert!(consumed, "the key-down decides");
+        assert!(!press_back(|_| false));
     }
 
     #[test]

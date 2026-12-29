@@ -10,6 +10,14 @@ native `InputConnection`. Include `GpuiInputActivity.java` and retain the usual
 example manifest. The picker imports documents into app cache before returning
 filesystem paths; it does not require broad storage permissions.
 
+## Back
+
+Android's Back reaches GPUI as the key `back`; when nothing takes it, the app is left.
+With predictive Back (targetSdk 36 or later) the system sends no key event, so
+`GpuiInputActivity` registers an `OnBackInvokedCallback` that feeds the same key. The
+price is that the system's predictive animation is not shown. A host that does not extend
+that class must opt out with `android:enableOnBackInvokedCallback="false"`.
+
 ## Accessibility (Android)
 
 GPUI's accessibility tree is exposed to TalkBack and to UiAutomator (`uiautomator dump`,

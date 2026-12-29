@@ -21,6 +21,7 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputConnectionWrapper;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.window.OnBackInvokedDispatcher;
 
 /** NativeActivity with a UI-thread InputConnection for multistage IMEs. */
 public class GpuiInputActivity extends NativeActivity {
@@ -51,8 +52,28 @@ public class GpuiInputActivity extends NativeActivity {
         }
         super.onCreate(state);
         trackImeInset();
+        takeSystemBack();
         AccessibilityManager manager = (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
         if (manager != null) manager.addAccessibilityStateChangeListener(a11yListener);
+    }
+
+    /**
+     * With predictive Back (targetSdk 36, or an app that opts in) Android no longer sends
+     * {@code KEYCODE_BACK} to the app, and its default callback leaves the Activity without
+     * GPUI hearing of it. This callback hands Back to Rust, which calls {@link #gpuiLeave}
+     * when nothing in the app takes it. An app that opts out never gets the callback run,
+     * and receives the key as before.
+     */
+    private void takeSystemBack() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> nativeBack());
+    }
+
+    /** Does what Back does when the app does not take it. */
+    @SuppressWarnings("deprecation")
+    public void gpuiLeave() {
+        runOnUiThread(() -> onBackPressed());
     }
 
     /**
@@ -390,6 +411,8 @@ public class GpuiInputActivity extends NativeActivity {
     private static native void nativeIme(long session, int kind, String text, int start, int end);
 
     private static native void nativeImeInset(int bottom);
+
+    private static native void nativeBack();
 
     private static native void nativeA11yClients(boolean connected);
 
