@@ -528,6 +528,10 @@ mod deep_link_tests {
 #[path = "android/keyboard.rs"]
 mod android_keyboard_host_tests;
 
+#[cfg(all(test, not(target_os = "android")))]
+#[path = "android/picker.rs"]
+mod android_picker_host_tests;
+
 // ── public re-exports ────────────────────────────────────────────────────────
 
 #[cfg(target_os = "ios")]
