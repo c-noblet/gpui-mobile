@@ -22,7 +22,7 @@ Name the emulator in every `adb` call when phones are attached. Keep the SDK's o
 ## Before you start
 
 - Install the example (`example/build.sh android`, or `adb install -r <apk>`). Its id is `io.github.c_noblet.gpui_pocket.example`.
-- `ANDROID_SERIAL=<serial> scripts/phone-check.sh` runs the scriptable steps and prints `pass`, `fail` or `by hand` per check. It never unlocks the phone or clears app data.
+- `ANDROID_SERIAL=<serial> scripts/phone-check.sh` runs the scriptable steps and prints `pass`, `fail` or `by hand` per check. Screen names after it run only those (`scripts/phone-check.sh webview maps`). It never unlocks the phone or clears app data.
 - To open one screen: `adb shell am force-stop <id>`, then `adb shell am start -n <id>/io.github.c_noblet.gpui_pocket.GpuiActivity -a android.intent.action.VIEW -d gpui://<name>`.
 - A call screen shows `result: <button>: ok <value>` or `result: <button>: error <message>`. It reads `running` while a call waits.
 - `ok` only says the call returned. Many Java helpers swallow exceptions, so an `ok` can hide a failure: look at the phone too.
