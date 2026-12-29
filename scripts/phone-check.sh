@@ -23,11 +23,12 @@ fail() {
 }
 by_hand() { echo "by hand  $current: $1"; }
 
-# Prints the accessibility tree, one node per line, quotes unescaped last so
-# that attribute boundaries stay readable.
+# Prints the accessibility tree, one node per line. A value holding a double
+# quote comes as &quot; up to Android 16 and inside single quotes from Android 17:
+# both end up as a plain quote.
 dump() {
     adb exec-out uiautomator dump /dev/tty 2>/dev/null |
-        sed 's/></>\n</g; s/&quot;/\\"/g; s/&amp;/\&/g' || true
+        sed 's/></>\n</g; s/&quot;/"/g; s/&amp;/\&/g' || true
 }
 
 # Waits until some node contains the text.
@@ -61,7 +62,7 @@ tap() {
         if [[ $node =~ bounds=\"\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]\" ]]; then
             x1=${BASH_REMATCH[1]} y1=${BASH_REMATCH[2]}
             x2=${BASH_REMATCH[3]} y2=${BASH_REMATCH[4]}
-            if ((y2 > y1 && (y1 + y2) / 2 < height * 9 / 10)); then
+            if ((y2 > y1 && (y1 + y2) / 2 < height * 19 / 20)); then
                 adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
                 return 0
             fi
@@ -77,11 +78,25 @@ start() {
         -d "gpui://$1" "${@:2}" >/dev/null
 }
 
+# The first dumps after a start come before GPUI has built its tree; a tap then
+# would scroll past the control it looks for.
+wait_for_tree() {
+    local tree
+    for _ in $(seq "$TRIES"); do
+        tree=$(dump)
+        if grep -q 'content-desc="[^"]' <<<"$tree"; then
+            return 0
+        fi
+        sleep 1
+    done
+}
+
 # Opens a screen of a freshly started example.
 screen() {
     current=$1
     adb shell am force-stop "$ID"
     start "$1"
+    wait_for_tree
 }
 
 # press <button> <expected start of the value>
@@ -132,7 +147,8 @@ check_lifecycle() {
     sleep 1
     adb shell am start -W -n "$ACTIVITY" >/dev/null
     expect "count: 1" "state kept through HOME"
-    start lifecycle --activity-new-task --activity-clear-task
+    # NEW_TASK | CLEAR_TASK; Android 17 dropped the long options.
+    start lifecycle -f 0x10008000
     expect "entry point runs: 2" "Activity recreated"
     expect "count: 1" "state kept through a recreation"
     by_hand "insets, keyboard inset, dark theme, rotation"
@@ -141,9 +157,9 @@ check_lifecycle() {
 check_links() {
     screen links
     tap "Copy" && tap "Paste" || return 0
-    expect 'pasted Some(\"copied from the gpui-pocket example\")' "copy then paste"
+    expect 'pasted Some("copied from the gpui-pocket example")' "copy then paste"
     tap "Incoming link" || return 0
-    expect 'launch Ok(Some(\"gpui://links\"))' "launch link"
+    expect 'launch Ok(Some("gpui://links"))' "launch link"
     by_hand "web, mail and refused links; a link sent while running"
 }
 
@@ -181,14 +197,14 @@ check_simple_packages() {
 
     screen clipboard
     press "Set text" "()"
-    press "Get text" 'Some(\"set by the clipboard screen\")'
+    press "Get text" 'Some("set by the clipboard screen")'
     press "Has text" "true"
 
     screen connectivity
     press "Check connectivity" ""
 
     screen deeplink
-    press "Launch link" 'Some(\"gpui://deeplink\")'
+    press "Launch link" 'Some("gpui://deeplink")'
     press "Count new links" "handler set"
     adb shell am start -W -a android.intent.action.VIEW -d gpui://again "$ID" >/dev/null
     press "Links counted" "1"
@@ -204,8 +220,8 @@ check_simple_packages() {
     tap "Package info" && expect "$ID version 1.0.0 build 1" "Package info"
 
     screen path_provider
-    press "Documents directory" '\"/data'
-    press "Cache directory" '\"/data'
+    press "Documents directory" '"/data'
+    press "Cache directory" '"/data'
 
     screen sensors
     press "Available sensors" "accelerometer"
@@ -216,7 +232,7 @@ check_simple_packages() {
     press "Set number" "()"
     press "Set flag" "()"
     screen shared_preferences
-    press "Get string" 'Some(\"kept\")'
+    press "Get string" 'Some("kept")'
     press "Get number" "Some(42)"
     press "Get flag" "Some(true)"
     press "Clear all" "()"
