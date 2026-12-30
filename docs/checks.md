@@ -176,11 +176,16 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 ### `file_selector`
 
-- Steps: Open file; Open files (pick two); Save path; Directory path; cancel one.
-- See: `<name> of Ok(<size>) bytes at /data/...`; `2: ...`; a `content://` address for save and directory; `cancelled` or `ok None`.
-- Changed since observed, unproven: the picked file is now a copy, before it was a `content://` address nothing could read.
-- Cannot prove: that the save and directory addresses can be written.
-- Needs: a made-up file.
+- Steps: Save text, choose Downloads; Open file (that file); Open file and pick one over 1 MiB; Open files (a small one and a large one); Save path; Directory path; cancel one of each.
+- See: `ok Some(SavedFile { name: "example.txt", ... })` and a file holding `saved by the gpui-pocket example`; `<name> of Ok(<size>) bytes at /data/...`; `error <name> is larger than the limit of 1048576 bytes`, for Open files too; a `content://` address for save path and directory; `ok None` or `cancelled`. Unproven on a device.
+- Steps, process death during an export: open the screen with `am start -n <id>/io.github.c_noblet.gpui_pocket.GpuiActivity -a android.intent.action.VIEW -d gpui://file_selector`; Save text; with the picker in front, `adb shell am kill <id>` and check with `adb shell pidof <id>` that it printed nothing; choose a folder and save.
+- See: the app comes back; the result line reads `recovered saves: [RecoveredSave { suggested_name: "example.txt", outcome: Ok(...) }]` (leave the screen and open it again if it does not); the file holds the text; no empty file stays. Then `adb shell run-as <id> ls no_backup/gpui-saves` lists nothing (debuggable build). Unproven on a device.
+- Steps: the same, but press Back in the picker after the `am kill`. See: no file, nothing recovered, nothing listed.
+- Steps: the same with Save path. See: no empty file stays, and the recovered outcome is an error.
+- Steps: the same with Open file. See: `a request was lost`.
+- If `am kill` does not end the process, turn on the developer option "Don't keep activities" for the run; it only recreates Activities, so it proves less.
+- Cannot prove: that every provider deletes on failure; a write that fails (fill the storage, or a cloud folder offline, on a made-up file).
+- Needs: a made-up file, and one over 1 MiB.
 
 ### `image_picker`
 

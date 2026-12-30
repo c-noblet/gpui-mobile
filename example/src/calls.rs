@@ -24,6 +24,9 @@ pub(crate) struct Spec {
     pub preview: Option<fn() -> Option<Arc<PlatformViewHandle>>>,
     /// Releases what the screen holds when it is left.
     pub leave: Option<fn()>,
+    /// What to show, if anything, when the screen opens and when the window becomes
+    /// active again.
+    pub news: Option<fn() -> Option<String>>,
 }
 
 impl Spec {
@@ -38,6 +41,7 @@ impl Spec {
             calls,
             preview: None,
             leave: None,
+            news: None,
         }
     }
 }
@@ -61,10 +65,26 @@ pub(crate) struct CallScreen {
 }
 
 impl CallScreen {
-    pub(crate) fn new(spec: &'static Spec) -> Self {
-        Self {
+    pub(crate) fn new(spec: &'static Spec, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        cx.observe_window_activation(window, |this, window, cx| {
+            if window.is_window_active() {
+                this.read_news(cx);
+            }
+        })
+        .detach();
+        let mut screen = Self {
             spec,
             result: "none".into(),
+        };
+        screen.read_news(cx);
+        screen
+    }
+
+    fn read_news(&mut self, cx: &mut Context<Self>) {
+        if let Some(news) = self.spec.news.and_then(|news| news()) {
+            log::info!("{news}");
+            self.result = news;
+            cx.notify();
         }
     }
 

@@ -54,7 +54,7 @@ impl Root {
 
 fn build(screen: &'static Screen, window: &mut Window, cx: &mut App) -> AnyView {
     match screen.build {
-        Build::Calls(spec) => cx.new(|_| CallScreen::new(spec)).into(),
+        Build::Calls(spec) => cx.new(|cx| CallScreen::new(spec, window, cx)).into(),
         Build::View(view) => view(window, cx),
     }
 }
