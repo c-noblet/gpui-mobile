@@ -37,6 +37,10 @@ The owner chose the whole list for 0.1 on 29 December 2026.
 
 2026-12-30. On the Galaxy S7 edge (Android 8.0), with a build from before the fixes below: every page opens without a crash, the gestures and the overlays work by touch, and 16 kinds of control answer a TalkBack double tap. Speech was not heard.
 
-Found there and fixed since, checked on an Android 17 emulator only: Tab inside a text field, a field hidden by the keyboard (new `ScrollPage`), hours and minutes of the time input, words cut in tabs and segments at the largest text, the badge over a navigation icon, a read-only field that showed its end. A vertical swipe from a slider's handle, also fixed, has a host test only. Tabs now carry a role description, not confirmed with TalkBack.
+Found there, fixed, then checked again on the same phone: Tab inside a text field, a field hidden by the keyboard (new `ScrollPage`), hours and minutes of the time input, a vertical swipe from a slider's handle, words cut in tabs and segments and the badge over a navigation icon at the largest text, the start of a read-only field (emulator only for this one).
 
-Left before Ready: check these fixes on the phone, and listen to TalkBack.
+Also found: about a minute of scrolling with TalkBack on aborted the app on Android 8 (Java references never freed in the vendored `accesskit_android`). Reproduced twice, gone twice with the fix.
+
+Scrolling: 60 frames per second as a median, 7 to 31 % of the frames late depending on the page.
+
+Left before Ready: listen to TalkBack, for the role of the tabs above all.
