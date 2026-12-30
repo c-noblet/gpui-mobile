@@ -1,5 +1,25 @@
 //! Calls into Java without a class of ours: one local reference frame per call, and a
 //! failure comes back as an error that carries the Java exception.
+//!
+//! An app calls Android the same way. It adds `jni = "0.22"`, the version these signatures
+//! name, to its Android dependencies: the `jni_str!` and `jni_sig!` macros need the crate
+//! there.
+//!
+//! ```ignore
+//! use gpui_pocket::android::java;
+//!
+//! let package = java::call(|env, activity| {
+//!     let name = env
+//!         .call_method(
+//!             activity,
+//!             jni::jni_str!("getPackageName"),
+//!             jni::jni_sig!("()Ljava/lang/String;"),
+//!             &[],
+//!         )?
+//!         .l()?;
+//!     Ok(gpui_pocket::android::jni::get_string(env, &name))
+//! })?; // Err("java.lang.SecurityException: ...") when Java throws
+//! ```
 
 #![allow(
     dead_code,
@@ -8,48 +28,57 @@
 
 use super::jni::{self as jni_helpers, take_exception};
 use jni::Env;
-use jni::objects::{JObject, JObjectArray, JString, JValue};
+use jni::objects::{JClass, JObject, JObjectArray, JString, JValue};
+use jni::refs::Global;
+use std::path::PathBuf;
+use std::sync::OnceLock;
 
 /// Why a call failed. `?` turns a `jni` error or a message into one.
-pub(crate) enum Failure {
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum JavaError {
+    /// A `jni` call failed, a thrown Java exception included.
     Jni(jni::errors::Error),
+    /// What the code that called Java says went wrong.
     Message(String),
 }
 
-pub(crate) type JavaResult<T> = Result<T, Failure>;
+/// What the closures of [`call`] and [`with_application`] return.
+pub type JavaResult<T> = Result<T, JavaError>;
 
-impl Failure {
-    /// The message, for a failure that left no Java exception.
-    pub(crate) fn message(self) -> String {
+/// The message, for a failure that left no Java exception.
+impl std::fmt::Display for JavaError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Jni(error) => error.to_string(),
-            Self::Message(message) => message,
+            Self::Jni(error) => error.fmt(f),
+            Self::Message(message) => f.write_str(message),
         }
     }
 }
 
-impl From<jni::errors::Error> for Failure {
+impl std::error::Error for JavaError {}
+
+impl From<jni::errors::Error> for JavaError {
     fn from(error: jni::errors::Error) -> Self {
         Self::Jni(error)
     }
 }
 
-impl From<String> for Failure {
+impl From<String> for JavaError {
     fn from(message: String) -> Self {
         Self::Message(message)
     }
 }
 
-impl From<&str> for Failure {
+impl From<&str> for JavaError {
     fn from(message: &str) -> Self {
         Self::Message(message.into())
     }
 }
 
-/// Runs `f` on this thread with the current Activity.
-pub(crate) fn call<T>(
-    f: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> JavaResult<T>,
-) -> Result<T, String> {
+/// Runs `f` on this thread with the current Activity. A Java exception is cleared and
+/// comes back as the error, `class: message`.
+pub fn call<T>(f: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> JavaResult<T>) -> Result<T, String> {
     jni_helpers::with_env(|env| {
         in_frame(env, |env| {
             let activity = jni_helpers::activity(env)?;
@@ -64,7 +93,85 @@ pub(crate) fn in_frame<T>(
     f: impl FnOnce(&mut Env<'_>) -> JavaResult<T>,
 ) -> Result<T, String> {
     let result = env.with_local_frame(32, f);
-    result.map_err(|failure| take_exception(env).unwrap_or_else(|| failure.message()))
+    result.map_err(|failure| take_exception(env).unwrap_or_else(|| failure.to_string()))
+}
+
+/// [`call`] with the application context, for work that may outlive the Activity.
+pub fn with_application<T>(
+    f: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> JavaResult<T>,
+) -> Result<T, String> {
+    jni_helpers::with_env(|env| {
+        in_frame(env, |env| {
+            let context = application_context(env)?;
+            f(env, &context)
+        })
+    })
+}
+
+/// The process's `Application`, kept from the first Activity GPUI ran in.
+static APPLICATION: OnceLock<Global<JObject<'static>>> = OnceLock::new();
+
+/// Keeps the application context of `context`, once per process.
+pub(crate) fn remember_application(env: &mut Env<'_>, context: &JObject<'_>) -> JavaResult<()> {
+    if APPLICATION.get().is_some() {
+        return Ok(());
+    }
+    let application = env
+        .call_method(
+            context,
+            jni::jni_str!("getApplicationContext"),
+            jni::jni_sig!("()Landroid/content/Context;"),
+            &[],
+        )?
+        .l()?;
+    let application = env.new_global_ref(&application)?;
+    // A thread that got here first kept the same object.
+    let _ = APPLICATION.set(application);
+    Ok(())
+}
+
+/// The application context, as a local reference. It stays valid when the Activity is
+/// gone, in a background job for example. It is an error in a process where no GPUI
+/// Activity has started yet.
+pub fn application_context<'local>(env: &mut Env<'local>) -> JavaResult<JObject<'local>> {
+    if APPLICATION.get().is_none() {
+        let activity = jni_helpers::activity(env)?;
+        remember_application(env, &activity)?;
+    }
+    let application = APPLICATION.get().ok_or("no application context yet")?;
+    Ok(env.new_local_ref(application)?)
+}
+
+/// `context.getCacheDir()`, the app's cache directory.
+pub fn cache_dir(env: &mut Env<'_>, context: &JObject<'_>) -> JavaResult<PathBuf> {
+    let directory = env
+        .call_method(
+            context,
+            jni::jni_str!("getCacheDir"),
+            jni::jni_sig!("()Ljava/io/File;"),
+            &[],
+        )?
+        .l()?;
+    let path = env
+        .call_method(
+            &directory,
+            jni::jni_str!("getAbsolutePath"),
+            jni::jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )?
+        .l()?;
+    let path = opt_string(env, &path).ok_or("the app has no cache directory")?;
+    Ok(path.into())
+}
+
+/// A class of the app, such as `com.example.Listener`, through the class loader of
+/// `context`: a native thread's `FindClass` only sees the framework's classes.
+pub fn load_class<'local>(
+    env: &mut Env<'local>,
+    context: &JObject<'_>,
+    name: &str,
+) -> JavaResult<JClass<'local>> {
+    Ok(jni_helpers::load_class(env, context, name)?)
 }
 
 /// A Java `String`, or `None` for null.

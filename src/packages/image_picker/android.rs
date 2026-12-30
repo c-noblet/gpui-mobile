@@ -89,7 +89,7 @@ fn new_picture() -> Result<(PathBuf, Global<JObject<'static>>), String> {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_millis());
         let name = format!("IMG_{millis}.jpg");
-        let directory = cache_dir(env, activity)?.join(CAPTURE_DIRECTORY);
+        let directory = java::cache_dir(env, activity)?.join(CAPTURE_DIRECTORY);
         let file = directory.join(&name);
         std::fs::create_dir_all(&directory)
             .and_then(|()| std::fs::File::create(&file))
@@ -106,27 +106,6 @@ fn new_picture() -> Result<(PathBuf, Global<JObject<'static>>), String> {
             .l()?;
         Ok((file, env.new_global_ref(&uri)?))
     })
-}
-
-fn cache_dir(env: &mut Env<'_>, activity: &JObject<'_>) -> JavaResult<PathBuf> {
-    let directory = env
-        .call_method(
-            activity,
-            jni::jni_str!("getCacheDir"),
-            jni::jni_sig!("()Ljava/io/File;"),
-            &[],
-        )?
-        .l()?;
-    let path = env
-        .call_method(
-            &directory,
-            jni::jni_str!("getAbsolutePath"),
-            jni::jni_sig!("()Ljava/lang/String;"),
-            &[],
-        )?
-        .l()?;
-    let path = java::opt_string(env, &path).ok_or("the app has no cache directory")?;
-    Ok(path.into())
 }
 
 /// Has the camera app write a picture into the app's cache.

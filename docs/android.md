@@ -123,6 +123,18 @@ others in its actions menu. A node built by hand does the same with
 `LONG_PRESS_LABEL_ID` names the long press. On iOS `accesskit_ios` 0.1.2 exposes
 neither.
 
+## Calling Java from an app
+
+`gpui_pocket::android::java` is what the Packages call Android with. `call` runs a closure
+with the Activity and `with_application` with the application context; a Java exception
+is cleared and returned as the error. `application_context`, `cache_dir` and `load_class`
+are there for the closure. Add `jni = "0.22"`, the version these signatures name, to the
+app's Android dependencies. See the module's documentation for an example.
+
+In a background job use `with_application`: the Activity that `call` and
+`gpui_pocket::android::jni::activity` give may be gone. The context is kept from the first
+Activity GPUI ran in, so a process started for a service or a receiver alone gets an error.
+
 ## Source folders
 
 All classes are in the `io.github.c_noblet.gpui_pocket` package, under a folder named

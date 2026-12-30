@@ -211,8 +211,8 @@ pub(super) fn take_picture(handle: &CameraHandle) -> Result<CapturedImage, Strin
             &request,
             &device.handler,
         )?;
-        let directory = camera2::cache_dir(env, activity)?;
-        Ok((reader, format!("{directory}/photo_{}.jpg", unique())))
+        let path = java::cache_dir(env, activity)?.join(format!("photo_{}.jpg", unique()));
+        Ok((reader, path.display().to_string()))
     })?;
 
     let started = Instant::now();
@@ -250,8 +250,8 @@ pub(super) fn start_video_recording(handle: &CameraHandle) -> Result<(), String>
         if state.recorder.is_some() {
             return Err("already recording".into());
         }
-        let directory = camera2::cache_dir(env, activity)?;
-        let path = format!("{directory}/video_{}.mp4", unique());
+        let path = java::cache_dir(env, activity)?.join(format!("video_{}.mp4", unique()));
+        let path = path.display().to_string();
         let (object, surface) = camera2::recorder(env, state.audio, info.video, &path)?;
         state.finished = None;
         state.recorder = Some(Recorder {

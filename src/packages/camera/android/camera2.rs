@@ -704,26 +704,6 @@ pub(super) fn submit(
     Ok(())
 }
 
-pub(super) fn cache_dir(env: &mut Env<'_>, activity: &JObject<'_>) -> JavaResult<String> {
-    let directory = env
-        .call_method(
-            activity,
-            jni::jni_str!("getCacheDir"),
-            jni::jni_sig!("()Ljava/io/File;"),
-            &[],
-        )?
-        .l()?;
-    let path = env
-        .call_method(
-            &directory,
-            jni::jni_str!("getAbsolutePath"),
-            jni::jni_sig!("()Ljava/lang/String;"),
-            &[],
-        )?
-        .l()?;
-    Ok(java::opt_string(env, &path).ok_or("the app has no cache directory")?)
-}
-
 /// A prepared `MediaRecorder` fed by a surface, and that surface.
 pub(super) fn recorder(
     env: &mut Env<'_>,

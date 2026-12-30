@@ -268,6 +268,7 @@ fn finish(env: &mut Env<'_>, screen: &JObject<'_>) -> JavaResult<()> {
 
 /// A restored Activity with no request in this process: `true` keeps it.
 fn adopt(env: &mut Env<'_>, screen: &JObject<'_>) -> JavaResult<bool> {
+    java::remember_application(env, screen)?;
     #[cfg(feature = "file_selector")]
     if let Some(token) = save_token(env, screen)? {
         return crate::packages::file_selector::recovery::restored(env, screen, &token);

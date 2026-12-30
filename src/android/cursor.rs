@@ -89,7 +89,7 @@ pub(crate) fn rows<T>(
         match moved {
             Ok(true) => {}
             Ok(false) => break Ok(()),
-            Err(error) => break Err(java::Failure::from(error)),
+            Err(error) => break Err(java::JavaError::from(error)),
         }
         match java::in_frame(env, |env| row(env, &Row(&cursor))) {
             Ok(value) => values.push(value),

@@ -167,7 +167,7 @@ pub mod host;
 mod ime;
 mod ime_jni;
 pub(crate) mod import;
-pub(crate) mod java;
+pub mod java;
 pub mod jni;
 pub mod keyboard;
 #[cfg(any(feature = "audio", feature = "video_player"))]

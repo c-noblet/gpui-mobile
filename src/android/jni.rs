@@ -531,6 +531,7 @@ pub fn set_host_activity(env: &mut jni::Env<'_>, activity: &JObject<'_>) -> Resu
     if lock(&ANDROID_APP).is_some() {
         return Ok(());
     }
+    super::java::remember_application(env, activity).map_err(|error| error.to_string())?;
     let global = env.new_global_ref(activity).e()?;
     let vm = env.get_java_vm().e()?;
     HOST_VM.store(
@@ -1724,6 +1725,7 @@ pub fn init_platform(app: &AndroidApp) -> &'static Arc<AndroidPlatform> {
 
     OWN_PLATFORM.with(|own| own.set(Some(platform)));
     crate::packages::clipboard::android::prime(app);
+    keep_application_context();
     MAIN_THREAD.with(|thread| thread.set(Some(MainThread::count())));
     if let Some(earlier) = lock(&PLATFORM).replace(platform) {
         // An earlier `android_main` has not ended its loop: wake it, in case it is
@@ -1736,6 +1738,14 @@ pub fn init_platform(app: &AndroidApp) -> &'static Arc<AndroidPlatform> {
     super::views::forget_all();
     read_font_scale();
     platform
+}
+
+/// For [`super::java::application_context`], which must answer once the Activity is gone.
+fn keep_application_context() {
+    let kept = super::java::call(super::java::remember_application);
+    if let Err(error) = kept {
+        log::error!("no application context: {error}");
+    }
 }
 
 /// Reads `Configuration.fontScale`, and says whether it changed.

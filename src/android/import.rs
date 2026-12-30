@@ -195,7 +195,7 @@ impl JavaStream<'_, '_> {
 impl std::io::Read for JavaStream<'_, '_> {
     fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
         self.fill(bytes).map_err(|failure| {
-            let message = take_exception(self.env).unwrap_or_else(|| failure.message());
+            let message = take_exception(self.env).unwrap_or_else(|| failure.to_string());
             std::io::Error::other(message)
         })
     }
@@ -288,20 +288,6 @@ pub(crate) fn resolver<'local>(
         .l()?)
 }
 
-/// The app's cache directory.
-pub(crate) fn cache_dir(env: &mut Env<'_>, context: &JObject<'_>) -> JavaResult<String> {
-    let cache = env
-        .call_method(
-            context,
-            jni::jni_str!("getCacheDir"),
-            jni::jni_sig!("()Ljava/io/File;"),
-            &[],
-        )?
-        .l()?;
-    Ok(string_of(env, &cache, jni::jni_str!("getAbsolutePath"))?
-        .ok_or("the app has no cache directory")?)
-}
-
 /// Imports every document, or none.
 pub(crate) fn import_all(
     env: &mut Env<'_>,
@@ -309,7 +295,7 @@ pub(crate) fn import_all(
     uris: &[Uri],
     max_bytes: Option<u64>,
 ) -> Result<Vec<PathBuf>, ImportError> {
-    let cache = java::in_frame(env, |env| cache_dir(env, context))?;
+    let cache = java::in_frame(env, |env| java::cache_dir(env, context))?;
     // Unique across requests and processes: an earlier import may still be there.
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
