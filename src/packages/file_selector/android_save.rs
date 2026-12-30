@@ -207,8 +207,14 @@ fn copy_to(
     uri: &JObject<'_>,
     data: &Path,
 ) -> JavaResult<()> {
-    let mut data = std::fs::File::open(data)
-        .map_err(|error| format!("the bytes to save are no longer there: {error}"))?;
+    let mut data = std::fs::File::open(data).map_err(|error| {
+        // `get_save_path` keeps none: its caller was to write them.
+        if error.kind() == std::io::ErrorKind::NotFound {
+            "the app was closed before it wrote the file".into()
+        } else {
+            format!("the bytes to save cannot be read: {error}")
+        }
+    })?;
     let mode = env.new_string("wt")?;
     let output = env
         .call_method(
