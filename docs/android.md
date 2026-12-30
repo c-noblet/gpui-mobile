@@ -35,6 +35,30 @@ android {
 }
 ```
 
+### Copying the sources before Gradle
+
+When Gradle cannot be given a path that only cargo knows, in a build container for
+example, a script finds the checkout and copies the sources, before each build so that
+they keep matching the native library. From the app's crate, with `jq`:
+
+```bash
+set -euo pipefail
+checkout=$(dirname "$(cargo metadata --format-version 1 --filter-platform aarch64-linux-android |
+  jq -r '.packages[] | select(.name == "gpui-pocket") | .manifest_path')")
+classes=android/app/gpui-pocket-classes
+rm -rf "$classes" && mkdir -p "$classes"
+cp -R "$checkout/src/android/java/." "$classes/"
+# Each enabled Package that has a java folder.
+for package in file_selector image_picker; do
+  if [ -d "$checkout/src/packages/$package/java" ]; then
+    cp -R "$checkout/src/packages/$package/java/." "$classes/"
+  fi
+done
+```
+
+Both source sets then name `gpui-pocket-classes` (`java.directories.add` and
+`kotlin.directories.add`), and the folder stays out of Git.
+
 ### Debug builds on old Mali drivers
 
 In a debug build, wgpu turns its debugging flags on, and the Vulkan driver of a Mali-T880 on Android 8.0 (Galaxy S7 edge) then loses the device while it compiles a shader: no window opens. It decides from the debug assertions of `wgpu-types`, so an app that runs debug builds on such phones turns them off for that crate alone, in the `Cargo.toml` at the root of its workspace (profiles of a library are ignored):

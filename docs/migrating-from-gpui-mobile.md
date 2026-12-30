@@ -32,11 +32,32 @@
 30. `font_scale()` is new. Add `fontScale` to the `configChanges` of your activities, or a change of the system's text size restarts the app's UI.
 31. Debug builds open no window on some old Mali drivers. Add `[profile.dev.package.wgpu-types]` with `debug-assertions = false` to your workspace's `Cargo.toml`: see [Debug builds on old Mali drivers](android.md#debug-builds-on-old-mali-drivers).
 32. Below Android 11 the soft keyboard is now in `WindowInsets::ime` and no longer in `safe_area.bottom`, as on later versions. An app that padded with `safe_area` alone uses `effective()`. See [Soft keyboard](android.md#soft-keyboard).
+33. A window now starts with the system's light or dark mode. An app that set the window's appearance after `open_window` because windows started light can drop that.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 
-## Launcher icons (untested)
+## Launcher icons
 
-This concerns an app whose launcher activity is `dev.gpui.mobile.GpuiActivity` itself. Renaming it changes the launcher component, so home screen icons and pinned shortcuts can disappear on update. An app that launches its own activity class is not affected.
+This concerns an app whose launcher activity is `dev.gpui.mobile.GpuiActivity` itself. Renaming it changes the launcher component: on a Galaxy S7 edge (Android 8.0, Samsung launcher) the update removed the home screen icon, and an alias added in a later update did not bring it back. An app that launches its own activity class is not affected.
 
-The proposed fix has not been tried: an `<activity-alias android:name="dev.gpui.mobile.GpuiActivity">` that targets the new class and carries the launcher intent filter and the `android.app.lib_name` meta-data. Keep the meta-data on the activity too, since `NativeActivity` reads it from the component that was started.
+The first migrated release must ship an `<activity-alias>` with the old name. With it the icon stayed and started the app on that phone; other launchers and versions have not been tried. The launcher intent filter moves from the activity to the alias (not on both, or the app gets two icons), and `android.app.lib_name` is on both, since it is read from the component that was started:
+
+```xml
+<activity
+    android:name="io.github.c_noblet.gpui_pocket.GpuiActivity"
+    android:exported="true">
+    <meta-data android:name="android.app.lib_name" android:value="app" />
+</activity>
+<activity-alias
+    android:name="dev.gpui.mobile.GpuiActivity"
+    android:exported="true"
+    android:targetActivity="io.github.c_noblet.gpui_pocket.GpuiActivity">
+    <meta-data android:name="android.app.lib_name" android:value="app" />
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent-filter>
+</activity-alias>
+```
+
+The activity keeps its other attributes; `app` stands for the app's library name.
