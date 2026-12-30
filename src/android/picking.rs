@@ -15,6 +15,12 @@ pub(crate) struct Picked {
 }
 
 impl Picked {
+    /// The Activity that holds the grants.
+    #[allow(dead_code, reason = "only file_selector calls it")]
+    pub(crate) fn activity(&self) -> &JObject<'static> {
+        self.screen.activity()
+    }
+
     /// What was picked.
     pub(crate) fn uris(&self) -> Result<Vec<Uri>, String> {
         let Some(data) = &self.data else {
@@ -33,7 +39,23 @@ impl Picked {
 pub(crate) fn pick(
     make: impl for<'local> FnOnce(&mut Env<'local>) -> JavaResult<JObject<'local>> + Send + 'static,
 ) -> Result<Option<Picked>, String> {
-    let answer = request::wait(request::ACTIVITY, move |env, screen| {
+    ask(None, make)
+}
+
+/// [`pick`] for a save, whose `token` the request Activity keeps across process death.
+#[allow(dead_code, reason = "only file_selector calls it")]
+pub(crate) fn pick_tagged(
+    token: &str,
+    make: impl for<'local> FnOnce(&mut Env<'local>) -> JavaResult<JObject<'local>> + Send + 'static,
+) -> Result<Option<Picked>, String> {
+    ask(Some(token), make)
+}
+
+fn ask(
+    token: Option<&str>,
+    make: impl for<'local> FnOnce(&mut Env<'local>) -> JavaResult<JObject<'local>> + Send + 'static,
+) -> Result<Option<Picked>, String> {
+    let answer = request::wait_tagged(request::ACTIVITY, token, move |env, screen| {
         let intent = make(env)?;
         env.call_method(
             screen,

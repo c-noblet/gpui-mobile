@@ -9,6 +9,9 @@ use jni::Env;
 use jni::objects::{JObject, JValue};
 use std::path::PathBuf;
 
+#[path = "android_save.rs"]
+pub(crate) mod save;
+
 const OPEN: &str = "android.intent.action.OPEN_DOCUMENT";
 const CREATE: &str = "android.intent.action.CREATE_DOCUMENT";
 const TREE: &str = "android.intent.action.OPEN_DOCUMENT_TREE";
@@ -98,32 +101,26 @@ fn keep(picked: Option<Picked>) -> Result<Option<String>, String> {
                 &[],
             )?
             .l()?;
-        env.call_method(
+        let kept = env.call_method(
             &resolver,
             jni::jni_str!("takePersistableUriPermission"),
             jni::jni_sig!("(Landroid/net/Uri;I)V"),
             &[JValue::Object(&uri), JValue::Int(flags & GRANT_READ_WRITE)],
-        )?;
+        );
+        // Not every provider gives a lasting grant. The document is there all the
+        // same, so its address is still the answer.
+        if let Err(error) = kept {
+            let error = crate::android::jni::take_exception(env).unwrap_or(error.to_string());
+            log::warn!("no lasting grant on the document: {error}");
+        }
         crate::android::import::string_of(env, &uri, jni::jni_str!("toString"))
     })
 }
 
 pub(super) fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String> {
-    let mime = mime_types(&options.accept_type_groups)
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| "*/*".into());
-    let name = options
-        .suggested_name
-        .clone()
-        .unwrap_or_else(|| "untitled".into());
-    keep(pick(move |env| {
-        let intent = java::new_intent(env, CREATE)?;
-        java::add_category(env, &intent, OPENABLE)?;
-        java::set_type(env, &intent, &mime)?;
-        java::put_string(env, &intent, "android.intent.extra.TITLE", &name)?;
-        Ok(intent)
-    })?)
+    // No bytes: should the process die, the empty document is deleted.
+    let (_pending, picked) = save::ask(options, None)?;
+    keep(picked)
 }
 
 pub(super) fn get_directory_path(

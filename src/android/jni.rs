@@ -184,6 +184,22 @@ use std::sync::{Condvar, Mutex, atomic::AtomicPtr};
 
 static JAVA_VM: OnceLock<JavaVM> = OnceLock::new();
 
+/// Keeps the VM of a native call, for a process where only a request Activity runs:
+/// after process death, one is restored with no `android_main` to give the VM.
+pub(crate) fn adopt_vm(env: *mut c_void) {
+    if env.is_null() || !java_vm().is_null() {
+        return;
+    }
+    // SAFETY: JNI passes this thread's live `JNIEnv` to the native that calls this.
+    let mut env = unsafe { jni::EnvUnowned::from_raw(env.cast()) };
+    let vm = env.with_env(|env| env.get_java_vm()).into_outcome();
+    match vm {
+        jni::Outcome::Ok(vm) => HOST_VM.store(vm.get_raw().cast(), Ordering::SeqCst),
+        jni::Outcome::Err(error) => log::error!("no JavaVM: {error}"),
+        jni::Outcome::Panic(_) => log::error!("no JavaVM: GetJavaVM panicked"),
+    }
+}
+
 /// Get or create the static `JavaVM` wrapper.
 fn java_vm_safe() -> Result<&'static JavaVM, String> {
     if let Some(vm) = JAVA_VM.get() {

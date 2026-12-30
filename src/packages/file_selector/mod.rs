@@ -1,3 +1,5 @@
+// Modified by gpui-pocket (c-noblet/gpui-pocket).
+
 //! File selector for picking files and directories.
 //!
 //! Provides a cross-platform file picker API backed by:
@@ -12,6 +14,11 @@
 mod android;
 #[cfg(target_os = "ios")]
 mod ios;
+#[cfg(any(target_os = "android", test))]
+mod pending;
+
+#[cfg(target_os = "android")]
+pub(crate) use android::save as recovery;
 
 /// A group of file type filters.
 ///
@@ -58,10 +65,86 @@ pub struct SelectedFile {
     pub name: String,
 }
 
+/// A document that was written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedFile {
+    /// The name of the document the user chose, which may differ from the one suggested.
+    pub name: String,
+    /// Its `content://` address on Android, its path on iOS. The app keeps no grant on it.
+    pub address: String,
+}
+
+/// A save finished after the process that asked for it was gone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecoveredSave {
+    /// [`SaveFileOptions::suggested_name`] of the call.
+    pub suggested_name: String,
+    /// What was written, or why nothing was.
+    pub outcome: Result<SavedFile, String>,
+}
+
+/// Asks the user where to save `bytes`, and writes them there.
+///
+/// Returns `Ok(None)` if the user cancelled. No lasting grant on the document is kept.
+///
+/// On Android the save survives the death of the app's process while the picker is
+/// open: the bytes wait in a private file, the restored request Activity writes them,
+/// and this call, gone with the process, is answered by [`take_recovered_saves`].
+/// When a write fails, a document that held no byte before is deleted. iOS has no
+/// such recovery.
+pub fn save_file(options: &SaveFileOptions, bytes: &[u8]) -> Result<Option<SavedFile>, String> {
+    #[cfg(target_os = "ios")]
+    {
+        ios::save_file(options, bytes)
+    }
+    #[cfg(target_os = "android")]
+    {
+        android::save::save_file(options, bytes)
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        let _ = (options, bytes);
+        Err("file_selector is only available on iOS and Android".into())
+    }
+}
+
+/// The saves finished for an earlier process, each given once. Empty on iOS.
+///
+/// Ask at start, and again when the window becomes active: the request Activity that
+/// finishes a save stays in front until it is done.
+pub fn take_recovered_saves() -> Result<Vec<RecoveredSave>, String> {
+    #[cfg(target_os = "android")]
+    {
+        android::save::take_recovered_saves()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(Vec::new())
+    }
+}
+
+/// Whether, since the last call, Android restored a request whose caller died with its
+/// process: an [`open_file`], a directory pick or another call that waited, permission
+/// and image requests included. Its answer is dropped, so the app asks again. Saves are
+/// reported by [`take_recovered_saves`] instead. Always `false` on iOS.
+pub fn take_lost_request() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::request::take_lost()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        false
+    }
+}
+
 /// Open a file picker to select a single file.
 ///
 /// Returns `Ok(None)` if the user cancelled. It waits for the user, so on Android it
 /// is an error on GPUI's and the UI thread, like the other calls here.
+///
+/// Like every call here but [`save_file`], it does not survive the death of the
+/// process while the picker is open; [`take_lost_request`] then says so.
 pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, String> {
     #[cfg(target_os = "ios")]
     {
@@ -103,6 +186,11 @@ pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String
 /// grant the app keeps; write to it through `ContentResolver`.
 ///
 /// Returns `Ok(None)` if the user cancelled.
+///
+/// To write a file, use [`save_file`]. This call cannot survive the death of the
+/// process: the empty document the picker created is then deleted and
+/// [`take_recovered_saves`] reports the failure. A provider that gives no lasting
+/// grant still answers the address, which the app can then not write to.
 pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String> {
     #[cfg(target_os = "ios")]
     {

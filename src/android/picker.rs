@@ -17,11 +17,13 @@ impl<T> Slot<T> {
 
     /// Takes the slot and returns the request's id, or gives `answer` back when a
     /// request is already open.
-    pub(super) fn open(&mut self, answer: T) -> Result<u64, T> {
+    /// `now` keeps the ids of a new process apart from those of an earlier one, whose
+    /// Activities Android may still restore.
+    pub(super) fn open(&mut self, answer: T, now: u64) -> Result<u64, T> {
         if self.pending.is_some() {
             return Err(answer);
         }
-        self.last_id = self.last_id.wrapping_add(1);
+        self.last_id = self.last_id.max(now).wrapping_add(1);
         self.pending = Some((self.last_id, answer));
         Ok(self.last_id)
     }
@@ -65,8 +67,8 @@ mod tests {
     #[test]
     fn one_request_at_a_time_answered_once() {
         let mut slot = Slot::new();
-        let first = slot.open("first").unwrap();
-        assert_eq!(slot.open("second"), Err("second"));
+        let first = slot.open("first", 0).unwrap();
+        assert_eq!(slot.open("second", 0), Err("second"));
         assert_eq!(slot.get_mut(first), Some(&mut "first"));
         assert_eq!(slot.take(first), Some("first"));
         assert_eq!(slot.take(first), None);
@@ -75,11 +77,18 @@ mod tests {
     #[test]
     fn a_late_activity_does_not_answer_the_next_request() {
         let mut slot = Slot::new();
-        let first = slot.open(1).unwrap();
+        let first = slot.open(1, 0).unwrap();
         slot.take(first);
-        let second = slot.open(2).unwrap();
+        let second = slot.open(2, 0).unwrap();
         assert_eq!(slot.take(first), None);
         assert_eq!(slot.get_mut(second), Some(&mut 2));
+    }
+
+    #[test]
+    fn a_new_process_does_not_reuse_an_id() {
+        let earlier = Slot::new().open((), 100).unwrap();
+        let later = Slot::new().open((), 200).unwrap();
+        assert_ne!(earlier, later);
     }
 
     #[test]

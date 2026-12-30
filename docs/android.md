@@ -1,3 +1,4 @@
+<!-- Modified by gpui-pocket (c-noblet/gpui-pocket). -->
 # Android
 
 ## What an app's build needs
@@ -61,6 +62,13 @@ filesystem paths; it does not require broad storage permissions.
 the file prompt and of the picker Packages, and the answer to a permission request.
 Register it, not exported, translucent, with the same `configChanges` as the launcher
 activity. One request is open at a time.
+
+Android may kill the process while a picker is in front, and nothing that waits for the
+picker survives that. `file_selector::save_file` is the exception: it keeps the bytes in
+`noBackupFilesDir` first, and the restored request Activity loads the library named by
+the launcher's `android.app.lib_name`, writes them, and leaves the outcome for
+`take_recovered_saves`. A host with no such meta-data loses the save. For the other
+waiting calls, `take_lost_request` says that one was lost.
 
 A Package call that waits for the user (a permission request, a picker, biometrics, the
 current location) returns an error on GPUI's thread and on the UI thread, where the

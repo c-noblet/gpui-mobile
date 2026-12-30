@@ -1,6 +1,6 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-use super::{OpenFileOptions, SaveFileOptions, SelectedFile, TypeGroup};
+use super::{OpenFileOptions, SaveFileOptions, SavedFile, SelectedFile, TypeGroup};
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
 use std::sync::Once;
@@ -504,19 +504,12 @@ pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String
     }
 }
 
-#[expect(unreachable_pub, reason = "baseline")]
-pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String> {
+/// Exports `bytes` under `name` and returns where the user put them.
+fn export(name: &str, bytes: &[u8]) -> Result<Option<String>, String> {
     let request = set_export_result_channel()?;
-    let suggested_name = options
-        .suggested_name
-        .as_deref()
-        .unwrap_or("untitled")
-        .to_string();
+    let staged = Staged::new(name, bytes)?;
+    let temp_file = staged.file.clone();
     dispatch_to_main(request.token.clone(), move |token| unsafe {
-        let temp_dir = std::env::temp_dir();
-        let temp_file = temp_dir.join(&suggested_name);
-        let _ = std::fs::write(&temp_file, b"");
-
         let ns_path = nsstring(&temp_file.to_string_lossy());
         let file_url: *mut AnyObject = msg_send![class!(NSURL), fileURLWithPath: ns_path];
         if file_url.is_null() {
@@ -553,6 +546,50 @@ pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String
         Ok(paths) => Ok(Some(paths[0].clone())),
         Err(error) => Err(error),
     }
+}
+
+/// The file the export picker copies from, removed once the picker is done with it.
+struct Staged {
+    directory: std::path::PathBuf,
+    file: std::path::PathBuf,
+}
+
+impl Staged {
+    fn new(name: &str, bytes: &[u8]) -> Result<Self, String> {
+        let directory = std::env::temp_dir().join(format!("gpui-save-{}", uuid::Uuid::new_v4()));
+        let file = directory.join(name.replace('/', "_"));
+        let staged = Self { directory, file };
+        std::fs::create_dir_all(&staged.directory)
+            .and_then(|()| std::fs::write(&staged.file, bytes))
+            .map_err(|error| format!("Prepare the file to export: {error}"))?;
+        Ok(staged)
+    }
+}
+
+impl Drop for Staged {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.file);
+        let _ = std::fs::remove_dir(&self.directory);
+    }
+}
+
+fn suggested(options: &SaveFileOptions) -> &str {
+    options.suggested_name.as_deref().unwrap_or("untitled")
+}
+
+#[expect(unreachable_pub, reason = "baseline")]
+pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String> {
+    export(suggested(options), b"")
+}
+
+pub(super) fn save_file(
+    options: &SaveFileOptions,
+    bytes: &[u8],
+) -> Result<Option<SavedFile>, String> {
+    Ok(export(suggested(options), bytes)?.map(|address| SavedFile {
+        name: url_to_selected_file(&address).name,
+        address,
+    }))
 }
 
 #[expect(unreachable_pub, reason = "baseline")]

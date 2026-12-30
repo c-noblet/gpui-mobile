@@ -3,6 +3,7 @@ package io.github.c_noblet.gpui_pocket
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 
 /**
@@ -11,18 +12,26 @@ import android.os.Bundle
  * What is asked and what the answer means is in `request.rs`.
  */
 class GpuiRequestActivity : Activity() {
-    // Process death: Android restores this Activity before the one that loads the native
-    // library. The request it belonged to is gone.
+    // The native library could not be loaded: nothing can be done for the request.
     private var orphan = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         try {
+            if (savedInstanceState != null) loadAppLibrary()
             nativeCreated(savedInstanceState != null)
         } catch (error: UnsatisfiedLinkError) {
             orphan = true
             finish()
         }
+    }
+
+    // Android requirement: after process death this Activity can be restored, and get its
+    // result, before the one that loads the native library exists.
+    private fun loadAppLibrary() {
+        val launcher = packageManager.getLaunchIntentForPackage(packageName)?.component ?: return
+        val meta = packageManager.getActivityInfo(launcher, PackageManager.GET_META_DATA).metaData
+        System.loadLibrary(meta?.getString("android.app.lib_name") ?: return)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

@@ -86,12 +86,32 @@ pub(crate) fn string_of(
     Ok(opt_string(env, &value))
 }
 
-fn display_name(
+/// `OpenableColumns.DISPLAY_NAME` of a document.
+pub(crate) fn display_name(
     env: &mut Env<'_>,
     resolver: &JObject<'_>,
     uri: &JObject<'_>,
 ) -> JavaResult<Option<String>> {
-    let column = env.new_string("_display_name")?;
+    column(env, resolver, uri, "_display_name")
+}
+
+/// `OpenableColumns.SIZE` of a document, when its provider says it.
+pub(crate) fn declared_size(
+    env: &mut Env<'_>,
+    resolver: &JObject<'_>,
+    uri: &JObject<'_>,
+) -> JavaResult<Option<u64>> {
+    Ok(column(env, resolver, uri, "_size")?.and_then(|size| size.parse().ok()))
+}
+
+/// One column of a document, as text.
+fn column(
+    env: &mut Env<'_>,
+    resolver: &JObject<'_>,
+    uri: &JObject<'_>,
+    wanted: &str,
+) -> JavaResult<Option<String>> {
+    let column = env.new_string(wanted)?;
     let columns = env.new_object_type_array::<jni::objects::JString>(1, &column)?;
     let none = JObject::null();
     let cursor = env
@@ -213,7 +233,10 @@ fn remove_import(file: &Path) {
     }
 }
 
-fn resolver<'local>(env: &mut Env<'local>, context: &JObject<'_>) -> JavaResult<JObject<'local>> {
+pub(crate) fn resolver<'local>(
+    env: &mut Env<'local>,
+    context: &JObject<'_>,
+) -> JavaResult<JObject<'local>> {
     Ok(env
         .call_method(
             context,

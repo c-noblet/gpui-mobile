@@ -122,11 +122,11 @@ pub(super) fn authenticate(reason: &str) -> Result<AuthResult, String> {
 /// Called by JNI on the UI thread with the Activity.
 #[unsafe(no_mangle)]
 pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiAuthActivity_nativeCreated(
-    _env: *mut c_void,
+    env: *mut c_void,
     screen: *mut c_void,
     restored: bool,
 ) {
-    request::created(screen, restored);
+    request::created(env, screen, restored);
 }
 
 /// The prompt's callback.
@@ -135,11 +135,11 @@ pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiAuthAc
 /// Called by JNI on the UI thread with the Activity.
 #[unsafe(no_mangle)]
 pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiAuthActivity_nativeAnswered(
-    _env: *mut c_void,
+    env: *mut c_void,
     screen: *mut c_void,
     error: i32,
 ) {
-    request::prompt_answered(screen, error);
+    request::prompt_answered(env, screen, error);
 }
 
 /// `GpuiAuthActivity.onDestroy`, when it is finishing.
@@ -148,8 +148,8 @@ pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiAuthAc
 /// Called by JNI on the UI thread with the Activity.
 #[unsafe(no_mangle)]
 pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiAuthActivity_nativeDestroyed(
-    _env: *mut c_void,
+    env: *mut c_void,
     screen: *mut c_void,
 ) {
-    request::destroyed(screen);
+    request::destroyed(env, screen);
 }
