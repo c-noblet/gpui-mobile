@@ -93,6 +93,7 @@ mod link;
 )]
 mod system_insets;
 pub use font_scale::{font_scale, set_font_scale_callback};
+pub mod a11y_actions;
 pub mod momentum;
 pub mod packages;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
@@ -550,6 +551,15 @@ mod deep_link_tests {
 #[cfg(all(test, not(target_os = "android")))]
 #[path = "android/keyboard.rs"]
 mod android_keyboard_host_tests;
+
+#[cfg(all(test, not(target_os = "android")))]
+#[path = "../vendor/accesskit_android/src/custom.rs"]
+#[allow(
+    dead_code,
+    unreachable_pub,
+    reason = "the adapter's side of these rules is Android only"
+)]
+mod accesskit_custom_host_tests;
 
 #[cfg(all(test, not(target_os = "android")))]
 #[path = "android/picker.rs"]

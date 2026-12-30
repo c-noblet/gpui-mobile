@@ -113,6 +113,16 @@ listener that tells Rust when a client connects or the last one leaves. A host t
 extend it needs the same two pieces; without them accessibility stays off and a warning is
 logged.
 
+### Long press and custom actions
+
+`gpui_pocket::a11y_actions` declares a labelled long press and custom actions on an
+element. TalkBack reads "double-tap and hold to <label>" for the first and lists the
+others in its actions menu. A node built by hand does the same with
+`on_a11y_action(Action::ShowContextMenu, ..)`, `Action::CustomAction` and
+`a11y_synthetic_children`, with ids from 0 to `MAX_CUSTOM_ACTION_ID`; the entry with
+`LONG_PRESS_LABEL_ID` names the long press. On iOS `accesskit_ios` 0.1.2 exposes
+neither.
+
 ## Source folders
 
 All classes are in the `io.github.c_noblet.gpui_pocket` package, under a folder named

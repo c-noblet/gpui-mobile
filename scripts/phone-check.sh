@@ -207,7 +207,15 @@ check_accessibility() {
     expect "result: level 1" "level"
     tap "First" || return 0
     expect "result: First pressed" "button"
-    by_hand "TalkBack names and states, Tab order, announcements"
+    tap "Message" || return 0
+    expect "result: message opened" "button with actions"
+    dump
+    if grep -F 'content-desc="Message"' <<<"$tree" | grep -q 'long-clickable="true"'; then
+        pass "the message is long clickable"
+    else
+        fail "the message is long clickable"
+    fi
+    by_hand "TalkBack names and states, long press and actions menu, Tab order, announcements"
 }
 
 check_pickers() {

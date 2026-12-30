@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 pub(crate) const ACTION_FOCUS: jint = 1 << 0;
 pub(crate) const ACTION_CLICK: jint = 1 << 4;
+pub(crate) const ACTION_LONG_CLICK: jint = 1 << 5;
 pub(crate) const ACTION_ACCESSIBILITY_FOCUS: jint = 1 << 6;
 pub(crate) const ACTION_CLEAR_ACCESSIBILITY_FOCUS: jint = 1 << 7;
 pub(crate) const ACTION_NEXT_AT_MOVEMENT_GRANULARITY: jint = 1 << 8;

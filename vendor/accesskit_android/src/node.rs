@@ -12,7 +12,7 @@ use accesskit::{Action, Live, Role, Toggled};
 use accesskit_consumer::Node;
 use jni::{JNIEnv, objects::JObject, sys::jint};
 
-use crate::{filters::filter, util::*};
+use crate::{custom, filters::filter, util::*};
 
 pub(crate) fn add_action(env: &mut JNIEnv, node_info: &JObject, action: jint) {
     // Note: We're using the deprecated addAction signature.
@@ -22,6 +22,31 @@ pub(crate) fn add_action(env: &mut JNIEnv, node_info: &JObject, action: jint) {
     // newer SDKs.
     env.call_method(node_info, "addAction", "(I)V", &[action.into()])
         .unwrap();
+}
+
+/// `addAction` with a label, which TalkBack speaks. The two references are freed at once:
+/// a node can have many actions.
+fn add_labelled_action(env: &mut JNIEnv, node_info: &JObject, action: jint, label: &str) {
+    let added = env.with_local_frame(4, |env| -> jni::errors::Result<()> {
+        let label = env.new_string(label)?;
+        let action = env.new_object(
+            "android/view/accessibility/AccessibilityNodeInfo$AccessibilityAction",
+            "(ILjava/lang/CharSequence;)V",
+            &[action.into(), (&label).into()],
+        )?;
+        env.call_method(
+            node_info,
+            "addAction",
+            "(Landroid/view/accessibility/AccessibilityNodeInfo$AccessibilityAction;)V",
+            &[(&action).into()],
+        )?;
+        Ok(())
+    });
+    if let Err(error) = added {
+        // A pending exception would fail every later call of this node.
+        let cleared = env.exception_clear();
+        log::warn!("an accessibility action was not added: {error} ({cleared:?})");
+    }
 }
 
 fn extras<'a>(env: &mut JNIEnv<'a>, node_info: &JObject) -> JObject<'a> {
@@ -215,6 +240,35 @@ impl NodeWrapper<'_> {
         self.0
             .scroll_y_max()
             .map(|value| (value - self.0.scroll_y_min().unwrap_or(0.0)) as jint)
+    }
+
+    /// The long press (`Action::ShowContextMenu`) and the node's custom actions.
+    fn add_extra_actions(&self, env: &mut JNIEnv, node_info: &JObject) {
+        let plan = custom::plan(
+            self.0
+                .data()
+                .custom_actions()
+                .iter()
+                .map(|action| (action.id, &*action.description)),
+        );
+        if self.0.supports_action(Action::ShowContextMenu, &filter) {
+            if let Err(error) =
+                env.call_method(node_info, "setLongClickable", "(Z)V", &[true.into()])
+            {
+                let cleared = env.exception_clear();
+                log::warn!("setLongClickable failed: {error} ({cleared:?})");
+            }
+            match plan.long_click_label {
+                Some(label) => add_labelled_action(env, node_info, ACTION_LONG_CLICK, label),
+                None => add_action(env, node_info, ACTION_LONG_CLICK),
+            }
+        }
+        for (action, label) in plan.listed {
+            add_labelled_action(env, node_info, action, label);
+        }
+        if !plan.refused.is_empty() {
+            log::warn!("custom action ids out of range: {:?}", plan.refused);
+        }
     }
 
     pub(crate) fn populate_node_info(
@@ -411,6 +465,7 @@ impl NodeWrapper<'_> {
         if can_focus {
             add_action(env, node_info, ACTION_FOCUS);
         }
+        self.add_extra_actions(env, node_info);
         if self.0.supports_text_ranges() {
             add_action(env, node_info, ACTION_SET_SELECTION);
             add_action(env, node_info, ACTION_NEXT_AT_MOVEMENT_GRANULARITY);

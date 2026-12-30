@@ -235,6 +235,12 @@ pub(crate) fn clients_changed(connected: bool) {
     }
 }
 
+// The adapter is a separate crate, built for Android only: the public constants must agree.
+const _: () = assert!(
+    accesskit_android::LONG_CLICK_LABEL_ID == crate::a11y_actions::LONG_PRESS_LABEL_ID
+        && accesskit_android::MAX_CUSTOM_ACTION_ID == crate::a11y_actions::MAX_CUSTOM_ACTION_ID
+);
+
 struct Action(Box<dyn Fn(ActionRequest) + Send + 'static>);
 
 impl ActionHandler for Action {

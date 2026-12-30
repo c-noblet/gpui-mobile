@@ -75,8 +75,8 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
 
 ### `accessibility`
 
-- Steps: with TalkBack on, swipe through the screen and activate each control; adjust Level with the volume keys or the TalkBack action menu. With a keyboard (or `input keyevent 61`), press Tab repeatedly, then Shift+Tab, and Enter on a button.
-- See: each control is announced with its name, role and state; `check box true`, `switch true`, `level 1`, `First pressed`. Tab reaches First, Second, Third in that order although Third is drawn first.
+- Steps: with TalkBack on, swipe through the screen and activate each control; adjust Level with the volume keys or the TalkBack action menu. On Message, double-tap and hold, then run Archive and Mark unread from TalkBack's actions menu. With a keyboard (or `input keyevent 61`), press Tab repeatedly, then Shift+Tab, and Enter on a button.
+- See: each control is announced with its name, role and state; `check box true`, `switch true`, `level 1`, `First pressed`. Message is read with "double-tap and hold to delete the message" and gives `long press: delete`, `action: archive`, `action: mark unread` (unobserved so far, as are the labels and the menu). Tab reaches First, Second, Third in that order although Third is drawn first.
 - Cannot prove: speech quality and focus highlight from a script.
 - Needs: TalkBack for the spoken part.
 

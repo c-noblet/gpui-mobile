@@ -2,6 +2,8 @@
 
 use gpui::{AnyView, App, Context, Role, Toggled, Window, prelude::*};
 
+use gpui_pocket::a11y_actions::{A11yActions, A11yActionsExt};
+
 use crate::ui;
 
 #[derive(Default)]
@@ -64,6 +66,27 @@ impl Accessibility {
             }))
     }
 
+    /// A long press and two actions that only a screen reader reaches.
+    fn message(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.entity().downgrade();
+        let ran = |what: &'static str| {
+            let view = view.clone();
+            move |_: &mut Window, app: &mut App| {
+                // The screen may be gone by now.
+                let _ = view.update(app, |this, screen| this.say(what, screen));
+            }
+        };
+
+        ui::button("Message")
+            .on_click(cx.listener(|this, _, _, cx| this.say("message opened", cx)))
+            .a11y_actions(
+                A11yActions::new()
+                    .long_press("delete the message", ran("long press: delete"))
+                    .action("Archive", ran("action: archive"))
+                    .action("Mark unread", ran("action: mark unread")),
+            )
+    }
+
     fn slider(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let view = cx.entity().downgrade();
         let step = move |up: bool| {
@@ -105,6 +128,7 @@ impl Render for Accessibility {
             .child(self.check_box(cx))
             .child(self.switch(cx))
             .child(self.slider(cx))
+            .child(self.message(cx))
             .children(ordered)
             // Two ways to be heard without the focus moving, to compare with TalkBack.
             .child(

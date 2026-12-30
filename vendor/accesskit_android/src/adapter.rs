@@ -22,6 +22,7 @@ use jni::{
 
 use crate::{
     action::{PlatformAction, PlatformActionInner},
+    custom,
     event::{QueuedEvent, QueuedEvents, ScrollDimension},
     filters::filter,
     node::{NodeWrapper, add_action},
@@ -500,9 +501,18 @@ impl Adapter {
                 });
                 return Some(QueuedEvents(events));
             }
-            _ => {
-                return None;
-            }
+            ACTION_LONG_CLICK => ActionRequest {
+                action: Action::ShowContextMenu,
+                target_tree,
+                target_node,
+                data: None,
+            },
+            _ => ActionRequest {
+                action: Action::CustomAction,
+                target_tree,
+                target_node,
+                data: Some(ActionData::CustomAction(custom::from_android(action)?)),
+            },
         };
         action_handler.do_action(request);
         if action == ACTION_CLICK {

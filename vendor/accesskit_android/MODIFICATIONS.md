@@ -9,6 +9,7 @@ Copy of the crate published on crates.io (AccessKit commit `c88605b96d04431f9c3c
 - `src/event.rs`: the text change event computed `len - 1` of an empty text in `usize`, which panics in a debug build: typing into an empty field with TalkBack or `uiautomator` listening aborted the app. The indices are signed now, in `changed_counts`, with its tests.
 - `src/inject.rs`: `update_if_active` and the drop run in a local reference frame. The thread that calls them never returns to Java, so each update left two references behind, until Android 8 aborted the app with `OutOfMemoryError: PushLocalFrame`.
 - `src/node.rs`: a node's role description and headings reach Android, and `SpinButton`, `Group` and a header that can be pressed get a class. They were plain views without a role.
+- `src/custom.rs` (new), `src/node.rs`, `src/adapter.rs`: a node that supports `Action::ShowContextMenu` is long clickable, and each entry of `custom_actions()` is an `AccessibilityAction` that sends `Action::CustomAction` back. Ids `0..=MAX_CUSTOM_ACTION_ID` map to `0x0A000000 | id`, clear of Android's own and of resource ids. The entry `LONG_CLICK_LABEL_ID` names the long press, for which AccessKit has no label.
 - `LICENSE-MIT`, `LICENSE-APACHE` and `LICENSE.chromium` added from the AccessKit repository at the same commit, since the published crate has none.
 - This file added. `Cargo.lock` left out.
 
