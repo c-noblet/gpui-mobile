@@ -77,6 +77,19 @@ A Package call that waits for the user (a permission request, a picker, biometri
 current location) returns an error on GPUI's thread and on the UI thread, where the
 answer could never arrive. Call it from a thread of your own.
 
+## Soft keyboard
+
+`WindowInsets::ime.bottom` is what the keyboard covers from the bottom of the window,
+the navigation bar under it included, and `safe_area.bottom` is that of the bars, which
+the keyboard does not move. Pad with `effective()`, which takes the larger.
+`keyboard_height()` is the same number as `ime.bottom`.
+
+Below Android 11 the keyboard has no inset of its own: Pocket calls it a keyboard when
+the system window inset is larger than the stable one. The Activity must ask for
+`android:windowSoftInputMode="adjustResize"` there, or Android reports nothing and both
+numbers stay as without a keyboard. A window with `FLAG_FULLSCREEN` is known to get no
+resize on those versions either; this has not been tried here.
+
 ## Back
 
 Android's Back reaches GPUI as the key `back`; when nothing takes it, the app is left.

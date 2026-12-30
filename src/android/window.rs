@@ -1135,24 +1135,59 @@ impl AndroidWindow {
         content_rect: (i32, i32, i32, i32),
         system_bars: Option<(i32, i32, i32, i32)>,
     ) {
-        let (insets, logical, changed) = {
-            let mut state = self.state.lock();
-            let insets = merge_safe_area(state.width, state.height, content_rect, system_bars);
-            let changed = insets != state.safe_area_insets;
-            state.safe_area_insets = insets;
-            (insets, insets.to_logical(state.scale_factor), changed)
+        let insets = {
+            let state = self.state.lock();
+            merge_safe_area(state.width, state.height, content_rect, system_bars)
         };
-        if !changed {
-            return;
+        self.store_insets(Some(insets), None);
+    }
+
+    /// Both insets from one reading, below API 30: the safe area of `bars` and what the
+    /// keyboard covers, stored together so no frame counts the keyboard nowhere. The
+    /// content rect's bottom is left out: it shrinks with the keyboard.
+    pub(crate) fn update_insets_with_keyboard(
+        &self,
+        (left, top, right, _): (i32, i32, i32, i32),
+        bars: (i32, i32, i32, i32),
+        keyboard: i32,
+    ) {
+        let insets = {
+            let state = self.state.lock();
+            let content = (left, top, right, state.height);
+            merge_safe_area(state.width, state.height, content, Some(bars))
+        };
+        self.store_insets(Some(insets), Some(keyboard));
+    }
+
+    /// Store what is given and fire the safe-area callback once if anything changed.
+    fn store_insets(&self, safe_area: Option<SafeAreaInsets>, ime_bottom: Option<i32>) {
+        let (safe_area, ime, moved, typed) = {
+            let mut state = self.state.lock();
+            let safe_area = safe_area.unwrap_or(state.safe_area_insets);
+            let ime = ime_bottom.map_or(state.ime_bottom, |bottom| bottom.max(0) as f32);
+            let moved = safe_area != state.safe_area_insets;
+            let typed = ime != state.ime_bottom;
+            state.safe_area_insets = safe_area;
+            state.ime_bottom = ime;
+            (safe_area, ime, moved, typed)
+        };
+        if moved {
+            log::info!(
+                "safe_area_insets updated: top={:.0} bottom={:.0} left={:.0} right={:.0} (physical px)",
+                safe_area.top,
+                safe_area.bottom,
+                safe_area.left,
+                safe_area.right,
+            );
         }
-        log::info!(
-            "safe_area_insets updated: top={:.0} bottom={:.0} left={:.0} right={:.0} (physical px)",
-            insets.top,
-            insets.bottom,
-            insets.left,
-            insets.right,
-        );
-        self.notify_insets(logical);
+        if typed {
+            log::info!("ime inset updated: bottom={ime:.0} (physical px)");
+            crate::set_keyboard_height(self.ime_inset_logical());
+        }
+        if moved || typed {
+            let scale = self.state.lock().scale_factor;
+            self.notify_insets(safe_area.to_logical(scale));
+        }
     }
 
     /// What the soft keyboard covers from the bottom of the window, in logical pixels.
@@ -1168,18 +1203,7 @@ impl AndroidWindow {
     /// Store what the soft keyboard covers, in physical pixels, 0 while it is hidden.
     /// A change fires the safe-area callback, with the safe area as it was.
     pub(crate) fn update_ime_inset(&self, bottom: i32) {
-        let bottom = bottom.max(0) as f32;
-        let safe_area = {
-            let mut state = self.state.lock();
-            if bottom == state.ime_bottom {
-                return;
-            }
-            state.ime_bottom = bottom;
-            state.safe_area_insets.to_logical(state.scale_factor)
-        };
-        log::info!("ime inset updated: bottom={bottom:.0} (physical px)");
-        crate::set_keyboard_height(self.ime_inset_logical());
-        self.notify_insets(safe_area);
+        self.store_insets(None, Some(bottom));
     }
 
     /// Fire the insets callback outside the lock: it calls back into GPUI.
@@ -2465,6 +2489,22 @@ mod tests {
         w.update_ime_inset(0);
         assert_eq!(w.ime_inset_logical(), 0.0);
         assert_eq!(*seen.lock(), 2);
+    }
+
+    #[test]
+    fn one_reading_moves_both_insets_and_fires_once() {
+        let w = AndroidWindow::headless(1080, 2400, 2.0);
+        w.update_insets_with_keyboard((0, 0, 1080, 2400), (0, 136, 0, 64), 0);
+        let seen = Arc::new(Mutex::new(0));
+        let seen_clone = Arc::clone(&seen);
+        w.on_safe_area_change(move |_| *seen_clone.lock() += 1);
+
+        // The content rect has shrunk with the keyboard.
+        w.update_insets_with_keyboard((0, 0, 1080, 1520), (0, 136, 0, 64), 880);
+        let insets = window_insets(w.safe_area_insets_logical(), w.ime_inset_logical());
+        assert_eq!(insets.ime.bottom, gpui::px(440.0));
+        assert_eq!(insets.safe_area.bottom, gpui::px(32.0));
+        assert_eq!(*seen.lock(), 1);
     }
 
     #[test]

@@ -87,6 +87,11 @@ pub(crate) mod frame_pacer;
 pub(crate) mod handler_slot;
 #[cfg(any(target_os = "android", target_os = "ios", test))]
 mod link;
+#[cfg_attr(
+    not(target_os = "android"),
+    allow(dead_code, reason = "only Android reads system insets")
+)]
+mod system_insets;
 pub use font_scale::{font_scale, set_font_scale_callback};
 pub mod momentum;
 pub mod packages;

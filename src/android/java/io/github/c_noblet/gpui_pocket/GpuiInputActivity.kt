@@ -112,12 +112,16 @@ open class GpuiInputActivity : NativeActivity() {
     }
 
     // The content rect does not change for the keyboard when the window is edge to edge.
-    // Below API 30 the keyboard has no inset type of its own. A view has one such listener:
+    // Below API 30 the keyboard has no inset type of its own: Rust reads the window's insets
+    // again and tells the keyboard from the bars. A view has one such listener:
     // an app that sets its own on the decor view replaces this one, or is replaced by it.
     private fun trackImeInset() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         window.decorView.setOnApplyWindowInsetsListener { view, insets ->
-            nativeImeInset(insets.getInsets(WindowInsets.Type.ime()).bottom)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                nativeImeInset(insets.getInsets(WindowInsets.Type.ime()).bottom)
+            } else {
+                nativeInsetsChanged()
+            }
             view.onApplyWindowInsets(insets)
         }
     }
@@ -360,6 +364,8 @@ open class GpuiInputActivity : NativeActivity() {
     private external fun nativeEditorAction(action: Int, options: Int): Boolean
 
     private external fun nativeImeInset(bottom: Int)
+
+    private external fun nativeInsetsChanged()
 
     private external fun nativeBack()
 

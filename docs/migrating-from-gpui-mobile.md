@@ -31,6 +31,7 @@
 29. With the setting of line 21, both system bars are see-through: a theme's `statusBarColor` and `navigationBarColor` do not show over GPUI.
 30. `font_scale()` is new. Add `fontScale` to the `configChanges` of your activities, or a change of the system's text size restarts the app's UI.
 31. Debug builds open no window on some old Mali drivers. Add `[profile.dev.package.wgpu-types]` with `debug-assertions = false` to your workspace's `Cargo.toml`: see [Debug builds on old Mali drivers](android.md#debug-builds-on-old-mali-drivers).
+32. Below Android 11 the soft keyboard is now in `WindowInsets::ime` and no longer in `safe_area.bottom`, as on later versions. An app that padded with `safe_area` alone uses `effective()`. See [Soft keyboard](android.md#soft-keyboard).
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 

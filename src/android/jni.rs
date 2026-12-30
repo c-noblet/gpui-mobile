@@ -97,6 +97,8 @@ static CONFIG_CHANGED_PENDING: AtomicBool = AtomicBool::new(false);
 /// What the soft keyboard covers, in physical pixels, until the window has taken it.
 static IME_BOTTOM: AtomicI32 = AtomicI32::new(0);
 static IME_PENDING: AtomicBool = AtomicBool::new(false);
+/// Set below API 30, where the window's insets are read again as a whole.
+static INSETS_PENDING: AtomicBool = AtomicBool::new(false);
 /// Backs the system's dispatcher reported and the loop has not delivered yet.
 static BACK_PENDING: AtomicU32 = AtomicU32::new(0);
 
@@ -175,6 +177,7 @@ use android_activity::{AndroidApp, MainEvent, PollEvent};
 
 use super::keyboard::{KeyboardTraits, editor_settings};
 use super::platform::{AndroidPlatform, SharedPlatform};
+use crate::system_insets::{BottomInsets, split_bottom};
 
 use jni::JavaVM;
 use jni::objects::{JObject, JString, JValue};
@@ -1105,7 +1108,7 @@ pub fn run_event_loop(app: &AndroidApp) {
             }
         }
 
-        apply_ime_inset();
+        apply_ime_inset(app);
         apply_back();
 
         // 4. ConfigChanged
@@ -1389,10 +1392,19 @@ pub(crate) fn query_display_refresh_rates() -> Option<(f32, f32)> {
     .ok()
 }
 
-/// System-bar and display-cutout insets of the Activity window, in physical
-/// pixels as `(left, top, right, bottom)`. `None` when the decor view has no
-/// root insets yet or a JNI call fails.
-fn query_system_bar_insets() -> Option<(i32, i32, i32, i32)> {
+/// The Activity window's insets at one moment, in physical pixels.
+struct WindowSystemInsets {
+    /// System bars and display cutout, as `(left, top, right, bottom)`.
+    bars: (i32, i32, i32, i32),
+    /// What the keyboard covers, read below API 30 only (see `system_insets`).
+    keyboard: Option<i32>,
+}
+
+/// `View.SYSTEM_UI_FLAG_HIDE_NAVIGATION`.
+const HIDE_NAVIGATION: i32 = 0x0000_0002;
+
+/// `None` when the decor view has no root insets yet or a JNI call fails.
+fn query_system_bar_insets() -> Option<WindowSystemInsets> {
     with_env(|env| {
         let activity_obj = activity(env)?;
         macro_rules! object {
@@ -1417,9 +1429,9 @@ fn query_system_bar_insets() -> Option<(i32, i32, i32, i32)> {
             "getRootWindowInsets",
             "()Landroid/view/WindowInsets;"
         );
-        macro_rules! edge {
-            ($name:literal) => {
-                env.call_method(&insets, jni::jni_str!($name), jni::jni_sig!("()I"), &[])
+        macro_rules! int {
+            ($target:expr, $name:literal) => {
+                env.call_method($target, jni::jni_str!($name), jni::jni_sig!("()I"), &[])
                     .and_then(|v| v.i())
                     .map_err(|e| {
                         env.exception_clear();
@@ -1427,12 +1439,26 @@ fn query_system_bar_insets() -> Option<(i32, i32, i32, i32)> {
                     })?
             };
         }
-        Ok((
-            edge!("getSystemWindowInsetLeft"),
-            edge!("getSystemWindowInsetTop"),
-            edge!("getSystemWindowInsetRight"),
-            edge!("getSystemWindowInsetBottom"),
-        ))
+        let left = int!(&insets, "getSystemWindowInsetLeft");
+        let top = int!(&insets, "getSystemWindowInsetTop");
+        let right = int!(&insets, "getSystemWindowInsetRight");
+        let bottom = int!(&insets, "getSystemWindowInsetBottom");
+        if super::window::device_api_level() >= 30 {
+            return Ok(WindowSystemInsets {
+                bars: (left, top, right, bottom),
+                keyboard: None,
+            });
+        }
+
+        let split = split_bottom(BottomInsets {
+            system: bottom,
+            stable: int!(&insets, "getStableInsetBottom"),
+            navigation_hidden: int!(&decor, "getWindowSystemUiVisibility") & HIDE_NAVIGATION != 0,
+        });
+        Ok(WindowSystemInsets {
+            bars: (left, top, right, split.bars),
+            keyboard: Some(split.keyboard),
+        })
     })
     .ok()
 }
@@ -1440,18 +1466,25 @@ fn query_system_bar_insets() -> Option<(i32, i32, i32, i32)> {
 /// Recompute the window's safe area from the content rect and the system bars.
 fn refresh_safe_area(app: &AndroidApp, win: &super::window::AndroidWindow) {
     let cr = app.content_rect();
-    win.update_safe_area(
-        (cr.left, cr.top, cr.right, cr.bottom),
-        query_system_bar_insets(),
-    );
+    let content = (cr.left, cr.top, cr.right, cr.bottom);
+    match query_system_bar_insets() {
+        Some(WindowSystemInsets {
+            bars,
+            keyboard: Some(keyboard),
+        }) => win.update_insets_with_keyboard(content, bars, keyboard),
+        insets => win.update_safe_area(content, insets.map(|i| i.bars)),
+    }
 }
 
-/// Hand a new keyboard inset to the window. The safe area is not read again: the
-/// keyboard must not move it.
-fn apply_ime_inset() {
+/// Hand a new keyboard inset to the window. On API 30+ the safe area is not read
+/// again: the keyboard must not move it. Below, both come from one reading.
+fn apply_ime_inset(app: &AndroidApp) {
     let Some(win) = platform().and_then(|p| p.primary_window()) else {
         return;
     };
+    if INSETS_PENDING.swap(false, Ordering::AcqRel) {
+        refresh_safe_area(app, &win);
+    }
     if IME_PENDING.swap(false, Ordering::AcqRel) {
         win.update_ime_inset(IME_BOTTOM.load(Ordering::Acquire));
     }
@@ -2365,6 +2398,19 @@ pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity
 ) {
     IME_BOTTOM.store(bottom, Ordering::Release);
     IME_PENDING.store(true, Ordering::Release);
+    super::frame_source::wake();
+}
+
+/// `GpuiInputActivity`'s window insets listener below API 30: the insets changed.
+///
+/// # Safety
+/// Called by JNI on the UI thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeInsetsChanged(
+    _env: *mut c_void,
+    _class: *mut c_void,
+) {
+    INSETS_PENDING.store(true, Ordering::Release);
     super::frame_source::wake();
 }
 
