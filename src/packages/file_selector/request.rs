@@ -1,21 +1,32 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
+use super::super::FileError;
 use std::sync::{Arc, Mutex, mpsc};
 
 #[expect(unreachable_pub, reason = "baseline")]
-pub type PickerResult = Result<Vec<String>, String>;
+pub type PickerResult = Result<Vec<String>, FileError>;
 #[expect(unreachable_pub, reason = "baseline")]
 pub struct Slot(Mutex<bool>);
 struct State {
     claimed: bool,
     dismissing: bool,
     owns_paths: bool,
+    max_bytes: Option<u64>,
     sender: Option<mpsc::Sender<PickerResult>>,
 }
 #[derive(Clone)]
 #[expect(unreachable_pub, reason = "baseline")]
 pub struct Token(Arc<Mutex<State>>);
 impl Token {
+    /// Sets the most an imported file may hold.
+    pub(super) fn limit(&self, max_bytes: Option<u64>) {
+        if let Ok(mut state) = self.0.lock() {
+            state.max_bytes = max_bytes;
+        }
+    }
+    pub(super) fn max_bytes(&self) -> Option<u64> {
+        self.0.lock().ok().and_then(|state| state.max_bytes)
+    }
     #[expect(unreachable_pub, reason = "baseline")]
     pub fn finish_incomplete_dismissal(&self, result: PickerResult) {
         let owns_paths = self.0.lock().map(|state| state.owns_paths).unwrap_or(true);
@@ -143,6 +154,7 @@ impl Slot {
                 claimed: false,
                 dismissing: false,
                 owns_paths,
+                max_bytes: None,
                 sender: Some(sender),
             }))),
         })

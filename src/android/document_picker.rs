@@ -122,8 +122,9 @@ fn import_then_finish(screen: Screen, uris: Vec<Global<JObject<'static>>>, sende
     let spawned = std::thread::Builder::new()
         .name("gpui-file-import".into())
         .spawn(move || {
+            // `prompt_for_paths` has no size limit.
             let picked = super::jni::with_env(|env| {
-                java::in_frame(env, |env| import_all(env, screen.activity(), &uris))
+                import_all(env, screen.activity(), &uris, None).map_err(|error| error.to_string())
             });
             complete(
                 &sender,

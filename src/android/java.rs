@@ -18,6 +18,16 @@ pub(crate) enum Failure {
 
 pub(crate) type JavaResult<T> = Result<T, Failure>;
 
+impl Failure {
+    /// The message, for a failure that left no Java exception.
+    pub(crate) fn message(self) -> String {
+        match self {
+            Self::Jni(error) => error.to_string(),
+            Self::Message(message) => message,
+        }
+    }
+}
+
 impl From<jni::errors::Error> for Failure {
     fn from(error: jni::errors::Error) -> Self {
         Self::Jni(error)
@@ -54,12 +64,7 @@ pub(crate) fn in_frame<T>(
     f: impl FnOnce(&mut Env<'_>) -> JavaResult<T>,
 ) -> Result<T, String> {
     let result = env.with_local_frame(32, f);
-    result.map_err(|failure| {
-        take_exception(env).unwrap_or_else(|| match failure {
-            Failure::Jni(error) => error.to_string(),
-            Failure::Message(message) => message,
-        })
-    })
+    result.map_err(|failure| take_exception(env).unwrap_or_else(|| failure.message()))
 }
 
 /// A Java `String`, or `None` for null.

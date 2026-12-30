@@ -54,7 +54,10 @@ native `InputConnection`. Include `src/android/java` (see above) and retain the 
 `android.app.lib_name` metadata. For GPUI file prompts, also register the non-exported
 `GpuiRequestActivity` as shown in the
 example manifest. The picker imports documents into app cache before returning
-filesystem paths; it does not require broad storage permissions.
+filesystem paths; it does not require broad storage permissions. That prompt, GPUI's
+`prompt_for_paths`, has no size limit; `file_selector` takes one in
+`OpenFileOptions::max_bytes`, checked against the declared size before any copy and
+again while copying.
 
 ## Permissions and pickers
 

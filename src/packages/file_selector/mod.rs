@@ -12,6 +12,7 @@
 
 #[cfg(target_os = "android")]
 mod android;
+mod error;
 #[cfg(target_os = "ios")]
 mod ios;
 #[cfg(any(target_os = "android", test))]
@@ -19,6 +20,10 @@ mod pending;
 
 #[cfg(target_os = "android")]
 pub(crate) use android::save as recovery;
+pub use error::FileError;
+
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+const UNAVAILABLE: &str = "file_selector is only available on iOS and Android";
 
 /// A group of file type filters.
 ///
@@ -43,6 +48,10 @@ pub struct OpenFileOptions {
     pub accept_type_groups: Vec<TypeGroup>,
     /// Initial directory to open the picker in (platform hint, may be ignored).
     pub initial_directory: Option<String>,
+    /// The most a file may hold. A larger one fails the call with
+    /// [`FileError::TooLarge`], and [`open_files`] then keeps no file at all. GPUI's own
+    /// `prompt_for_paths` has no limit.
+    pub max_bytes: Option<u64>,
 }
 
 /// Options for getting a save path.
@@ -92,19 +101,19 @@ pub struct RecoveredSave {
 /// and this call, gone with the process, is answered by [`take_recovered_saves`].
 /// When a write fails, a document that held no byte before is deleted. iOS has no
 /// such recovery.
-pub fn save_file(options: &SaveFileOptions, bytes: &[u8]) -> Result<Option<SavedFile>, String> {
+pub fn save_file(options: &SaveFileOptions, bytes: &[u8]) -> Result<Option<SavedFile>, FileError> {
     #[cfg(target_os = "ios")]
     {
-        ios::save_file(options, bytes)
+        ios::save_file(options, bytes).map_err(FileError::from)
     }
     #[cfg(target_os = "android")]
     {
-        android::save::save_file(options, bytes)
+        android::save::save_file(options, bytes).map_err(FileError::from)
     }
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
         let _ = (options, bytes);
-        Err("file_selector is only available on iOS and Android".into())
+        Err(UNAVAILABLE.into())
     }
 }
 
@@ -112,10 +121,10 @@ pub fn save_file(options: &SaveFileOptions, bytes: &[u8]) -> Result<Option<Saved
 ///
 /// Ask at start, and again when the window becomes active: the request Activity that
 /// finishes a save stays in front until it is done.
-pub fn take_recovered_saves() -> Result<Vec<RecoveredSave>, String> {
+pub fn take_recovered_saves() -> Result<Vec<RecoveredSave>, FileError> {
     #[cfg(target_os = "android")]
     {
-        android::save::take_recovered_saves()
+        android::save::take_recovered_saves().map_err(FileError::from)
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -145,7 +154,7 @@ pub fn take_lost_request() -> bool {
 ///
 /// Like every call here but [`save_file`], it does not survive the death of the
 /// process while the picker is open; [`take_lost_request`] then says so.
-pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, String> {
+pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, FileError> {
     #[cfg(target_os = "ios")]
     {
         ios::open_file(options)
@@ -157,14 +166,14 @@ pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, Stri
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
         let _ = options;
-        Err("file_selector is only available on iOS and Android".into())
+        Err(UNAVAILABLE.into())
     }
 }
 
 /// Open a file picker to select multiple files.
 ///
 /// Returns an empty Vec if the user cancelled.
-pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String> {
+pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, FileError> {
     #[cfg(target_os = "ios")]
     {
         ios::open_files(options)
@@ -176,7 +185,7 @@ pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
         let _ = options;
-        Err("file_selector is only available on iOS and Android".into())
+        Err(UNAVAILABLE.into())
     }
 }
 
@@ -191,37 +200,37 @@ pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String
 /// process: the empty document the picker created is then deleted and
 /// [`take_recovered_saves`] reports the failure. A provider that gives no lasting
 /// grant still answers the address, which the app can then not write to.
-pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, String> {
+pub fn get_save_path(options: &SaveFileOptions) -> Result<Option<String>, FileError> {
     #[cfg(target_os = "ios")]
     {
-        ios::get_save_path(options)
+        ios::get_save_path(options).map_err(FileError::from)
     }
     #[cfg(target_os = "android")]
     {
-        android::get_save_path(options)
+        android::get_save_path(options).map_err(FileError::from)
     }
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
         let _ = options;
-        Err("file_selector is only available on iOS and Android".into())
+        Err(UNAVAILABLE.into())
     }
 }
 
 /// Open a directory picker.
 ///
 /// Returns `Ok(None)` if the user cancelled.
-pub fn get_directory_path(initial_directory: Option<&str>) -> Result<Option<String>, String> {
+pub fn get_directory_path(initial_directory: Option<&str>) -> Result<Option<String>, FileError> {
     #[cfg(target_os = "ios")]
     {
-        ios::get_directory_path(initial_directory)
+        ios::get_directory_path(initial_directory).map_err(FileError::from)
     }
     #[cfg(target_os = "android")]
     {
-        android::get_directory_path(initial_directory)
+        android::get_directory_path(initial_directory).map_err(FileError::from)
     }
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
         let _ = initial_directory;
-        Err("file_selector is only available on iOS and Android".into())
+        Err(UNAVAILABLE.into())
     }
 }

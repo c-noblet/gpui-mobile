@@ -1,6 +1,6 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
-use super::{OpenFileOptions, SaveFileOptions, SavedFile, SelectedFile, TypeGroup};
+use super::{FileError, OpenFileOptions, SaveFileOptions, SavedFile, SelectedFile, TypeGroup};
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
 use std::sync::Once;
@@ -78,7 +78,7 @@ unsafe extern "C" fn did_pick_documents(
         let paths = match document_paths(urls) {
             Ok(paths) => paths,
             Err(error) => {
-                delegate::dismiss(controller, token, Err(error), true, None);
+                delegate::dismiss(controller, token, Err(error.into()), true, None);
                 return;
             }
         };
@@ -100,7 +100,7 @@ unsafe extern "C" fn did_pick_documents(
     let selected = match selected {
         Ok(selected) => selected,
         Err(error) => {
-            delegate::dismiss(controller, token, Err(error), true, None);
+            delegate::dismiss(controller, token, Err(error.into()), true, None);
             return;
         }
     };
@@ -117,6 +117,7 @@ unsafe extern "C" fn did_pick_documents(
     ];
 
     let worker_token = token.clone();
+    let max_bytes = token.max_bytes();
     let worker = std::thread::Builder::new()
         .name("gpui-document-import".into())
         .spawn(move || {
@@ -124,7 +125,7 @@ unsafe extern "C" fn did_pick_documents(
                 objc2::rc::autoreleasepool(|_| {
                     let mut imported = request::Imports::new();
                     for (path, scope) in selected {
-                        imported.push(import_file(&path)?);
+                        imported.push(import_file(&path, max_bytes)?);
                         drop(scope);
                     }
                     Ok(imported.take())
@@ -134,7 +135,7 @@ unsafe extern "C" fn did_pick_documents(
             worker_token.finish(result);
         });
     if let Err(error) = worker {
-        token.finish(Err(format!("Start document import worker: {error}")));
+        token.finish(Err(format!("Start document import worker: {error}").into()));
     }
 }
 
@@ -248,14 +249,23 @@ fn private_import_directory() -> Result<std::path::PathBuf, String> {
     }
 }
 
-fn import_file(source: &std::path::Path) -> Result<String, String> {
+fn import_file(source: &std::path::Path, max_bytes: Option<u64>) -> Result<String, FileError> {
     let name = source.file_name().ok_or("Selected file has no name")?;
+    if let Some(max_bytes) = max_bytes {
+        let size = std::fs::metadata(source)
+            .map_err(|error| format!("Read the size of the selected file: {error}"))?
+            .len();
+        if size > max_bytes {
+            let name = name.to_string_lossy().into_owned();
+            return Err(FileError::TooLarge { name, max_bytes });
+        }
+    }
     let directory = private_import_directory()?;
     let destination = directory.join(name);
     if let Err(error) = std::fs::copy(source, &destination) {
         let _ = std::fs::remove_file(&destination);
         let _ = std::fs::remove_dir(&directory);
-        return Err(format!("Import selected file: {error}"));
+        return Err(format!("Import selected file: {error}").into());
     }
     Ok(destination.to_string_lossy().into_owned())
 }
@@ -384,7 +394,7 @@ where
         }))
         .unwrap_or_else(|_| Err("Document picker presentation panicked".into()));
         if let Err(error) = result {
-            token.finish(Err(error));
+            token.finish(Err(error.into()));
         }
     }
 
@@ -463,8 +473,9 @@ fn url_to_selected_file(url_string: &str) -> SelectedFile {
 // ── Public API ──────────────────────────────────────────────────────────────
 
 #[expect(unreachable_pub, reason = "baseline")]
-pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, String> {
+pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, FileError> {
     let request = set_result_channel()?;
+    request.token.limit(options.max_bytes);
     let options = options.clone();
     dispatch_to_main(request.token.clone(), move |token| unsafe {
         build_and_present_open_picker(&options, false, token)
@@ -487,8 +498,9 @@ pub fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, Stri
 }
 
 #[expect(unreachable_pub, reason = "baseline")]
-pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String> {
+pub fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, FileError> {
     let request = set_result_channel()?;
+    request.token.limit(options.max_bytes);
     let options = options.clone();
     dispatch_to_main(request.token.clone(), move |token| unsafe {
         build_and_present_open_picker(&options, true, token)
@@ -544,7 +556,7 @@ fn export(name: &str, bytes: &[u8]) -> Result<Option<String>, String> {
     {
         Ok(paths) if paths.is_empty() => Ok(None),
         Ok(paths) => Ok(Some(paths[0].clone())),
-        Err(error) => Err(error),
+        Err(error) => Err(error.to_string()),
     }
 }
 
@@ -629,6 +641,6 @@ pub fn get_directory_path(_initial_directory: Option<&str>) -> Result<Option<Str
     {
         Ok(paths) if paths.is_empty() => Ok(None),
         Ok(paths) => Ok(Some(paths[0].clone())),
-        Err(error) => Err(error),
+        Err(error) => Err(error.to_string()),
     }
 }

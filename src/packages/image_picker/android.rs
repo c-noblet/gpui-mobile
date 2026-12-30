@@ -36,7 +36,10 @@ fn import(picked: Option<Picked>) -> Result<Vec<PickedFile>, String> {
         return Ok(Vec::new());
     };
     let uris = picked.uris()?;
-    Ok(picked_files(picked.import(&uris)?))
+    let files = picked
+        .import(&uris, None)
+        .map_err(|error| error.to_string())?;
+    Ok(picked_files(files))
 }
 
 fn gallery(mime: &'static str, multiple: bool) -> Result<Vec<PickedFile>, String> {

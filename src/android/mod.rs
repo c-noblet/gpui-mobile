@@ -172,7 +172,7 @@ pub mod jni;
 pub mod keyboard;
 #[cfg(any(feature = "audio", feature = "video_player"))]
 pub(crate) mod media_player;
-mod picker;
+pub(crate) mod picker;
 #[allow(dead_code, reason = "only the picker Packages use it")]
 pub(crate) mod picking;
 pub mod platform;

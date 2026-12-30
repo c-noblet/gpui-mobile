@@ -2,11 +2,11 @@
 //! URI ends with the Activity that received it, a file of ours stays readable.
 
 use super::java::{self, JavaResult, opt_string};
-use super::picker::import_name;
+use super::jni::take_exception;
+use super::picker::{ImportError, copy_limited, exceeds, import_name};
 use jni::Env;
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::refs::Global;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub(crate) type Uri = Global<JObject<'static>>;
@@ -158,34 +158,79 @@ fn column(
     Ok(name)
 }
 
-/// Copies the Java stream `input` into `file`.
-#[expect(clippy::cast_sign_loss, reason = "read returns -1 or a length")]
-fn copy_stream(env: &mut Env<'_>, input: &JObject<'_>, file: &Path) -> JavaResult<()> {
-    const CHUNK: usize = 64 * 1024;
-    let mut output = std::fs::File::create(file).map_err(|error| error.to_string())?;
-    let array: JByteArray<'_> = env.new_byte_array(CHUNK)?;
-    let mut bytes = vec![0i8; CHUNK];
-    loop {
-        let read = env
+/// A Java `InputStream`.
+struct JavaStream<'a, 'local> {
+    env: &'a mut Env<'local>,
+    input: &'a JObject<'local>,
+    array: JByteArray<'local>,
+}
+
+impl JavaStream<'_, '_> {
+    #[expect(clippy::cast_sign_loss, reason = "read returns -1 or a length")]
+    fn fill(&mut self, bytes: &mut [u8]) -> JavaResult<usize> {
+        let read = self
+            .env
             .call_method(
-                input,
+                self.input,
                 jni::jni_str!("read"),
                 jni::jni_sig!("([B)I"),
-                &[JValue::Object(&array)],
+                &[JValue::Object(&self.array)],
             )?
             .i()?;
         if read < 0 {
-            return Ok(());
+            return Ok(0);
         }
         let chunk = bytes
             .get_mut(..read as usize)
             .ok_or("read returned more than the buffer holds")?;
-        array.get_region(env, 0, chunk)?;
-        let chunk: Vec<u8> = chunk.iter().map(|byte| byte.cast_unsigned()).collect();
-        output
-            .write_all(&chunk)
-            .map_err(|error| error.to_string())?;
+        let mut signed = vec![0i8; chunk.len()];
+        self.array.get_region(self.env, 0, &mut signed)?;
+        for (byte, value) in chunk.iter_mut().zip(signed) {
+            *byte = value.cast_unsigned();
+        }
+        Ok(chunk.len())
     }
+}
+
+impl std::io::Read for JavaStream<'_, '_> {
+    fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
+        self.fill(bytes).map_err(|failure| {
+            let message = take_exception(self.env).unwrap_or_else(|| failure.message());
+            std::io::Error::other(message)
+        })
+    }
+}
+
+/// Copies the document at `uri` into `file`; `false` when it is over the limit.
+fn copy_document<'local>(
+    env: &mut Env<'local>,
+    resolver: &JObject<'_>,
+    uri: &JObject<'_>,
+    file: &Path,
+    max_bytes: Option<u64>,
+) -> JavaResult<bool> {
+    let input = env
+        .call_method(
+            resolver,
+            jni::jni_str!("openInputStream"),
+            jni::jni_sig!("(Landroid/net/Uri;)Ljava/io/InputStream;"),
+            &[JValue::Object(uri)],
+        )?
+        .l()?;
+    if input.is_null() {
+        return Err("Could not read selected document".into());
+    }
+    let mut output = std::fs::File::create(file).map_err(|error| error.to_string())?;
+    // The buffer of the Java side and of `copy_limited` are the same size.
+    let array = env.new_byte_array(64 * 1024)?;
+    let mut stream = JavaStream {
+        env: &mut *env,
+        input: &input,
+        array,
+    };
+    let whole = copy_limited(&mut stream, &mut output, max_bytes).map_err(|e| e.to_string())?;
+    env.call_method(&input, jni::jni_str!("close"), jni::jni_sig!("()V"), &[])?;
+    Ok(whole)
 }
 
 /// Copies one document into its own directory of the cache.
@@ -194,36 +239,32 @@ fn import(
     resolver: &JObject<'_>,
     uri: &JObject<'_>,
     directory: &Path,
-) -> JavaResult<PathBuf> {
+    max_bytes: Option<u64>,
+) -> JavaResult<Result<PathBuf, ImportError>> {
     let display = display_name(env, resolver, uri)?;
     let last = string_of(env, uri, jni::jni_str!("getLastPathSegment"))?;
-    let file = directory.join(import_name(display, last));
+    let name = import_name(display, last);
+    let too_large = |document: String| ImportError::TooLarge {
+        name: document,
+        max_bytes: max_bytes.unwrap_or_default(),
+    };
+    if max_bytes.is_some() && exceeds(declared_size(env, resolver, uri)?, max_bytes) {
+        return Ok(Err(too_large(name)));
+    }
+    let file = directory.join(&name);
     std::fs::create_dir(directory)
         .map_err(|error| format!("Could not create import directory: {error}"))?;
-    let input = env
-        .call_method(
-            resolver,
-            jni::jni_str!("openInputStream"),
-            jni::jni_sig!("(Landroid/net/Uri;)Ljava/io/InputStream;"),
-            &[JValue::Object(uri)],
-        )
-        .and_then(|value| value.l());
-    let copied = match input {
-        Err(error) => Err(error.into()),
-        Ok(input) if input.is_null() => Err("Could not read selected document".into()),
-        Ok(input) => {
-            let copied = copy_stream(env, &input, &file);
-            // A failed read leaves its exception pending: `close` would replace it.
-            if copied.is_ok() {
-                env.call_method(&input, jni::jni_str!("close"), jni::jni_sig!("()V"), &[])?;
-            }
-            copied
+    match copy_document(env, resolver, uri, &file, max_bytes) {
+        Ok(true) => Ok(Ok(file)),
+        Ok(false) => {
+            remove_import(&file);
+            Ok(Err(too_large(name)))
         }
-    };
-    if copied.is_err() {
-        remove_import(&file);
+        Err(failure) => {
+            remove_import(&file);
+            Err(failure)
+        }
     }
-    copied.map(|()| file)
 }
 
 fn remove_import(file: &Path) {
@@ -266,9 +307,9 @@ pub(crate) fn import_all(
     env: &mut Env<'_>,
     context: &JObject<'_>,
     uris: &[Uri],
-) -> JavaResult<Vec<PathBuf>> {
-    let resolver = resolver(env, context)?;
-    let cache = cache_dir(env, context)?;
+    max_bytes: Option<u64>,
+) -> Result<Vec<PathBuf>, ImportError> {
+    let cache = java::in_frame(env, |env| cache_dir(env, context))?;
     // Unique across requests and processes: an earlier import may still be there.
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -277,11 +318,15 @@ pub(crate) fn import_all(
     let mut imported = Vec::new();
     for (index, uri) in uris.iter().enumerate() {
         let directory = Path::new(&cache).join(format!("gpui-import-{stamp:x}-{index}"));
-        match java::in_frame(env, |env| import(env, &resolver, uri, &directory)) {
+        let one = java::in_frame(env, |env| {
+            let resolver = resolver(env, context)?;
+            import(env, &resolver, uri, &directory, max_bytes)
+        });
+        match one.map_err(ImportError::Other).and_then(|file| file) {
             Ok(file) => imported.push(file),
             Err(error) => {
                 imported.iter().for_each(|file| remove_import(file));
-                return Err(error.into());
+                return Err(error);
             }
         }
     }

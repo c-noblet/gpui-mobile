@@ -2,8 +2,9 @@
 
 //! The Storage Access Framework, through `GpuiRequestActivity`.
 
-use super::{OpenFileOptions, SaveFileOptions, SelectedFile, TypeGroup};
+use super::{FileError, OpenFileOptions, SaveFileOptions, SelectedFile, TypeGroup};
 use crate::android::java::{self, JavaResult};
+use crate::android::picker::ImportError;
 use crate::android::picking::{Picked, pick};
 use jni::Env;
 use jni::objects::{JObject, JValue};
@@ -19,7 +20,7 @@ const OPENABLE: &str = "android.intent.category.OPENABLE";
 /// `FLAG_GRANT_READ_URI_PERMISSION | FLAG_GRANT_WRITE_URI_PERMISSION`.
 const GRANT_READ_WRITE: i32 = 3;
 
-fn open(options: &OpenFileOptions, multiple: bool) -> Result<Vec<SelectedFile>, String> {
+fn open(options: &OpenFileOptions, multiple: bool) -> Result<Vec<SelectedFile>, FileError> {
     let types = mime_types(&options.accept_type_groups);
     let picked = pick(move |env| {
         let intent = java::new_intent(env, OPEN)?;
@@ -37,7 +38,17 @@ fn open(options: &OpenFileOptions, multiple: bool) -> Result<Vec<SelectedFile>, 
         return Ok(Vec::new());
     };
     let uris = picked.uris()?;
-    Ok(picked.import(&uris)?.into_iter().map(selected).collect())
+    let files = picked.import(&uris, options.max_bytes)?;
+    Ok(files.into_iter().map(selected).collect())
+}
+
+impl From<ImportError> for FileError {
+    fn from(error: ImportError) -> Self {
+        match error {
+            ImportError::TooLarge { name, max_bytes } => Self::TooLarge { name, max_bytes },
+            ImportError::Other(message) => Self::Other(message),
+        }
+    }
 }
 
 fn selected(file: PathBuf) -> SelectedFile {
@@ -72,11 +83,11 @@ fn accept(env: &mut Env<'_>, intent: &JObject<'_>, types: &[String]) -> JavaResu
     }
 }
 
-pub(super) fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, String> {
+pub(super) fn open_file(options: &OpenFileOptions) -> Result<Option<SelectedFile>, FileError> {
     Ok(open(options, false)?.into_iter().next())
 }
 
-pub(super) fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, String> {
+pub(super) fn open_files(options: &OpenFileOptions) -> Result<Vec<SelectedFile>, FileError> {
     open(options, true)
 }
 

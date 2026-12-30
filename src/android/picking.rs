@@ -3,6 +3,8 @@
 
 use super::import::Uri;
 use super::java::{self, JavaResult};
+use super::jni as jni_helpers;
+use super::picker::ImportError;
 use super::request::{self, Answer, Screen};
 use jni::Env;
 use jni::objects::{JObject, JValue};
@@ -30,8 +32,19 @@ impl Picked {
     }
 
     /// Copies of the documents in the cache, while their grant holds.
-    pub(crate) fn import(&self, uris: &[Uri]) -> Result<Vec<std::path::PathBuf>, String> {
-        java::call(|env, _| super::import::import_all(env, self.screen.activity(), uris))
+    pub(crate) fn import(
+        &self,
+        uris: &[Uri],
+        max_bytes: Option<u64>,
+    ) -> Result<Vec<std::path::PathBuf>, ImportError> {
+        jni_helpers::with_env(|env| {
+            Ok(super::import::import_all(
+                env,
+                self.screen.activity(),
+                uris,
+                max_bytes,
+            ))
+        })?
     }
 }
 
