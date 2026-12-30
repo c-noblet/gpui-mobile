@@ -97,6 +97,9 @@ fn inner_adapter_from_handle(handle: jlong) -> Option<Arc<Mutex<InnerInjectingAd
     handle_map_guard.get(&handle).and_then(Weak::upgrade)
 }
 
+/// Local references that a call from a native thread needs.
+const LOCAL_REFS: jint = 16;
+
 static NEXT_CALLBACK_HANDLE: AtomicI64 = AtomicI64::new(0);
 #[allow(clippy::type_complexity)]
 static CALLBACK_MAP: Mutex<
@@ -405,23 +408,25 @@ impl InjectingAdapter {
     /// the [`TreeUpdate`] returned by the provided function must contain
     /// a full tree.
     pub fn update_if_active(&mut self, update_factory: impl FnOnce() -> TreeUpdate) {
+        let (host, inner, delegate_class) = (&self.host, &self.inner, self.delegate_class);
         let mut env = self.vm.get_env().unwrap();
-        let Some(host) = self.host.upgrade_local(&env).unwrap() else {
-            return;
-        };
-        let mut inner = self.inner.lock().unwrap();
-        let Some(events) = inner.adapter.update_if_active(update_factory) else {
-            return;
-        };
-        drop(inner);
-        post_to_ui_thread(
-            &mut env,
-            self.delegate_class,
-            &host,
-            |env, _delegate_class, host| {
+        // The caller's thread may never return to Java, and nothing else would then
+        // free the local references made here.
+        env.with_local_frame(LOCAL_REFS, |env| -> Result<()> {
+            let Some(host) = host.upgrade_local(env)? else {
+                return Ok(());
+            };
+            let mut inner = inner.lock().unwrap();
+            let Some(events) = inner.adapter.update_if_active(update_factory) else {
+                return Ok(());
+            };
+            drop(inner);
+            post_to_ui_thread(env, delegate_class, &host, |env, _delegate_class, host| {
                 events.raise(env, host);
-            },
-        );
+            });
+            Ok(())
+        })
+        .unwrap();
     }
 }
 
@@ -467,7 +472,9 @@ impl Drop for InjectingAdapter {
         }
 
         let res = match self.vm.get_env() {
-            Ok(mut env) => drop_impl(&mut env, self.delegate_class, &self.host),
+            Ok(mut env) => env.with_local_frame(LOCAL_REFS, |env| {
+                drop_impl(env, self.delegate_class, &self.host)
+            }),
             Err(_) => self
                 .vm
                 .attach_current_thread()
