@@ -32,3 +32,11 @@ The owner chose the whole list for 0.1 on 29 December 2026.
 ## Answer (input lot)
 
 2026-12-29, branch lot/input of gpui-pocket-ui. Select, autocomplete, number stepper, date picker, time input, code entry, rating, flow stepper, button group and split button, FAB menu, toolbar: host tests and off-screen pictures, no phone. With the content lot, every name of the "at least examined" line has a Component or a documented use of one. Left out: the clock dial of the time picker; a connected button group is the existing segmented button. Details: `.scratch/pocket-ui-input.md`.
+
+## Answer (gallery on devices)
+
+2026-12-30. On the Galaxy S7 edge (Android 8.0), with a build from before the fixes below: every page opens without a crash, the gestures and the overlays work by touch, and 16 kinds of control answer a TalkBack double tap. Speech was not heard.
+
+Found there and fixed since, checked on an Android 17 emulator only: Tab inside a text field, a field hidden by the keyboard (new `ScrollPage`), hours and minutes of the time input, words cut in tabs and segments at the largest text, the badge over a navigation icon, a read-only field that showed its end. A vertical swipe from a slider's handle, also fixed, has a host test only. Tabs now carry a role description, not confirmed with TalkBack.
+
+Left before Ready: check these fixes on the phone, and listen to TalkBack.
