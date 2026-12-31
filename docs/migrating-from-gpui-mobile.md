@@ -33,6 +33,7 @@
 31. Debug builds open no window on some old Mali drivers. Add `[profile.dev.package.wgpu-types]` with `debug-assertions = false` to your workspace's `Cargo.toml`: see [Debug builds on old Mali drivers](android.md#debug-builds-on-old-mali-drivers).
 32. Below Android 11 the soft keyboard is now in `WindowInsets::ime` and no longer in `safe_area.bottom`, as on later versions. An app that padded with `safe_area` alone uses `effective()`. See [Soft keyboard](android.md#soft-keyboard).
 33. A window now starts with the system's light or dark mode. An app that set the window's appearance after `open_window` because windows started light can drop that.
+34. `camera`: `create_camera` and `start_preview` return `CameraError` instead of `String`. `?` still turns it into a `String`; code that reads the message as a `String` calls `to_string()`. The preview now stays upright when the screen is turned (it was drawn sideways in landscape on Android), and `preview_size` gives the shape to give its view.
 
 Stored data does not change: preference files and keys, notification channels, cache files and custom schemes keep their names. Log tags are unchanged.
 

@@ -93,6 +93,13 @@ pub mod deeplink;
 #[cfg(feature = "microphone")]
 pub mod microphone;
 
+/// iOS moved the app to the background: frames of before must not pass for new ones.
+#[cfg(target_os = "ios")]
+pub(crate) fn app_backgrounded() {
+    #[cfg(feature = "camera")]
+    camera::app_backgrounded();
+}
+
 /// Android paused the app: what holds the camera or the microphone gives it back.
 #[cfg(target_os = "android")]
 pub(crate) fn app_paused() {

@@ -22,16 +22,15 @@ pub(super) const TEMPLATE_PREVIEW: i32 = 1;
 pub(super) const TEMPLATE_STILL: i32 = 2;
 pub(super) const TEMPLATE_RECORD: i32 = 3;
 
-/// `CaptureRequest.CONTROL_AF_MODE_*`.
-pub(super) const AF_AUTO: i32 = 1;
-pub(super) const AF_CONTINUOUS_VIDEO: i32 = 3;
-pub(super) const AF_CONTINUOUS_PICTURE: i32 = 4;
-
 /// What a camera can do, and the sizes chosen for it.
 #[derive(Clone, Copy)]
 pub(super) struct Info {
     pub(super) flash: bool,
     pub(super) autofocus: bool,
+    /// One bit for each `CONTROL_AF_MODE_*` the lens has.
+    pub(super) af_modes: u32,
+    pub(super) orientation: i32,
+    pub(super) front: bool,
     pub(super) exposure_lock: bool,
     pub(super) max_zoom: f32,
     pub(super) sensor: [i32; 4],
@@ -111,24 +110,30 @@ fn int_entry(
     ))
 }
 
-fn int_field(env: &mut Env<'_>, object: &JObject<'_>, name: &JNIStr) -> JavaResult<i32> {
+pub(super) fn int_field(env: &mut Env<'_>, object: &JObject<'_>, name: &JNIStr) -> JavaResult<i32> {
     Ok(env.get_field(object, name, jni::jni_sig!("I"))?.i()?)
 }
 
-fn int_call(env: &mut Env<'_>, object: &JObject<'_>, name: &JNIStr) -> JavaResult<i32> {
+pub(super) fn int_call(env: &mut Env<'_>, object: &JObject<'_>, name: &JNIStr) -> JavaResult<i32> {
     Ok(env
         .call_method(object, name, jni::jni_sig!("()I"), &[])?
         .i()?)
 }
 
-fn contains(env: &mut Env<'_>, array: JObject<'_>, wanted: i32) -> JavaResult<bool> {
+/// The values below 32 of an `int[]`, one bit each.
+fn bits(env: &mut Env<'_>, array: JObject<'_>) -> JavaResult<u32> {
     if array.is_null() {
-        return Ok(false);
+        return Ok(0);
     }
     let array = env.cast_local::<JIntArray>(array)?;
     let mut values = vec![0; array.len(env)?];
     array.get_region(env, 0, &mut values)?;
-    Ok(values.contains(&wanted))
+    let bit = |value: &i32| {
+        u32::try_from(*value)
+            .ok()
+            .and_then(|at| 1_u32.checked_shl(at))
+    };
+    Ok(values.iter().filter_map(bit).fold(0, |all, one| all | one))
 }
 
 pub(super) fn cameras(
@@ -224,24 +229,13 @@ pub(super) fn info(
         &characteristics,
         jni::jni_str!("CONTROL_AF_AVAILABLE_MODES"),
     )?;
-    let autofocus = contains(env, modes, AF_AUTO)?;
+    let af_modes = bits(env, modes)?;
+    let autofocus = af_modes & (1 << geometry::AF_AUTO) != 0;
+    let orientation = int_entry(env, &characteristics, jni::jni_str!("SENSOR_ORIENTATION"))?;
+    // `LENS_FACING_FRONT` is 0.
+    let facing = int_entry(env, &characteristics, jni::jni_str!("LENS_FACING"))?;
 
-    let zoom = entry(
-        env,
-        &characteristics,
-        jni::jni_str!("SCALER_AVAILABLE_MAX_DIGITAL_ZOOM"),
-    )?;
-    let max_zoom = match zoom.is_null() {
-        true => 1.0,
-        false => env
-            .call_method(
-                &zoom,
-                jni::jni_str!("floatValue"),
-                jni::jni_sig!("()F"),
-                &[],
-            )?
-            .f()?,
-    };
+    let max_zoom = max_zoom(env, &characteristics)?;
 
     let rect = entry(
         env,
@@ -260,6 +254,9 @@ pub(super) fn info(
     Ok(Info {
         flash,
         autofocus,
+        af_modes,
+        orientation: orientation.unwrap_or(0),
+        front: facing == Some(0),
         exposure_lock,
         max_zoom,
         sensor,
@@ -267,6 +264,25 @@ pub(super) fn info(
         photo,
         video,
     })
+}
+
+fn max_zoom(env: &mut Env<'_>, characteristics: &JObject<'_>) -> JavaResult<f32> {
+    let zoom = entry(
+        env,
+        characteristics,
+        jni::jni_str!("SCALER_AVAILABLE_MAX_DIGITAL_ZOOM"),
+    )?;
+    if zoom.is_null() {
+        return Ok(1.0);
+    }
+    Ok(env
+        .call_method(
+            &zoom,
+            jni::jni_str!("floatValue"),
+            jni::jni_sig!("()F"),
+            &[],
+        )?
+        .f()?)
 }
 
 fn flag(env: &mut Env<'_>, characteristics: &JObject<'_>, name: &JNIStr) -> JavaResult<bool> {
@@ -284,28 +300,55 @@ fn flag(env: &mut Env<'_>, characteristics: &JObject<'_>, name: &JNIStr) -> Java
         .z()?)
 }
 
+fn stream_map<'local>(
+    env: &mut Env<'local>,
+    characteristics: &JObject<'_>,
+) -> JavaResult<JObject<'local>> {
+    entry(
+        env,
+        characteristics,
+        jni::jni_str!("SCALER_STREAM_CONFIGURATION_MAP"),
+    )
+}
+
+fn format_sizes(env: &mut Env<'_>, map: &JObject<'_>, format: i32) -> JavaResult<Vec<(i32, i32)>> {
+    let array = env
+        .call_method(
+            map,
+            jni::jni_str!("getOutputSizes"),
+            jni::jni_sig!("(I)[Landroid/util/Size;"),
+            &[JValue::Int(format)],
+        )?
+        .l()?;
+    sizes(env, array)
+}
+
+pub(super) type SizeList = Vec<(i32, i32)>;
+
+/// The sizes a preview can have, and those of the images of `format`.
+pub(super) fn preview_and_yuv_sizes(
+    env: &mut Env<'_>,
+    activity: &JObject<'_>,
+    id: &str,
+    format: i32,
+) -> JavaResult<(SizeList, SizeList)> {
+    let manager = manager(env, activity)?;
+    let characteristics = characteristics(env, &manager, id)?;
+    let map = stream_map(env, &characteristics)?;
+    let preview = class_sizes(env, &map, jni::jni_str!("android/graphics/SurfaceTexture"))?;
+    Ok((preview, format_sizes(env, &map, format)?))
+}
+
 /// The preview, photo and video sizes closest to the preset.
 fn output_sizes(
     env: &mut Env<'_>,
     characteristics: &JObject<'_>,
     preset: ResolutionPreset,
 ) -> JavaResult<[(i32, i32); 3]> {
-    let map = entry(
-        env,
-        characteristics,
-        jni::jni_str!("SCALER_STREAM_CONFIGURATION_MAP"),
-    )?;
+    let map = stream_map(env, characteristics)?;
     let preview = class_sizes(env, &map, jni::jni_str!("android/graphics/SurfaceTexture"))?;
     let video = class_sizes(env, &map, jni::jni_str!("android/media/MediaRecorder"))?;
-    let photo = env
-        .call_method(
-            &map,
-            jni::jni_str!("getOutputSizes"),
-            jni::jni_sig!("(I)[Landroid/util/Size;"),
-            &[JValue::Int(JPEG)],
-        )?
-        .l()?;
-    let photo = sizes(env, photo)?;
+    let photo = format_sizes(env, &map, JPEG)?;
     let choose = |sizes: &[(i32, i32)]| {
         geometry::choose_size(sizes, preset).ok_or("the camera offers no size")
     };
@@ -395,6 +438,15 @@ pub(super) fn photo_reader(
     env: &mut Env<'_>,
     size: (i32, i32),
 ) -> JavaResult<Global<JObject<'static>>> {
+    image_reader(env, size, JPEG, 2)
+}
+
+pub(super) fn image_reader(
+    env: &mut Env<'_>,
+    size: (i32, i32),
+    format: i32,
+    images: i32,
+) -> JavaResult<Global<JObject<'static>>> {
     let reader = env
         .call_static_method(
             jni::jni_str!("android/media/ImageReader"),
@@ -403,8 +455,8 @@ pub(super) fn photo_reader(
             &[
                 JValue::Int(size.0),
                 JValue::Int(size.1),
-                JValue::Int(JPEG),
-                JValue::Int(2),
+                JValue::Int(format),
+                JValue::Int(images),
             ],
         )?
         .l()?;
@@ -490,7 +542,11 @@ pub(super) fn preview_view<'local>(
     )?;
     let class = jni_helpers::load_class(env, activity, PREVIEW_LISTENER)?;
     let camera = i32::try_from(id).map_err(|_| "no such camera")?;
-    let listener = env.new_object(&class, jni::jni_sig!("(I)V"), &[JValue::Int(camera)])?;
+    let listener = env.new_object(
+        &class,
+        jni::jni_sig!("(ILandroid/view/TextureView;)V"),
+        &[JValue::Int(camera), JValue::Object(&view)],
+    )?;
     env.call_method(
         &view,
         jni::jni_str!("setSurfaceTextureListener"),
@@ -523,6 +579,50 @@ pub(super) fn set_buffer_size(
         jni::jni_sig!("(II)V"),
         &[JValue::Int(size.0), JValue::Int(size.1)],
     )?;
+    Ok(())
+}
+
+/// Turns what a `TextureView` draws, so that it stays upright on a turned screen.
+/// `shown` remembers what was last done, as this is asked at every frame.
+pub(super) fn turn_view(
+    env: &mut Env<'_>,
+    view: &JObject<'_>,
+    degrees: i32,
+    shown: &mut Option<(i32, i32, i32)>,
+) -> JavaResult<()> {
+    let width = int_call(env, view, jni::jni_str!("getWidth"))?;
+    let height = int_call(env, view, jni::jni_str!("getHeight"))?;
+    if *shown == Some((degrees, width, height)) || width <= 0 || height <= 0 {
+        return Ok(());
+    }
+    let from = env.new_float_array(8)?;
+    from.set_region(env, 0, &geometry::turned_corners(0, width, height))?;
+    let to = env.new_float_array(8)?;
+    to.set_region(env, 0, &geometry::turned_corners(degrees, width, height))?;
+    let matrix = env.new_object(
+        jni::jni_str!("android/graphics/Matrix"),
+        jni::jni_sig!("()V"),
+        &[],
+    )?;
+    env.call_method(
+        &matrix,
+        jni::jni_str!("setPolyToPoly"),
+        jni::jni_sig!("([FI[FII)Z"),
+        &[
+            JValue::Object(&from),
+            JValue::Int(0),
+            JValue::Object(&to),
+            JValue::Int(0),
+            JValue::Int(4),
+        ],
+    )?;
+    env.call_method(
+        view,
+        jni::jni_str!("setTransform"),
+        jni::jni_sig!("(Landroid/graphics/Matrix;)V"),
+        &[JValue::Object(&matrix)],
+    )?;
+    *shown = Some((degrees, width, height));
     Ok(())
 }
 

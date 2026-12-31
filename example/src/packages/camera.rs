@@ -6,13 +6,16 @@ use gpui_pocket::packages::camera::{
 };
 use gpui_pocket::platform_view::PlatformViewHandle;
 
+use super::camera_frames;
 use super::state::Held;
 use crate::calls::{Call, Outcome, Spec, show};
 
-static CAMERA: Held<CameraHandle> = Held::new();
+pub(super) static CAMERA: Held<CameraHandle> = Held::new();
 
 pub(crate) const SPEC: Spec = Spec {
     preview: Some(preview),
+    shape: Some(shape),
+    live: Some(camera_frames::view),
     leave: Some(|| {
         // The screen is gone, nothing can show an error.
         let _ = dispose();
@@ -36,6 +39,20 @@ pub(crate) const SPEC: Spec = Spec {
             Call {
                 label: "Stop preview",
                 run: || CAMERA.with(|camera| show(camera::stop_preview(camera))),
+            },
+            Call {
+                label: "Start frames",
+                run: || {
+                    CAMERA.with(|camera| show(camera::start_frames(camera, camera_frames::LARGEST)))
+                },
+            },
+            Call {
+                label: "Stop frames",
+                run: || CAMERA.with(|camera| show(camera::stop_frames(camera))),
+            },
+            Call {
+                label: "Check camera",
+                run: || CAMERA.with(|camera| show(camera::check(camera))),
             },
             Call {
                 label: "Take picture",
@@ -104,6 +121,10 @@ pub(crate) const SPEC: Spec = Spec {
 
 fn preview() -> Option<Arc<PlatformViewHandle>> {
     CAMERA.peek(camera::preview_platform_view_handle)
+}
+
+fn shape() -> Option<(u32, u32)> {
+    CAMERA.peek(|camera| camera::preview_size(camera).ok())
 }
 
 fn find(direction: CameraLensDirection) -> Result<CameraDescription, String> {

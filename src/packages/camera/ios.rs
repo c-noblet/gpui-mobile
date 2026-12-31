@@ -1,8 +1,11 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 
+mod frames;
+
+use super::luma;
 use super::{
-    CameraDescription, CameraHandle, CameraLensDirection, CapturedImage, ExposureMode, FlashMode,
-    FocusMode, RecordedVideo, ResolutionPreset,
+    CameraDescription, CameraError, CameraHandle, CameraLensDirection, CapturedImage, ExposureMode,
+    FlashMode, FocusMode, FrameReader, RecordedVideo, ResolutionPreset,
 };
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
@@ -26,6 +29,10 @@ struct SessionState {
     preview_layer: *mut AnyObject, // AVCaptureVideoPreviewLayer (may be null)
     _enable_audio: bool,
     _audio_input: *mut AnyObject, // AVCaptureDeviceInput for audio (may be null)
+    frames: FrameReader,
+    /// The largest frame the app asked for, while it wants frames.
+    wanted: Option<(usize, usize)>,
+    feed: Option<frames::Feed>,
 }
 
 // SAFETY: all pointers are ObjC objects accessed on the main thread or under lock
@@ -300,6 +307,147 @@ unsafe fn find_device_by_name(name: &str) -> *mut AnyObject {
     std::ptr::null_mut()
 }
 
+// ── Frames ──────────────────────────────────────────────────────────────────
+
+/// Runs `f` on the session of `id`.
+fn with_session<T>(id: usize, f: impl FnOnce(&mut SessionState) -> T) -> Result<T, CameraError> {
+    let mut guard = sessions();
+    let state = guard.as_mut().and_then(|map| map.get_mut(&id));
+    state
+        .map(f)
+        .ok_or_else(|| CameraError::Other("Invalid camera handle".into()))
+}
+
+/// Adds the frame output if frames are wanted. iOS does not run it next to the movie
+/// output, which is taken off meanwhile.
+unsafe fn attach_frames(state: &mut SessionState) -> Result<(), CameraError> {
+    let (Some(max), None) = (state.wanted, &state.feed) else {
+        return Ok(());
+    };
+    let session = state.session;
+    let _: () = msg_send![session, beginConfiguration];
+    let _: () = msg_send![session, removeOutput: state.video_output];
+    let front = frames::is_front(state.device);
+    state.feed = frames::Feed::open(session, &state.frames, max, front);
+    let _: () = msg_send![session, commitConfiguration];
+    match state.feed {
+        Some(_) => Ok(()),
+        None => {
+            restore_movie(state);
+            Err(CameraError::Other("the camera gives no frames".into()))
+        }
+    }
+}
+
+unsafe fn restore_movie(state: &mut SessionState) {
+    let can_add: Bool = msg_send![state.session, canAddOutput: state.video_output];
+    if can_add.as_bool() {
+        let _: () = msg_send![state.session, addOutput: state.video_output];
+    }
+}
+
+unsafe fn detach_frames(state: &mut SessionState) {
+    if let Some(feed) = state.feed.take() {
+        let _: () = msg_send![state.session, beginConfiguration];
+        feed.close(state.session);
+        restore_movie(state);
+        let _: () = msg_send![state.session, commitConfiguration];
+    }
+}
+
+pub(super) fn start_frames(handle: &CameraHandle, max: (u32, u32)) -> Result<(), CameraError> {
+    let side = |side: u32| usize::try_from(side).unwrap_or(usize::MAX);
+    let max = (side(max.0), side(max.1));
+    with_session(handle.id, |state| {
+        // SAFETY: the objects of a session live as long as its entry.
+        unsafe {
+            let recording: Bool = msg_send![state.video_output, isRecording];
+            if state.wanted != Some(max) {
+                detach_frames(state);
+                state.wanted = Some(max);
+            }
+            match recording.as_bool() {
+                true => Ok(()),
+                false => attach_frames(state),
+            }
+        }
+    })?
+}
+
+pub(super) fn stop_frames(handle: &CameraHandle) -> Result<(), CameraError> {
+    with_session(handle.id, |state| {
+        state.wanted = None;
+        // SAFETY: the objects of a session live as long as its entry.
+        unsafe { detach_frames(state) };
+    })
+}
+
+pub(super) fn frames(handle: &CameraHandle) -> FrameReader {
+    with_session(handle.id, |state| state.frames.clone()).unwrap_or_default()
+}
+
+pub(super) fn start_session(id: usize) -> Result<(), CameraError> {
+    // SAFETY: the session lives as long as its entry.
+    with_session(id, |state| unsafe {
+        let _: () = msg_send![state.session, startRunning];
+    })
+}
+
+pub(super) fn app_backgrounded() {
+    for state in sessions().iter().flat_map(|map| map.values()) {
+        if let Some(feed) = &state.feed {
+            feed.empty();
+        }
+    }
+}
+
+/// `CMVideoDimensions`.
+#[repr(C)]
+struct Dimensions {
+    width: i32,
+    height: i32,
+}
+
+extern "C" {
+    fn CMVideoFormatDescriptionGetDimensions(description: *const std::ffi::c_void) -> Dimensions;
+}
+
+pub(super) fn preview_size(handle: &CameraHandle) -> Result<(u32, u32), CameraError> {
+    let (size, front) = with_session(handle.id, |state| {
+        // SAFETY: a live device always has an active format with a description.
+        unsafe {
+            let format: *mut AnyObject = msg_send![state.device, activeFormat];
+            let description: *const std::ffi::c_void = msg_send![format, formatDescription];
+            let size = CMVideoFormatDescriptionGetDimensions(description);
+            (size, frames::is_front(state.device))
+        }
+    })?;
+    let (width, height) = (size.width.unsigned_abs(), size.height.unsigned_abs());
+    Ok(match luma::upright(90, frames::degrees(), front) % 180 {
+        0 => (width, height),
+        _ => (height, width),
+    })
+}
+
+pub(super) fn check_access(name: &str) -> Result<(), CameraError> {
+    match frames::authorization() {
+        1 => Err(CameraError::Disabled),
+        2 => Err(CameraError::PermissionDenied),
+        // SAFETY: only compares the ids of the devices.
+        _ if unsafe { find_device_by_name(name) }.is_null() => Err(CameraError::NoCamera),
+        _ => Ok(()),
+    }
+}
+
+pub(super) fn check(handle: &CameraHandle) -> Result<(), CameraError> {
+    with_session(handle.id, |_| ())?;
+    match frames::authorization() {
+        1 => Err(CameraError::Disabled),
+        2 => Err(CameraError::PermissionDenied),
+        _ => Ok(()),
+    }
+}
+
 // ── Public API ──────────────────────────────────────────────────────────────
 
 #[expect(clippy::shadow_unrelated, unreachable_pub, reason = "baseline")]
@@ -479,6 +627,9 @@ pub fn create_camera(
                 preview_layer: std::ptr::null_mut(),
                 _enable_audio: enable_audio,
                 _audio_input: audio_input,
+                frames: FrameReader::default(),
+                wanted: None,
+                feed: None,
             },
         );
 
@@ -496,6 +647,9 @@ pub fn stop_preview_session(handle: &CameraHandle) -> Result<(), String> {
             .get_mut(&handle.id)
             .ok_or("Invalid camera handle")?;
         let _: () = msg_send![state.session, stopRunning];
+        if let Some(feed) = &state.feed {
+            feed.empty();
+        }
         // Preview layer removal is handled by the platform view system
         Ok(())
     }
@@ -540,12 +694,14 @@ pub fn take_picture(handle: &CameraHandle) -> Result<CapturedImage, String> {
 #[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
 pub fn start_video_recording(handle: &CameraHandle) -> Result<(), String> {
     unsafe {
-        let guard = sessions();
+        let mut guard = sessions();
         let state = guard
-            .as_ref()
+            .as_mut()
             .unwrap()
-            .get(&handle.id)
+            .get_mut(&handle.id)
             .ok_or("Invalid camera handle")?;
+        // No frames while recording; they come back with `stop_video_recording`.
+        detach_frames(state);
 
         if state.video_output.is_null() {
             return Err("Video output not available".into());
@@ -597,8 +753,14 @@ pub fn stop_video_recording(handle: &CameraHandle) -> Result<RecordedVideo, Stri
         let _: () = msg_send![state.video_output, stopRecording];
     }
 
-    rx.recv()
-        .map_err(|_| "Video recording channel closed".to_string())?
+    let recorded = rx
+        .recv()
+        .map_err(|_| "Video recording channel closed".to_string())?;
+    // SAFETY: the objects of a session live as long as its entry.
+    if let Err(error) = with_session(handle.id, |state| unsafe { attach_frames(state) })? {
+        log::warn!("camera: {error}");
+    }
+    recorded
 }
 
 #[expect(clippy::unwrap_used, unreachable_pub, reason = "baseline")]
@@ -813,6 +975,10 @@ pub fn set_camera(handle: &CameraHandle, camera: &CameraDescription) -> Result<(
 
         state.device = new_device;
         state.device_input = new_input;
+        if let Some(feed) = &state.feed {
+            feed.set_front(frames::is_front(new_device));
+            feed.empty();
+        }
 
         let _: () = msg_send![session, commitConfiguration];
 
@@ -827,9 +993,10 @@ pub fn dispose(handle: CameraHandle) -> Result<(), String> {
         guard.as_mut().unwrap().remove(&handle.id)
     };
 
-    if let Some(state) = state {
+    if let Some(mut state) = state {
         unsafe {
             let _: () = msg_send![state.session, stopRunning];
+            detach_frames(&mut state);
 
             if !state.preview_layer.is_null() {
                 let _: () = msg_send![state.preview_layer, removeFromSuperlayer];

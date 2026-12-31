@@ -56,7 +56,7 @@ The Android code of most Packages was rewritten in Rust. The scripted checks pas
 | `audio` | Unverified | emulator, Android 17, 2026-12-29: every call answers, rewritten code; sound not heard |
 | `battery` | Unverified | emulator, Android 17, 2026-12-29: level and state, rewritten code |
 | `calendar` | Unverified | emulator, Android 17, 2026-12-29: made-up calendar: list, create, read, delete |
-| `camera` | Unverified | emulator, Android 17, 2026-12-29: preview shown, picture, video, zoom, front camera, released on HOME and reopened; no flash to try; its view needs [`native_views`](docs/android.md#native-views) |
+| `camera` | Unverified | emulator, Android 17, 2026-12-29: preview shown, picture, video, zoom, front camera, released on HOME and reopened; no flash to try; 2026-12-31: preview frames in memory, landscape, refused permission; iOS only compiled; its view needs [`native_views`](docs/android.md#native-views) |
 | `clipboard` | Unverified | emulator, Android 17, 2026-12-29: set, get, has, rewritten code |
 | `connectivity` | Unverified | emulator, Android 17, 2026-12-29: answers |
 | `contacts` | Unverified | emulator, Android 17, 2026-12-29: list, made-up contact, rewritten code |

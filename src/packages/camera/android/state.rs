@@ -1,11 +1,10 @@
 //! What one camera holds, and the capture session that follows from it.
 
 use super::super::geometry;
+use super::super::{CameraError, FrameReader};
 use super::super::{ExposureMode, FlashMode, FocusMode, ResolutionPreset};
-use super::camera2::{
-    self, AF_AUTO, AF_CONTINUOUS_PICTURE, AF_CONTINUOUS_VIDEO, Info, Request, TEMPLATE_PREVIEW,
-    TEMPLATE_RECORD,
-};
+use super::camera2::{self, Info, Request, TEMPLATE_PREVIEW, TEMPLATE_RECORD};
+use super::frames::{self, Feed, Sizes};
 use crate::android::java::{self, JavaResult};
 use jni::Env;
 use jni::objects::JObject;
@@ -50,10 +49,9 @@ impl Settings {
             FlashMode::Always => (3, 0),
             FlashMode::Torch => (1, 2),
         };
-        let af_mode = match (self.focus, template) {
-            (FocusMode::Locked, _) => AF_AUTO,
-            (FocusMode::Auto, TEMPLATE_RECORD) => AF_CONTINUOUS_VIDEO,
-            (FocusMode::Auto, _) => AF_CONTINUOUS_PICTURE,
+        let af_mode = match self.focus {
+            FocusMode::Locked => geometry::AF_AUTO,
+            FocusMode::Auto => geometry::focus_mode(info.af_modes, template == TEMPLATE_RECORD),
         };
         Request {
             template,
@@ -142,12 +140,22 @@ pub(super) struct State {
     /// What a recording gave when the camera was released under it.
     pub(super) finished: Option<Result<String, String>>,
     pub(super) disposed: bool,
+    /// The largest frame the app asked for, while it wants frames.
+    pub(super) wanted: Option<(i32, i32)>,
+    /// The sizes that follow from `wanted` on the open camera.
+    pub(super) sizes: Option<Sizes>,
+    pub(super) feed: Option<Feed>,
+    /// Why Android took the camera away.
+    pub(super) lost: Option<CameraError>,
 }
 
 pub(super) struct Camera {
     pub(super) state: Mutex<State>,
     /// One picture at a time: they share the reader.
     pub(super) capture: Mutex<()>,
+    pub(super) frames: FrameReader,
+    /// How the preview view was last turned; not in `state`, the UI thread asks often.
+    pub(super) turned: Mutex<Option<(i32, i32, i32)>>,
 }
 
 impl Camera {
@@ -168,8 +176,14 @@ impl Camera {
                 recorder: None,
                 finished: None,
                 disposed: false,
+                wanted: None,
+                sizes: None,
+                feed: None,
+                lost: None,
             }),
             capture: Mutex::new(()),
+            frames: FrameReader::default(),
+            turned: Mutex::new(None),
         }
     }
 }
@@ -184,7 +198,33 @@ impl State {
     fn targets(&self) -> Vec<&JObject<'static>> {
         let preview = self.preview.as_ref().map(|preview| &*preview.surface);
         let recorder = self.recorder.as_ref().map(|recorder| &*recorder.surface);
-        preview.into_iter().chain(recorder).collect()
+        let feed = self.feed.as_ref().map(|feed| &*feed.surface);
+        preview.into_iter().chain(recorder).chain(feed).collect()
+    }
+
+    /// Works out the sizes for the frames wanted, if any, of the open camera.
+    pub(super) fn plan_frames(
+        &mut self,
+        env: &mut Env<'_>,
+        activity: &JObject<'_>,
+    ) -> JavaResult<()> {
+        self.sizes = None;
+        if let (Some(wanted), Some(info)) = (self.wanted, self.info) {
+            let sizes = frames::sizes(env, activity, &self.name, info.preview, wanted)?;
+            self.sizes = Some(sizes);
+        }
+        Ok(())
+    }
+
+    /// The size of the preview's buffers.
+    pub(super) fn preview_size(&self, info: &Info) -> (i32, i32) {
+        self.sizes.map_or(info.preview, |sizes| sizes.preview)
+    }
+
+    fn close_feed(&mut self, env: &mut Env<'_>) {
+        if let Some(feed) = self.feed.take() {
+            feed.close(env);
+        }
     }
 
     /// Replaces the session by one over the surfaces there are now.
@@ -192,7 +232,9 @@ impl State {
         &mut self,
         env: &mut Env<'_>,
         activity: &JObject<'_>,
+        frames: &FrameReader,
     ) -> JavaResult<()> {
+        self.close_feed(env);
         let info = self.open_info()?;
         if let Some(session) = self.session.take() {
             let_go(env, &session, jni::jni_str!("close"));
@@ -202,11 +244,23 @@ impl State {
         if self.preview.is_none() && self.recorder.is_none() {
             return Ok(());
         }
+        let size = self.preview_size(&info);
         let Some(device) = &self.device else {
             return Err(RELEASED.into());
         };
         if let Some(preview) = &self.preview {
-            camera2::set_buffer_size(env, &preview.texture, info.preview)?;
+            camera2::set_buffer_size(env, &preview.texture, size)?;
+        }
+        // Not while recording: three outputs are all a session is sure to take.
+        if let (Some(sizes), Some(_), None) = (self.sizes, &self.preview, &self.recorder) {
+            self.feed = Some(Feed::open(
+                env,
+                activity,
+                sizes.frame,
+                &device.handler,
+                frames,
+                (info.orientation, info.front),
+            )?);
         }
         let mut surfaces = self.targets();
         let photo;
@@ -261,7 +315,12 @@ impl State {
                 return Err("the camera refused the capture session".into());
             }
             self.session = Some(env.new_global_ref(session)?);
-            self.apply(env, self.settings.focus == FocusMode::Locked)
+            // A lens without continuous focus is asked to focus once for the frames.
+            let once = self.feed.is_some()
+                && self.info.is_some_and(|info| {
+                    geometry::focus_mode(info.af_modes, false) == geometry::AF_AUTO
+                });
+            self.apply(env, self.settings.focus == FocusMode::Locked || once)
         });
         self.failure = ready.clone().err();
         if let Some(error) = &self.failure {
@@ -284,6 +343,7 @@ impl State {
         if let Some(session) = self.session.take() {
             let_go(env, &session, jni::jni_str!("close"));
         }
+        self.close_feed(env);
         self.session_token = 0;
         self.waiter = None;
         if let Some(device) = self.device.take() {

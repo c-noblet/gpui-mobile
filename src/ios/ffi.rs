@@ -247,6 +247,7 @@ pub extern "C" fn gpui_ios_will_resign_active(_app_ptr: *mut c_void) {
 #[unsafe(no_mangle)]
 pub extern "C" fn gpui_ios_did_enter_background(_app_ptr: *mut c_void) {
     log::info!("GPUI iOS: Did enter background");
+    crate::packages::app_backgrounded();
 
     // Notify windows they're no longer visible
     if let Some(wrapper) = IOS_WINDOW_LIST.get() {

@@ -7,11 +7,13 @@
 //! GPUI's. A lock is never held while waiting for an answer.
 
 mod camera2;
+mod frames;
 mod state;
 
+use super::luma;
 use super::{
-    CameraDescription, CameraHandle, CapturedImage, ExposureMode, FlashMode, FocusMode,
-    RecordedVideo, ResolutionPreset,
+    CameraDescription, CameraError, CameraHandle, CapturedImage, ExposureMode, FlashMode,
+    FocusMode, FrameReader, RecordedVideo, ResolutionPreset,
 };
 use crate::android::java::{self, JavaResult};
 use camera2::{Info, TEMPLATE_STILL};
@@ -32,7 +34,7 @@ const SESSION_TIMEOUT: Duration = Duration::from_secs(5);
 const PICTURE_TIMEOUT: Duration = Duration::from_secs(10);
 const PICTURE_POLL: Duration = Duration::from_millis(20);
 
-type Opened = Result<Global<JObject<'static>>, String>;
+type Opened = Result<Global<JObject<'static>>, CameraError>;
 
 static CAMERAS: Mutex<(u32, BTreeMap<u32, Arc<Camera>>)> = Mutex::new((1, BTreeMap::new()));
 /// The `openCamera` calls still waiting for their answer, by token.
@@ -74,8 +76,24 @@ pub(super) fn available_cameras() -> Result<Vec<CameraDescription>, String> {
     java::call(camera2::cameras)
 }
 
+/// Says which of the usual reasons would stop `name` from opening.
+fn check_access(name: &str) -> Result<(), CameraError> {
+    let (allowed, cameras) = java::call(|env, activity| {
+        let allowed = java::has_permission(env, activity, "android.permission.CAMERA")?;
+        Ok((allowed, camera2::cameras(env, activity)?))
+    })?;
+    if !allowed {
+        return Err(CameraError::PermissionDenied);
+    }
+    match cameras.iter().any(|camera| camera.name == name) {
+        true => Ok(()),
+        false => Err(CameraError::NoCamera),
+    }
+}
+
 /// Opens the device `name` and waits for it.
-fn open(camera: &Camera, name: &str) -> Result<(), String> {
+fn open(camera: &Camera, name: &str) -> Result<(), CameraError> {
+    check_access(name)?;
     let preset = camera.state.lock().preset;
     let pauses = PAUSES.load(Ordering::Acquire);
     let token = token();
@@ -88,41 +106,48 @@ fn open(camera: &Camera, name: &str) -> Result<(), String> {
         camera2::open(env, activity, name, token, &handler)?;
         Ok((info, handler))
     })
-    .inspect_err(|_| {
+    .map_err(|error| {
         OPENING.lock().remove(&token);
+        CameraError::from_exception(error)
     })?;
 
     let answer = receiver.recv_timeout(OPEN_TIMEOUT);
     OPENING.lock().remove(&token);
-    let device = answer.unwrap_or_else(|_| Err("the camera did not answer".into()));
+    let device = answer.map_err(|_| CameraError::Other("the camera did not answer".into()))??;
 
-    with(camera, |env, _, state| {
+    let kept = with(camera, |env, activity, state| {
         let device = state::Device {
-            object: device?,
+            object: device,
             reader: Arc::new(camera2::photo_reader(env, info.photo)?),
             handler,
             token,
         };
         if state.disposed || PAUSES.load(Ordering::Acquire) != pauses {
             device.close(env);
-            return Err(RELEASED.into());
+            return Ok(false);
         }
         state.name = name.into();
         state.info = Some(info);
         state.settings = Settings::default();
+        state.lost = None;
         // Another call may have opened it meanwhile.
         if let Some(earlier) = state.device.replace(device) {
             earlier.close(env);
         }
-        Ok(())
-    })
+        state.plan_frames(env, activity)?;
+        Ok(true)
+    })?;
+    match kept {
+        true => Ok(()),
+        false => Err(CameraError::Released),
+    }
 }
 
 pub(super) fn create_camera(
     description: &CameraDescription,
     resolution: ResolutionPreset,
     enable_audio: bool,
-) -> Result<usize, String> {
+) -> Result<usize, CameraError> {
     let camera = Arc::new(Camera::new(resolution, enable_audio));
     let id = {
         let mut cameras = CAMERAS.lock();
@@ -135,11 +160,11 @@ pub(super) fn create_camera(
         CAMERAS.lock().1.remove(&id);
         return Err(error);
     }
-    usize::try_from(id).map_err(|error| error.to_string())
+    Ok(usize::try_from(id).map_err(|error| error.to_string())?)
 }
 
 /// Opens the camera again if a pause or Android released it.
-pub(super) fn reopen(handle: &CameraHandle) -> Result<(), String> {
+pub(super) fn reopen(handle: &CameraHandle) -> Result<(), CameraError> {
     let camera = get(handle.id)?;
     let name = {
         let state = camera.state.lock();
@@ -166,15 +191,83 @@ pub(super) fn set_camera(
     })?;
     open(&camera, &description.name)?;
     with(&camera, |env, activity, state| {
-        state.start_session(env, activity)
+        state.start_session(env, activity, &camera.frames)
     })
 }
 
+/// Starts or stops the frames: `wanted` is the largest size, `None` for no frames.
+pub(super) fn set_frames(
+    handle: &CameraHandle,
+    wanted: Option<(u32, u32)>,
+) -> Result<(), CameraError> {
+    let side = |side: u32| i32::try_from(side).unwrap_or(i32::MAX);
+    let wanted = wanted.map(|(width, height)| (side(width), side(height)));
+    let camera = get(handle.id)?;
+    // A new session would drop a picture being taken.
+    let _no_picture = camera.capture.lock();
+    let old = camera.state.lock().wanted;
+    if old == wanted {
+        return Ok(());
+    }
+    let change = |largest| {
+        with(&camera, |env, activity, state| {
+            state.wanted = largest;
+            if state.device.is_none() {
+                return Ok(());
+            }
+            state.plan_frames(env, activity)?;
+            // A recording gets no frames; they come with the session after it.
+            match (&state.preview, &state.recorder) {
+                (Some(_), None) => state.start_session(env, activity, &camera.frames),
+                _ => Ok(()),
+            }
+        })
+    };
+    change(wanted).map_err(|error| {
+        if let Err(restore) = change(old) {
+            log::warn!("camera: {restore}");
+        }
+        CameraError::Other(error)
+    })
+}
+
+pub(super) fn frames(handle: &CameraHandle) -> FrameReader {
+    get(handle.id).map_or_else(|_| FrameReader::default(), |camera| camera.frames.clone())
+}
+
+pub(super) fn preview_size(handle: &CameraHandle) -> Result<(u32, u32), CameraError> {
+    let camera = get(handle.id)?;
+    let degrees = java::call(frames::display_degrees)?;
+    let state = camera.state.lock();
+    let info = state.open_info().map_err(|_| CameraError::Released)?;
+    let (width, height) = state.preview_size(&info);
+    let (width, height) = (width.unsigned_abs(), height.unsigned_abs());
+    Ok(
+        match luma::upright(info.orientation, degrees, info.front) % 180 {
+            0 => (width, height),
+            _ => (height, width),
+        },
+    )
+}
+
+pub(super) fn check(handle: &CameraHandle) -> Result<(), CameraError> {
+    let camera = get(handle.id)?;
+    let state = camera.state.lock();
+    if state.device.is_none() {
+        return Err(state.lost.clone().unwrap_or(CameraError::Released));
+    }
+    match &state.failure {
+        Some(failure) => Err(CameraError::Other(failure.clone())),
+        None => Ok(()),
+    }
+}
+
 pub(super) fn stop_preview_session(handle: &CameraHandle) -> Result<(), String> {
-    with(&*get(handle.id)?, |env, activity, state| {
+    let camera = get(handle.id)?;
+    with(&camera, |env, activity, state| {
         state.preview = None;
         match state.device {
-            Some(_) => state.start_session(env, activity),
+            Some(_) => state.start_session(env, activity, &camera.frames),
             None => Ok(()),
         }
     })
@@ -261,7 +354,7 @@ pub(super) fn start_video_recording(handle: &CameraHandle) -> Result<(), String>
             started: false,
         });
         state.waiter = Some(sender);
-        state.start_session(env, activity)
+        state.start_session(env, activity, &camera.frames)
     })
     .inspect_err(|_| abandon_recording(&camera))?;
 
@@ -286,7 +379,7 @@ fn abandon_recording(camera: &Camera) {
         match state.recorder.take_if(|recorder| !recorder.started) {
             Some(recorder) => {
                 recorder.discard(env);
-                state.start_session(env, activity)
+                state.start_session(env, activity, &camera.frames)
             }
             None => Ok(()),
         }
@@ -304,7 +397,7 @@ pub(super) fn stop_video_recording(handle: &CameraHandle) -> Result<RecordedVide
             return Ok(state.finished.take().ok_or("not recording")??);
         };
         let path = recorder.finish(env);
-        if let Err(error) = state.start_session(env, activity) {
+        if let Err(error) = state.start_session(env, activity, &camera.frames) {
             state.failure = java::in_frame(env, |_| Err::<(), _>(error)).err();
         }
         Ok(path?)
@@ -455,12 +548,8 @@ pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiCamera
         }
         camera2::run(env, &device, jni::jni_str!("close"))?;
         if let Some(opening) = opening {
-            let why = match error {
-                -1 => "the camera was disconnected".into(),
-                _ => format!("the camera failed to open (error {error})"),
-            };
             // No one waits after a timeout.
-            let _ = opening.send(Err(why));
+            let _ = opening.send(Err(CameraError::from_device(error)));
             return Ok(());
         }
         for camera in all() {
@@ -470,6 +559,7 @@ pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiCamera
                 .as_ref()
                 .is_some_and(|open| open.token == token)
             {
+                state.lost = Some(CameraError::from_device(error));
                 state.release(env);
             }
         }
@@ -526,6 +616,8 @@ pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiCamera
         let texture = unsafe { JObject::from_raw(env, texture.cast()) };
         let mut state = camera.state.lock();
         if available {
+            // A new view is not turned yet.
+            *camera.turned.lock() = None;
             state.preview = Some(state::Preview {
                 surface: camera2::surface(env, &texture)?,
                 texture: env.new_global_ref(&texture)?,
@@ -542,8 +634,30 @@ pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiCamera
             state.preview = None;
         }
         match state.device {
-            Some(_) => state.start_session(env, activity),
+            Some(_) => state.start_session(env, activity, &camera.frames),
             None => Ok(()),
         }
+    });
+}
+
+/// `GpuiCameraPreview`: the preview drew a frame, or its size changed.
+///
+/// # Safety
+/// Called by JNI on the UI thread with a live `TextureView`.
+#[unsafe(no_mangle)]
+pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiCameraPreview_nativeTurn(
+    _env: *mut c_void,
+    _listener: *mut c_void,
+    id: i32,
+    view: *mut c_void,
+) {
+    let Ok(camera) = usize::try_from(id).map_err(|_| String::new()).and_then(get) else {
+        return;
+    };
+    on_callback(|env, activity| {
+        // SAFETY: JNI hands a live local reference for the length of the call.
+        let view = unsafe { JObject::from_raw(env, view.cast()) };
+        let degrees = frames::display_degrees(env, activity)?;
+        camera2::turn_view(env, &view, degrees, &mut camera.turned.lock())
     });
 }

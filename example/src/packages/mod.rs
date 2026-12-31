@@ -4,6 +4,7 @@ pub(crate) mod audio;
 pub(crate) mod battery;
 pub(crate) mod calendar;
 pub(crate) mod camera;
+mod camera_frames;
 pub(crate) mod clipboard;
 pub(crate) mod connectivity;
 pub(crate) mod contacts;

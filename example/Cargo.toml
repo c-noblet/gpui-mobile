@@ -50,6 +50,8 @@ gpui-pocket = { path = "..", features = [
     "webview",
 ] }
 gpui = { version = "=0.3.0", default-features = false }
+# What GPUI draws a picture held in memory from.
+image = { version = "0.25", default-features = false }
 log = "0.4"
 
 [target.'cfg(target_os = "ios")'.dependencies]

@@ -3,7 +3,7 @@
 use std::fmt::Debug;
 use std::sync::Arc;
 
-use gpui::{Context, Window, div, prelude::*, px};
+use gpui::{AnyView, App, Context, Window, div, prelude::*, px};
 use gpui_pocket::platform_view::PlatformViewHandle;
 use gpui_pocket::platform_view_element::platform_view_element;
 
@@ -16,12 +16,19 @@ pub(crate) struct Call {
     pub run: fn() -> Outcome,
 }
 
+pub(crate) type Shape = fn() -> Option<(u32, u32)>;
+
 pub(crate) struct Spec {
     pub slug: &'static str,
     pub title: &'static str,
     pub calls: &'static [Call],
     /// The native view to show above the buttons, when there is one.
     pub preview: Option<fn() -> Option<Arc<PlatformViewHandle>>>,
+    /// Width and height of the preview, to give it that shape instead of the width
+    /// of the screen.
+    pub shape: Option<Shape>,
+    /// A view of the screen's own, between the preview and the buttons.
+    pub live: Option<fn(&mut App) -> AnyView>,
     /// Releases what the screen holds when it is left.
     pub leave: Option<fn()>,
     /// What to show, if anything, when the screen opens and when the window becomes
@@ -40,6 +47,8 @@ impl Spec {
             title,
             calls,
             preview: None,
+            shape: None,
+            live: None,
             leave: None,
             news: None,
         }
@@ -59,9 +68,12 @@ pub(crate) fn value<T: Debug>(value: T) -> Outcome {
     Ok(format!("{value:?}"))
 }
 
+const PREVIEW_HEIGHT: f32 = 280.;
+
 pub(crate) struct CallScreen {
     spec: &'static Spec,
     result: String,
+    live: Option<AnyView>,
 }
 
 impl CallScreen {
@@ -75,6 +87,7 @@ impl CallScreen {
         let mut screen = Self {
             spec,
             result: "none".into(),
+            live: spec.live.map(|live| live(cx)),
         };
         screen.read_news(cx);
         screen
@@ -118,6 +131,7 @@ impl CallScreen {
 impl Render for CallScreen {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let preview = self.spec.preview.and_then(|preview| preview());
+        let shape = self.spec.shape.and_then(|shape| shape());
         let buttons = self.spec.calls.iter().map(|call| {
             ui::button(call.label).on_click(cx.listener(move |this, _, _, cx| this.run(call, cx)))
         });
@@ -125,10 +139,18 @@ impl Render for CallScreen {
         ui::page()
             .child(ui::line("result", format!("result: {}", self.result)))
             .children(preview.map(|handle| {
-                div()
-                    .flex_none()
-                    .child(platform_view_element(handle).w_full().h(px(200.)))
+                let element = platform_view_element(handle);
+                let element = match shape {
+                    Some((width, height)) => {
+                        #[expect(clippy::cast_precision_loss, reason = "a camera side")]
+                        let ratio = width as f32 / height.max(1) as f32;
+                        element.w(px(PREVIEW_HEIGHT * ratio)).h(px(PREVIEW_HEIGHT))
+                    }
+                    None => element.w_full().h(px(200.)),
+                };
+                div().flex_none().child(element)
             }))
+            .children(self.live.clone())
             .children(buttons)
     }
 }

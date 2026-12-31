@@ -13,16 +13,35 @@
 //! [`stop_video_recording`] returns what it had. Pictures need a running preview, and
 //! none can be taken while recording.
 //!
+//! # Frames
+//!
+//! An app that reads the picture itself, to decode a code for example, calls
+//! [`start_frames`] and takes [`FrameReader::latest`] from any thread, as often as it
+//! likes. Only the luminance of the newest frame is kept, in memory; nothing is
+//! written to disk and no sound is made. Frames stop with the preview, on a pause and
+//! during a video recording, and come back with it, until [`stop_frames`].
+//!
+//! # Drawing over the preview
+//!
+//! The preview is a native view, and GPUI cannot draw above it. A viewfinder goes
+//! around the view, or the app draws the frames itself as a GPUI image, with anything
+//! over it. [`preview_size`] gives the shape that does not stretch the preview.
+//!
 //! Inspired by [camera](https://pub.dev/packages/camera).
 //!
 //! Feature-gated behind `camera`.
 
 #[cfg(target_os = "android")]
 mod android;
+mod error;
 #[cfg(any(test, target_os = "android"))]
 mod geometry;
 #[cfg(target_os = "ios")]
 mod ios;
+mod luma;
+
+pub use error::CameraError;
+pub use luma::{FrameReader, LumaFrame};
 
 use crate::platform_view::{
     PlatformViewBounds, PlatformViewHandle, PlatformViewParams, PlatformViewRegistry,
@@ -121,6 +140,12 @@ pub(crate) fn preview_view<'local>(
     android::preview_view(env, activity, id)
 }
 
+/// iOS moved the app to the background.
+#[cfg(target_os = "ios")]
+pub(crate) fn app_backgrounded() {
+    ios::app_backgrounded();
+}
+
 /// Android paused the app.
 #[cfg(target_os = "android")]
 pub(crate) fn app_paused() {
@@ -199,30 +224,27 @@ pub fn create_camera(
     camera: &CameraDescription,
     resolution: ResolutionPreset,
     enable_audio: bool,
-) -> Result<CameraHandle, String> {
+) -> Result<CameraHandle, CameraError> {
     #[cfg(target_os = "ios")]
     {
-        ios::create_camera(camera, resolution, enable_audio).map(|id| CameraHandle {
-            id,
-            preview_handle: None,
-        })
+        ios::check_access(&camera.name)?;
+        let id = ios::create_camera(camera, resolution, enable_audio)?;
+        Ok(CameraHandle::from_id(id))
     }
     #[cfg(target_os = "android")]
     {
-        android::create_camera(camera, resolution, enable_audio).map(|id| CameraHandle {
-            id,
-            preview_handle: None,
-        })
+        android::create_camera(camera, resolution, enable_audio).map(CameraHandle::from_id)
     }
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
         let _ = (camera, resolution, enable_audio);
-        Err("camera is only available on iOS and Android".into())
+        Err(CameraError::Unsupported)
     }
 }
 
-/// Start the camera preview (creates a native preview platform view).
-pub fn start_preview(handle: &mut CameraHandle) -> Result<(), String> {
+/// Start the camera preview (creates a native preview platform view). After a pause
+/// it opens the camera again, and brings the frames back if they were asked for.
+pub fn start_preview(handle: &mut CameraHandle) -> Result<(), CameraError> {
     // Dispose existing preview if any
     stop_preview(handle)?;
 
@@ -244,7 +266,111 @@ pub fn start_preview(handle: &mut CameraHandle) -> Result<(), String> {
 
     let pv_handle = PlatformViewRegistry::global().create_view("camera_preview", params)?;
     handle.preview_handle = Some(Arc::new(pv_handle));
+    #[cfg(target_os = "ios")]
+    ios::start_session(handle.id)?;
     Ok(())
+}
+
+/// Hand out the luminance of the preview's frames, see [`frames`]. Off until this is
+/// called; it can be called before or after [`start_preview`], and holds until
+/// [`stop_frames`]. A running preview is set up again, which may blink.
+///
+/// `max_size` is the largest frame wanted, in either order of width and height. On
+/// Android the camera's largest size inside it with the preview's aspect ratio is
+/// used; without one, the largest inside it of any shape, and if the camera has
+/// nothing that small, its smallest. It is never more than the screen or 1920x1080,
+/// and the preview is held to that too while frames are on. On iOS the frames of the
+/// preset are thinned out by a whole factor until they fit.
+pub fn start_frames(handle: &CameraHandle, max_size: (u32, u32)) -> Result<(), CameraError> {
+    if max_size.0 == 0 || max_size.1 == 0 {
+        return Err(CameraError::Other("the frame size is empty".into()));
+    }
+    #[cfg(target_os = "ios")]
+    {
+        ios::start_frames(handle, max_size)
+    }
+    #[cfg(target_os = "android")]
+    {
+        android::set_frames(handle, Some(max_size))
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        let _ = handle;
+        Err(CameraError::Unsupported)
+    }
+}
+
+/// Stop the frames started by [`start_frames`].
+pub fn stop_frames(handle: &CameraHandle) -> Result<(), CameraError> {
+    #[cfg(target_os = "ios")]
+    {
+        ios::stop_frames(handle)
+    }
+    #[cfg(target_os = "android")]
+    {
+        android::set_frames(handle, None)
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        let _ = handle;
+        Err(CameraError::Unsupported)
+    }
+}
+
+/// The frames of this camera. The reader is cheap, may be sent to any thread and may
+/// outlive the handle; it is empty while no frames come in.
+pub fn frames(handle: &CameraHandle) -> FrameReader {
+    #[cfg(target_os = "ios")]
+    {
+        ios::frames(handle)
+    }
+    #[cfg(target_os = "android")]
+    {
+        android::frames(handle)
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        let _ = handle;
+        FrameReader::default()
+    }
+}
+
+/// Width and height of the preview as seen upright on the screen now, so in portrait
+/// the width is usually the smaller. Give the view this aspect ratio. Ask again when
+/// the screen turns, and after [`start_frames`].
+pub fn preview_size(handle: &CameraHandle) -> Result<(u32, u32), CameraError> {
+    #[cfg(target_os = "ios")]
+    {
+        ios::preview_size(handle)
+    }
+    #[cfg(target_os = "android")]
+    {
+        android::preview_size(handle)
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        let _ = handle;
+        Err(CameraError::Unsupported)
+    }
+}
+
+/// Whether the camera of `handle` is open and working, and why not: released by a
+/// pause, taken by another app, turned off, or refusing to set up the preview. On iOS
+/// it only says whether the handle is alive and the permission still granted.
+pub fn check(handle: &CameraHandle) -> Result<(), CameraError> {
+    #[cfg(target_os = "ios")]
+    {
+        ios::check(handle)
+    }
+    #[cfg(target_os = "android")]
+    {
+        android::check(handle)
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        let _ = handle;
+        Err(CameraError::Unsupported)
+    }
 }
 
 /// Stop the camera preview.
