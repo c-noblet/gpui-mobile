@@ -20,6 +20,8 @@ use std::{
 
 static SESSION: AtomicU64 = AtomicU64::new(0);
 static COMPOSING: AtomicBool = AtomicBool::new(false);
+/// GPUI's field showed the composition as marked text.
+static MARKED: AtomicBool = AtomicBool::new(false);
 static EVENTS: Mutex<VecDeque<ImeEvent>> = Mutex::new(VecDeque::new());
 /// Locked after [`EVENTS`], never before.
 static CAPITALS: Mutex<Capitals> = Mutex::new(Capitals {
@@ -78,8 +80,21 @@ fn read_caret(handler: &mut PlatformInputHandler) -> bool {
     changed && capitals.placed && !COMPOSING.load(Ordering::Acquire)
 }
 
-/// Keeps the keyboard's capitals on GPUI's text. Called after a frame.
+/// Ends a composition the app took out of its field, by replacing the text without a
+/// touch: the keyboard would go on with the old word and bring it back.
+fn end_dropped_composition(slot: &Rc<RefCell<Option<PlatformInputHandler>>>) {
+    if COMPOSING.load(Ordering::Acquire)
+        && MARKED.load(Ordering::Acquire)
+        && with_taken(slot, |handler| handler.marked_text_range().is_none()) == Some(true)
+    {
+        finish_composition(slot);
+    }
+}
+
+/// Keeps the keyboard on GPUI's text: its composition and its capitals. Called after a
+/// frame.
 pub(super) fn follow_caret(slot: &Rc<RefCell<Option<PlatformInputHandler>>>) {
+    end_dropped_composition(slot);
     if with_taken(slot, read_caret) == Some(true) {
         super::jni::restart_keyboard_input();
     }
@@ -90,6 +105,7 @@ pub(super) fn new_session() -> u64 {
     let session = SESSION.fetch_add(1, Ordering::AcqRel) + 1;
     EVENTS.lock().clear();
     COMPOSING.store(false, Ordering::Release);
+    MARKED.store(false, Ordering::Release);
     session
 }
 
@@ -108,6 +124,7 @@ pub(super) fn drain(
     slot: &Rc<RefCell<Option<PlatformInputHandler>>>,
     input: &mut dyn FnMut(PlatformInput) -> DispatchEventResult,
 ) {
+    end_dropped_composition(slot);
     let events = std::mem::take(&mut *EVENTS.lock());
     for mut event in events {
         if event.session != SESSION.load(Ordering::Acquire) {
@@ -143,6 +160,7 @@ pub(super) fn drain(
                     &event.text,
                     Some(event.start..event.end),
                 );
+                MARKED.store(handler.marked_text_range().is_some(), Ordering::Release);
             }
             COMMIT => {
                 COMPOSING.store(false, Ordering::Release);

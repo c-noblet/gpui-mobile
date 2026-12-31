@@ -187,13 +187,15 @@ impl Proxy {
             return None;
         }
         self.depth = self.depth.saturating_sub(1);
-        if self.depth > 0 || !(buffer.composing || self.marked || !buffer.text.is_empty()) {
+        // A composing span can outlive its text.
+        let composing = buffer.composing && !buffer.text.is_empty();
+        if self.depth > 0 || !(self.marked || !buffer.text.is_empty()) {
             return None;
         }
-        self.marked = buffer.composing;
+        self.marked = composing;
         Some(ImeEvent {
             session: self.session,
-            kind: if buffer.composing { COMPOSE } else { COMMIT },
+            kind: if composing { COMPOSE } else { COMMIT },
             text: buffer.text,
             start: offset(buffer.selection_start),
             end: offset(buffer.selection_end),
@@ -351,6 +353,19 @@ mod tests {
         let emptied = call(&mut proxy, buffer("", false, -1));
         assert_eq!(emptied, Some((COMMIT, String::new(), 0, 0)));
         assert_eq!(call(&mut proxy, buffer("", false, 0)), None);
+    }
+
+    #[test]
+    fn a_text_emptied_by_the_app_leaves_no_composition() {
+        let mut proxy = proxy(1);
+        call(&mut proxy, buffer("Pain", true, 4));
+        // The app's button: the touch resets the buffer, then the field is emptied.
+        // Android may leave the word's composing span on the emptied buffer.
+        proxy.reset(2);
+        assert!(proxy.text_changed());
+        assert_eq!(proxy.end(buffer("", true, 0)), None);
+        let typed = call(&mut proxy, buffer("R", true, 1));
+        assert_eq!(typed, Some((COMPOSE, "R".into(), 1, 1)), "the word is gone");
     }
 
     #[test]

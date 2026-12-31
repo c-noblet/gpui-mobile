@@ -274,6 +274,8 @@ open class GpuiInputActivity : NativeActivity() {
                 }
             }
             buffer.removeSpan(standIn)
+            // Android would leave the span of a dropped composition on the stand-in.
+            BaseInputConnection.removeComposingSpans(buffer)
             val marked = SpannableString(before)
             marked.setSpan(standIn, 0, before.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             buffer.replace(0, buffer.length, marked)
