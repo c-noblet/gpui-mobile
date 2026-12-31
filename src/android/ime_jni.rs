@@ -162,6 +162,23 @@ pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputA
     committed
 }
 
+/// How much of "- " an emptied buffer starts with, see
+/// [`stand_in`](crate::capitalization::stand_in).
+///
+/// # Safety
+/// Called by JNI on the UI thread.
+#[unsafe(no_mangle)]
+pub(super) unsafe extern "C" fn Java_io_github_c_1noblet_gpui_1pocket_GpuiInputActivity_nativeStandIn(
+    _env: *mut c_void,
+    _activity: *mut c_void,
+) -> i32 {
+    match super::text_input::stand_in() {
+        "" => 0,
+        "-" => 1,
+        _ => 2,
+    }
+}
+
 /// Whether `commitText` is the keyboard pressing Enter.
 ///
 /// # Safety

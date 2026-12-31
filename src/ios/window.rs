@@ -16,6 +16,7 @@ use super::events::*;
 use crate::fling_guard::FlingGuard;
 use crate::frame_demand::FrameDemand;
 use crate::handler_slot::with_taken;
+use gpui::Autocapitalize;
 
 use gpui::{
     AnyWindowHandle, AtlasKey, AtlasTextureId, AtlasTextureKind, AtlasTile, Bounds, Capslock,
@@ -611,6 +612,12 @@ pub(crate) struct IosWindow {
     bounds: Cell<Bounds<Pixels>>,
     /// Scale factor
     scale_factor: Cell<f32>,
+    /// What the keyboard was last configured for, and the capitals the focused field asks.
+    keyboard_type: Cell<crate::KeyboardType>,
+    secure: Cell<bool>,
+    capitalize: Cell<Autocapitalize>,
+    /// The capitals set on the text input view.
+    capitals_set: Cell<Autocapitalize>,
     /// Input handler for text input
     input_handler: RefCell<Option<PlatformInputHandler>>,
     /// Callback for frame requests
@@ -760,6 +767,8 @@ impl IosWindow {
             let _: () = msg_send![text_input_view, setAlpha: 0.01_f64];
             let _: () = msg_send![text_input_view, setUserInteractionEnabled: true];
             let _: () = msg_send![text_input_view, setScrollEnabled: false];
+            // UITextView capitalizes sentences by default.
+            super::text_input::configure_capitals(text_input_view, Autocapitalize::None);
             let _: () = msg_send![view, addSubview: text_input_view];
 
             // --- Initialise the wgpu renderer (Metal backend) ---------------
@@ -774,6 +783,10 @@ impl IosWindow {
                 text_input_view,
                 bounds: Cell::new(screen_bounds),
                 scale_factor: Cell::new(scale_factor),
+                keyboard_type: Cell::new(crate::KeyboardType::Default),
+                secure: Cell::new(false),
+                capitalize: Cell::new(Autocapitalize::None),
+                capitals_set: Cell::new(Autocapitalize::None),
                 input_handler: RefCell::new(None),
                 request_frame_callback: RefCell::new(None),
                 frame_demand: Rc::new(FrameDemand::default()),
@@ -1098,6 +1111,7 @@ impl IosWindow {
                 return;
             }
             super::text_input::configure_keyboard_traits(self.text_input_view, kb_type);
+            self.keyboard_type.set(keyboard_type);
             log::info!("GPUI iOS: scheduling becomeFirstResponder");
 
             // Defer becomeFirstResponder to the next run-loop iteration.
@@ -1140,6 +1154,8 @@ impl IosWindow {
         if self.text_input_view.is_null() {
             return;
         }
+        self.keyboard_type.set(keyboard_type);
+        self.secure.set(secure);
         unsafe {
             super::text_input::configure_field_traits(
                 self.text_input_view,
@@ -1147,6 +1163,47 @@ impl IosWindow {
                 secure,
                 action,
             );
+        }
+    }
+
+    /// Keep the keyboard's capitals on GPUI's text. Called after a frame.
+    ///
+    /// UIKit capitalizes from the text view, which is emptied at each commit and would
+    /// make a capital of every letter. So the field's rule is only set while the next
+    /// letter is a capital, and UIKit reads it again when it changes.
+    pub(super) fn follow_caret(&self) {
+        let asked = crate::capitalization::allowed(
+            self.keyboard_type.get(),
+            self.secure.get(),
+            self.capitalize.get(),
+        );
+        let capitals = if asked == Autocapitalize::None {
+            Autocapitalize::None
+        } else {
+            // None while composing: reloading would end the composition.
+            let before = with_taken(&self.input_handler, |handler| {
+                handler
+                    .marked_text_range()
+                    .is_none()
+                    .then(|| crate::capitalization::text_before_caret(handler))
+                    .flatten()
+            });
+            match before {
+                Some(Some((before, _))) if crate::capitalization::applies(asked, &before) => asked,
+                Some(Some(_)) => Autocapitalize::None,
+                Some(None) | None => return,
+            }
+        };
+        if self.text_input_view.is_null() || self.capitals_set.replace(capitals) == capitals {
+            return;
+        }
+        // SAFETY: the text view lives as long as the window, on the main thread.
+        unsafe {
+            super::text_input::configure_capitals(self.text_input_view, capitals);
+            let first_responder: bool = msg_send![self.text_input_view, isFirstResponder];
+            if first_responder {
+                let _: () = msg_send![self.text_input_view, reloadInputViews];
+            }
         }
     }
 
@@ -1497,6 +1554,10 @@ impl PlatformWindow for IosWindow {
 
     fn set_input_handler(&mut self, input_handler: PlatformInputHandler) {
         *self.input_handler.borrow_mut() = Some(input_handler);
+    }
+
+    fn set_text_input_configuration(&mut self, configuration: gpui::TextInputConfiguration) {
+        self.capitalize.set(configuration.autocapitalize);
     }
 
     // The keyboard can be dismissed while the field keeps focus, so no new

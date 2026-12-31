@@ -347,6 +347,7 @@ pub extern "C" fn gpui_ios_request_frame(window_ptr: *mut c_void) -> bool {
         // Restore the callback for the next frame
         window.request_frame_callback.borrow_mut().replace(cb);
     }
+    window.follow_caret();
 
     window.frame_demand.is_pending()
         || crate::TEXT_INPUT_DIRTY.load(std::sync::atomic::Ordering::Acquire)

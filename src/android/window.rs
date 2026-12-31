@@ -1623,7 +1623,11 @@ impl PlatformWindow for AndroidPlatformWindow {
 
     fn set_text_input_configuration(&mut self, configuration: gpui::TextInputConfiguration) {
         let focused = self.input_handler.borrow().is_some();
-        super::jni::set_field_action(configuration.input_action, focused);
+        super::jni::set_field_preferences(
+            configuration.input_action,
+            configuration.autocapitalize,
+            focused,
+        );
     }
 
     // The system can hide the keyboard (back gesture) while the field keeps focus,
@@ -1711,6 +1715,7 @@ impl PlatformWindow for AndroidPlatformWindow {
         let callback: Box<dyn FnMut(RequestFrameOptions)> = Box::new(move |options| {
             super::text_input::drain(&input_handler, &mut **input_callback.lock());
             callback(options);
+            super::text_input::follow_caret(&input_handler);
         });
         // PlatformWindow gives us Box<dyn FnMut(...)> (not Send).
         // AndroidWindow::on_request_frame requires Send.  On Android the

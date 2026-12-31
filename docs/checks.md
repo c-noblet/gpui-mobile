@@ -41,7 +41,7 @@ Name the emulator in every `adb` call when phones are attached. Keep the SDK's o
 
 ### `text-input`
 
-Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-line, Done, Go, Search, Send, Next, Previous. The last eight events show above them.
+Fields: Plain, Sentences, Words, Characters, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-line, Done, Go, Search, Send, Next, Previous. The last eight events show above them.
 
 - Steps, per field: tap it, look at the keyboard and its return key, type, delete.
 - See: the keyboard matches the field; the text appears in the field and `commit`, `compose` or `key` lines appear in the log.
@@ -53,7 +53,10 @@ Fields: Plain, Email, Phone, Number, URL, Decimal, Terminal, Password, Multi-lin
   5. Terminal field: no suggestion or autocorrect; Enter adds a line.
   6. Multi-line field: Enter and Shift+Enter add a line.
   7. Done, Go, Search, Send, Next, Previous fields: the return key shows that action; pressing it logs `key enter`. No field moves the focus by itself.
-  8. Press Back with the keyboard up: the keyboard closes and the screen stays.
+  8. Sentences field: the shift key is on in the empty field, off after a letter and in the middle of a sentence, on after `. `; it follows a caret moved by the keyboard. Turn it off by hand and type: the letter is small. Words: on after each space. Characters: always on. The other fields never turn it on.
+  9. Press Back with the keyboard up: the keyboard closes and the screen stays.
+- Observed for capitals (Gboard, Android 17, 2026-12-31), on fields with `Sentences` and `Words`: all of step 8 but `Characters`, and also after a deletion, a line break, a text changed by the app and a caret moved by a tap.
+- Observed for capitals (Samsung keyboard, Android 8.0, 2026-12-31), same fields: all of step 8 but `Characters`, and also after a deletion and a text changed by the app. The keyboard's own setting "Auto capitalise" must be on. One press of its shift key locks the capitals and the next one cancels them, as in Samsung's calendar.
 - Observed (Gboard, Android 17): each field opens its keyboard and return key; on-screen keys log `commit`; Backspace on empty logs `key backspace`, Return `key enter`; Back closes the keyboard first. Accented letters, emoji, glide, suggestions and selection were not tried.
 - Script: types `abc` in the Plain field and `secret` in the Password field with `adb shell input text`.
 - Cannot prove: the fields have no caret movement or touch selection, so nothing about selection handles. `input text` sends key events and bypasses the keyboard's input connection.

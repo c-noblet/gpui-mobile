@@ -2215,15 +2215,20 @@ const DEFAULT_KEYBOARD_TRAITS: KeyboardTraits = KeyboardTraits {
     keyboard_type: crate::KeyboardType::Default,
     secure: false,
     action: gpui::TextInputAction::Unspecified,
+    capitalize: gpui::Autocapitalize::None,
 };
 
 /// The traits last asked for, applied whenever the keyboard opens.
 static KEYBOARD_TRAITS: std::sync::Mutex<KeyboardTraits> =
     std::sync::Mutex::new(DEFAULT_KEYBOARD_TRAITS);
 
-/// The action the focused field configures, see [`set_field_action`].
-static FIELD_ACTION: std::sync::Mutex<gpui::TextInputAction> =
-    std::sync::Mutex::new(gpui::TextInputAction::Unspecified);
+/// The action and capitals the focused field configures, see [`set_field_preferences`].
+static FIELD_PREFERENCES: std::sync::Mutex<(gpui::TextInputAction, gpui::Autocapitalize)> =
+    std::sync::Mutex::new(DEFAULT_FIELD_PREFERENCES);
+const DEFAULT_FIELD_PREFERENCES: (gpui::TextInputAction, gpui::Autocapitalize) = (
+    gpui::TextInputAction::Unspecified,
+    gpui::Autocapitalize::None,
+);
 
 /// Whether the keyboard is currently requested.
 ///
@@ -2238,7 +2243,7 @@ static KEYBOARD_SHOWN: AtomicBool = AtomicBool::new(false);
 fn reset_keyboard_state() {
     KEYBOARD_SHOWN.store(false, Ordering::Release);
     *lock(&KEYBOARD_TRAITS) = DEFAULT_KEYBOARD_TRAITS;
-    *lock(&FIELD_ACTION) = gpui::TextInputAction::Unspecified;
+    *lock(&FIELD_PREFERENCES) = DEFAULT_FIELD_PREFERENCES;
     IME_PENDING.store(false, Ordering::Release);
     BACK_PENDING.store(0, Ordering::Release);
 }
@@ -2264,6 +2269,7 @@ pub(crate) fn set_keyboard_traits(
         keyboard_type,
         secure,
         action,
+        ..DEFAULT_KEYBOARD_TRAITS
     };
     let previous = effective_traits();
     *lock(&KEYBOARD_TRAITS) = traits;
@@ -2273,21 +2279,25 @@ pub(crate) fn set_keyboard_traits(
     }
 }
 
-/// The traits to show: those asked for, completed by the focused field's action.
+/// The traits to show: those asked for, completed by the focused field's preferences.
 fn effective_traits() -> KeyboardTraits {
     let asked = *lock(&KEYBOARD_TRAITS);
-    let configured = *lock(&FIELD_ACTION);
+    let (action, capitalize) = *lock(&FIELD_PREFERENCES);
     KeyboardTraits {
-        action: crate::return_key_action(asked.action, configured),
+        action: crate::return_key_action(asked.action, action),
+        capitalize,
         ..asked
     }
 }
 
-/// Store the action the focused field configures. A keyboard that is up changes
-/// its key, unless no field is left (`focused` false): GPUI hides it next.
-pub(crate) fn set_field_action(action: gpui::TextInputAction, focused: bool) {
+/// Store what the focused field configures. A keyboard that is up changes, unless no field is left (`focused` false): GPUI hides it next.
+pub(crate) fn set_field_preferences(
+    action: gpui::TextInputAction,
+    capitalize: gpui::Autocapitalize,
+    focused: bool,
+) {
     let previous = effective_traits();
-    *lock(&FIELD_ACTION) = action;
+    *lock(&FIELD_PREFERENCES) = (action, capitalize);
     // Showing again restarts the input, which would drop a composition for nothing.
     if focused && previous != effective_traits() && KEYBOARD_SHOWN.load(Ordering::Acquire) {
         show_configured_keyboard_android();
@@ -2302,8 +2312,7 @@ pub(crate) fn set_field_action(action: gpui::TextInputAction, focused: bool) {
 pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
     *KEYBOARD_TRAITS.lock().expect("poisoned") = KeyboardTraits {
         keyboard_type,
-        secure: false,
-        action: gpui::TextInputAction::Unspecified,
+        ..DEFAULT_KEYBOARD_TRAITS
     };
     show_configured_keyboard_android();
 }
@@ -2312,8 +2321,10 @@ pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
 #[expect(clippy::cast_possible_wrap, reason = "baseline")]
 pub(crate) fn show_configured_keyboard_android() {
     KEYBOARD_SHOWN.store(true, Ordering::Release);
-    let settings = editor_settings(effective_traits());
+    let traits = effective_traits();
+    let settings = editor_settings(traits);
     let session = super::text_input::new_session();
+    super::text_input::capitalize(traits.capitalization());
     if let Err(error) = with_env(|env| {
         let activity = activity(env)?;
         env.call_method(
@@ -2373,6 +2384,22 @@ pub(super) fn reset_keyboard_composition() {
             jni::jni_str!("gpuiResetComposition"),
             jni::jni_sig!("(J)V"),
             &[JValue::Long(session as i64)],
+        );
+        env.exception_clear();
+        result.map_err(|e| e.to_string())?;
+        Ok(())
+    });
+}
+
+/// Make the keyboard read its editor again, to change its shift key.
+pub(super) fn restart_keyboard_input() {
+    let _ = with_env(|env| {
+        let activity = activity(env)?;
+        let result = env.call_method(
+            &activity,
+            jni::jni_str!("gpuiRestartInput"),
+            jni::jni_sig!("()V"),
+            &[],
         );
         env.exception_clear();
         result.map_err(|e| e.to_string())?;
@@ -2557,15 +2584,16 @@ mod tests {
     fn a_restart_forgets_the_keyboard_asked_for() {
         KEYBOARD_SHOWN.store(true, Ordering::Release);
         KEYBOARD_TRAITS.lock().expect("poisoned").secure = true;
-        *FIELD_ACTION.lock().expect("poisoned") = gpui::TextInputAction::Send;
+        *FIELD_PREFERENCES.lock().expect("poisoned") =
+            (gpui::TextInputAction::Send, gpui::Autocapitalize::Words);
 
         reset_keyboard_state();
 
         assert!(!KEYBOARD_SHOWN.load(Ordering::Acquire));
         assert!(*KEYBOARD_TRAITS.lock().expect("poisoned") == DEFAULT_KEYBOARD_TRAITS);
         assert_eq!(
-            *FIELD_ACTION.lock().expect("poisoned"),
-            gpui::TextInputAction::Unspecified
+            *FIELD_PREFERENCES.lock().expect("poisoned"),
+            DEFAULT_FIELD_PREFERENCES
         );
     }
 

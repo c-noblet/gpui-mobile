@@ -12,7 +12,7 @@ use gpui::{KeyDownEvent, Keystroke, Modifiers, PlatformInput};
 /// UIKit can implement these selectors through Objective-C forwarding rather
 /// than entries in UITextView's method table. objc2's debug msg_send! verifier
 /// rejects those valid messages before the runtime can forward them. Restrict
-/// direct dispatch to these three known setters with their exact ABI:
+/// direct dispatch to these known setters with their exact ABI:
 /// void (id, SEL, NSInteger).
 ///
 /// # Safety
@@ -29,8 +29,31 @@ pub(super) unsafe fn configure_keyboard_traits(
     unsafe {
         send(view, objc2::sel!(setKeyboardType:), keyboard_type);
         send(view, objc2::sel!(setAutocorrectionType:), 1);
-        send(view, objc2::sel!(setAutocapitalizationType:), 0);
     }
+}
+
+/// Set `setAutocapitalizationType:`, as [`configure_keyboard_traits`] sends its setters.
+///
+/// # Safety
+/// `view` must be a live UITextView, accessed on the UIKit main thread.
+pub(super) unsafe fn configure_capitals(
+    view: *mut objc2::runtime::AnyObject,
+    capitals: gpui::Autocapitalize,
+) {
+    use gpui::Autocapitalize;
+    // UITextAutocapitalizationType values.
+    let value: isize = match capitals {
+        Autocapitalize::None => 0,
+        Autocapitalize::Words => 1,
+        Autocapitalize::Sentences => 2,
+        Autocapitalize::Characters => 3,
+    };
+    let send: unsafe extern "C-unwind" fn(
+        *mut objc2::runtime::AnyObject,
+        objc2::runtime::Sel,
+        isize,
+    ) = unsafe { std::mem::transmute(objc2::ffi::objc_msgSend as unsafe extern "C-unwind" fn()) };
+    unsafe { send(view, objc2::sel!(setAutocapitalizationType:), value) };
 }
 
 /// The `UIKeyboardType` value of a [`crate::KeyboardType`].

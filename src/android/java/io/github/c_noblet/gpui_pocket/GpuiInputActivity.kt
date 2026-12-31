@@ -8,7 +8,10 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
 import android.text.Selection
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.SurfaceView
@@ -163,7 +166,16 @@ open class GpuiInputActivity : NativeActivity() {
             proxy.reset(session)
             proxy.importantForAutofill =
                 if (noAutofill) View.IMPORTANT_FOR_AUTOFILL_NO else View.IMPORTANT_FOR_AUTOFILL_AUTO
-            proxy.inputType = inputType
+            // Without the capitals: Android would capitalize a hardware keyboard's letters from
+            // the buffer, which is empty between two words. The input method is told of them.
+            val capitals = if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT) {
+                InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+                    InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            } else {
+                0
+            }
+            proxy.inputType = inputType and capitals.inv()
+            proxy.setRawInputType(inputType)
             proxy.imeOptions = imeOptions
             proxy.setFocusableInTouchMode(true)
             proxy.requestFocus()
@@ -203,6 +215,17 @@ open class GpuiInputActivity : NativeActivity() {
         }
     }
 
+    /** Makes the input method ask again whether a capital comes next. */
+    fun gpuiRestartInput() {
+        runOnUiThread {
+            val proxy = input ?: return@runOnUiThread
+            if (proxy.hasFocus() && proxy.isUntyped()) {
+                proxy.empty()
+                getSystemService(InputMethodManager::class.java).restartInput(proxy)
+            }
+        }
+    }
+
     /** The editor the input method types into. What each call means is decided in ime.rs. */
     private inner class InputProxy : EditText(this@GpuiInputActivity) {
         init {
@@ -217,22 +240,60 @@ open class GpuiInputActivity : NativeActivity() {
             })
         }
 
-        override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
-            nativeKeyDown(keyCode, editableText.isEmpty()) || super.onKeyDown(keyCode, event)
+        override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = when {
+            nativeKeyDown(keyCode, isUntyped()) -> {
+                empty(deleted = true)
+                true
+            }
+            // The caret has nowhere to go in an empty buffer, and the stand-in is not text.
+            isUntyped() && keyCode in CARET_KEYS -> false
+            else -> super.onKeyDown(keyCode, event)
+        }
+
+        // Marks the text Rust has an emptied buffer start with, which is not the field's.
+        private val standIn = Any()
+
+        /** Where what the input method typed starts. */
+        private fun typedFrom() = maxOf(editableText.getSpanEnd(standIn), 0)
+
+        fun isUntyped() = editableText.length == typedFrom()
+
+        // The keyboard takes what it deleted off the text it remembers, and reads it again only
+        // if its caret moved: after a deletion, the same stand-in comes back one dash longer or
+        // shorter.
+        fun empty(deleted: Boolean = false) {
+            val buffer = editableText
+            var before = "- ".substring(0, nativeStandIn())
+            if (isUntyped()) {
+                val same = buffer.toString() == before
+                val longer = before.isNotEmpty() && buffer.toString() == "-$before"
+                if (same && deleted && before.isNotEmpty()) {
+                    before = "-$before"
+                } else if (same || (longer && !deleted)) {
+                    return
+                }
+            }
+            buffer.removeSpan(standIn)
+            val marked = SpannableString(before)
+            marked.setSpan(standIn, 0, before.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            buffer.replace(0, buffer.length, marked)
+            Selection.setSelection(buffer, before.length)
+        }
 
         fun reset(session: Long) {
             nativeReset(session)
-            editableText.clear()
+            empty()
         }
 
         private fun composing() = BaseInputConnection.getComposingSpanStart(editableText) >= 0
 
-        /** Hands the buffer to Rust, and empties it if Rust says it was committed. */
+        /** Hands the buffer to Rust, and empties it if it was committed or holds nothing. */
         private inline fun report(to: (String, Boolean, Int, Int) -> Boolean) {
             val buffer = editableText
-            val start = Selection.getSelectionStart(buffer)
-            val end = Selection.getSelectionEnd(buffer)
-            if (to(buffer.toString(), composing(), start, end)) buffer.clear()
+            val from = typedFrom()
+            val start = Selection.getSelectionStart(buffer) - from
+            val end = Selection.getSelectionEnd(buffer) - from
+            if (to(buffer.substring(from), composing(), start, end) || isUntyped()) empty()
         }
 
         private fun flush() = report { text, composing, start, end ->
@@ -270,7 +331,9 @@ open class GpuiInputActivity : NativeActivity() {
                     edit(session) { super.setComposingText(text, newCursorPosition) }
 
                 override fun setComposingRegion(start: Int, end: Int) =
-                    edit(session) { super.setComposingRegion(start, end) }
+                    edit(session) {
+                        super.setComposingRegion(maxOf(start, typedFrom()), maxOf(end, typedFrom()))
+                    }
 
                 override fun finishComposingText() =
                     edit(session) { super.finishComposingText() }
@@ -284,20 +347,25 @@ open class GpuiInputActivity : NativeActivity() {
                 }
 
                 override fun setSelection(start: Int, end: Int) =
-                    edit(session) { super.setSelection(start, end) }
+                    edit(session) {
+                        super.setSelection(maxOf(start, typedFrom()), maxOf(end, typedFrom()))
+                    }
 
                 override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) =
                     nativeDeleteOutside(
-                        session, editableText.isEmpty(), beforeLength, afterLength, false,
-                    ) || edit(session) {
-                        super.deleteSurroundingText(beforeLength, afterLength)
+                        session, isUntyped(), beforeLength, afterLength, false,
+                    ).also { if (it) empty(deleted = true) } || edit(session) {
+                        val typed = Selection.getSelectionStart(editableText) - typedFrom()
+                        super.deleteSurroundingText(beforeLength.coerceAtMost(maxOf(typed, 0)), afterLength)
                     }
 
                 override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int) =
                     nativeDeleteOutside(
-                        session, editableText.isEmpty(), beforeLength, afterLength, true,
-                    ) || edit(session) {
-                        super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
+                        session, isUntyped(), beforeLength, afterLength, true,
+                    ).also { if (it) empty(deleted = true) } || edit(session) {
+                        val caret = maxOf(Selection.getSelectionStart(editableText), typedFrom())
+                        val typed = Character.codePointCount(editableText, typedFrom(), caret)
+                        super.deleteSurroundingTextInCodePoints(beforeLength.coerceAtMost(typed), afterLength)
                     }
 
                 // The numbers are ime.rs's KeyPlan.
@@ -326,7 +394,7 @@ open class GpuiInputActivity : NativeActivity() {
                 override fun performEditorAction(editorAction: Int): Boolean {
                     if (!nativeLive(session)) return false
                     finishComposingText()
-                    if (nativeEditorAction(editorAction, imeOptions)) pressEnter()
+                    if (nativeEditorAction(editorAction, imeOptions)) pressEnter() else empty()
                     return true
                 }
             }
@@ -359,6 +427,8 @@ open class GpuiInputActivity : NativeActivity() {
 
     private external fun nativeKeyDown(keyCode: Int, empty: Boolean): Boolean
 
+    private external fun nativeStandIn(): Int
+
     private external fun nativeKeyPlan(session: Long, keyCode: Int, action: Int, shift: Boolean): Int
 
     private external fun nativeEditorAction(action: Int, options: Int): Boolean
@@ -372,4 +442,13 @@ open class GpuiInputActivity : NativeActivity() {
     private external fun nativeA11yClients(connected: Boolean)
 
     private external fun nativeA11yHostOffset(x: Int, y: Int)
+
+    private companion object {
+        val CARET_KEYS = setOf(
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END,
+            KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
+        )
+    }
 }

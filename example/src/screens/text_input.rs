@@ -2,7 +2,7 @@
 
 mod field;
 
-use gpui::{AnyView, App, Context, Entity, TextInputAction, Window, prelude::*};
+use gpui::{AnyView, App, Autocapitalize, Context, Entity, TextInputAction, Window, prelude::*};
 use gpui_pocket::KeyboardType;
 
 use crate::ui;
@@ -18,6 +18,14 @@ const fn traits(label: &'static str, kind: KeyboardType) -> Traits {
         secure: false,
         multiline: false,
         action: TextInputAction::Unspecified,
+        capitalize: Autocapitalize::None,
+    }
+}
+
+const fn capitals(label: &'static str, capitalize: Autocapitalize) -> Traits {
+    Traits {
+        capitalize,
+        ..traits(label, KeyboardType::Default)
     }
 }
 
@@ -30,6 +38,9 @@ const fn action(label: &'static str, action: TextInputAction) -> Traits {
 
 const FIELDS: &[Traits] = &[
     traits("Plain field", KeyboardType::Default),
+    capitals("Sentences field", Autocapitalize::Sentences),
+    capitals("Words field", Autocapitalize::Words),
+    capitals("Characters field", Autocapitalize::Characters),
     traits("Email field", KeyboardType::EmailAddress),
     traits("Phone field", KeyboardType::Phone),
     traits("Number field", KeyboardType::NumberPad),

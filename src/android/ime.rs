@@ -5,7 +5,9 @@
 //! GPUI's text: it holds what is being composed and is emptied as soon as that is
 //! committed. `getTextBeforeCursor`, extracted text and cursor updates are answered
 //! by Android from that buffer, so they cannot disagree with GPUI about text that
-//! GPUI may have changed since.
+//! GPUI may have changed since. In a field with capitals the emptied buffer starts
+//! with a dash where none is due (`capitalization::stand_in`), which the calls here
+//! never see: keyboards find the capital from that text and its caret.
 
 // Kinds of `ImeEvent`, applied by `text_input::drain`.
 pub(super) const COMPOSE: i32 = 0;
@@ -31,6 +33,68 @@ pub(super) struct ImeEvent {
     pub text: String,
     pub start: usize,
     pub end: usize,
+}
+
+/// GPUI's text before the caret, as the input method expects it after what it typed:
+/// GPUI applies an event later, and the keyboard asks for its capital at once.
+/// [`Self::set`] corrects it once GPUI is up to date.
+pub(super) struct Caret {
+    before: String,
+    selected: bool,
+}
+
+/// What [`Caret`] keeps, in characters.
+const CARET_LIMIT: usize = 200;
+
+impl Caret {
+    pub(super) const fn new() -> Self {
+        Self {
+            before: String::new(),
+            selected: false,
+        }
+    }
+
+    pub(super) fn before(&self) -> &str {
+        &self.before
+    }
+
+    pub(super) fn set(&mut self, before: String, selected: bool) {
+        *self = Self { before, selected };
+    }
+
+    pub(super) fn expect(&mut self, event: &ImeEvent) {
+        match event.kind {
+            COMMIT => self.push(&event.text),
+            // Submits, which leaves an empty field, or breaks the line.
+            ENTER | DONE => self.push("\n"),
+            // Delete pressed once on a selection removes the selection alone.
+            DELETE_UTF16 | DELETE_CODE_POINTS if self.selected && event.start == 1 => {}
+            DELETE_UTF16 => {
+                let mut units = event.start;
+                while units > 0 {
+                    let Some(character) = self.before.pop() else {
+                        break;
+                    };
+                    units = units.saturating_sub(character.len_utf16());
+                }
+            }
+            DELETE_CODE_POINTS => {
+                for _ in 0..event.start.min(CARET_LIMIT) {
+                    self.before.pop();
+                }
+            }
+            _ => {}
+        }
+        self.selected = false;
+    }
+
+    fn push(&mut self, text: &str) {
+        self.before.push_str(text);
+        let extra = self.before.chars().count().saturating_sub(CARET_LIMIT);
+        if let Some((at, _)) = self.before.char_indices().nth(extra) {
+            self.before.drain(..at);
+        }
+    }
 }
 
 /// The composition buffer as it stands, offsets in UTF-16 units as Android counts.
@@ -240,6 +304,35 @@ mod tests {
         proxy
             .end(left)
             .map(|event| (event.kind, event.text, event.start, event.end))
+    }
+
+    #[test]
+    fn the_caret_follows_what_the_keyboard_typed() {
+        let proxy = proxy(1);
+        let mut caret = Caret::new();
+        let mut after = |kind, text: &str, start| {
+            caret.expect(&proxy.event(kind, text, start, 0));
+            caret.before().to_owned()
+        };
+        assert_eq!(after(COMPOSE, "Oui", 3), "", "still in the buffer");
+        assert_eq!(after(COMMIT, "Oui. 😀", 7), "Oui. 😀");
+        assert_eq!(after(DELETE_UTF16, "", 2), "Oui. ");
+        assert_eq!(after(DELETE_CODE_POINTS, "", 2), "Oui");
+        assert_eq!(after(ENTER, "\n", 0), "Oui\n");
+        assert_eq!(after(DELETE_UTF16, "", 99), "");
+        let long = after(COMMIT, &"é".repeat(300), 300);
+        assert_eq!(long.chars().count(), CARET_LIMIT);
+    }
+
+    #[test]
+    fn deleting_a_selection_keeps_the_text_before_it() {
+        let proxy = proxy(1);
+        let mut caret = Caret::new();
+        caret.set("Oui. ".into(), true);
+        caret.expect(&proxy.event(DELETE_UTF16, "", 1, 0));
+        assert_eq!(caret.before(), "Oui. ");
+        caret.expect(&proxy.event(DELETE_UTF16, "", 1, 0));
+        assert_eq!(caret.before(), "Oui.");
     }
 
     #[test]

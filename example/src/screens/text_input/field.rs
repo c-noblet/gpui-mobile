@@ -4,8 +4,9 @@
 use std::ops::Range;
 
 use gpui::{
-    Bounds, Context, ElementInputHandler, Entity, EntityInputHandler, FocusHandle, KeyDownEvent,
-    Pixels, Point, Role, TextInputAction, UTF16Selection, Window, canvas, div, prelude::*,
+    Autocapitalize, Bounds, Context, ElementInputHandler, Entity, EntityInputHandler, FocusHandle,
+    KeyDownEvent, Pixels, Point, Role, TextInputAction, TextInputConfiguration, UTF16Selection,
+    Window, canvas, div, prelude::*,
 };
 use gpui_pocket::KeyboardType;
 
@@ -18,6 +19,7 @@ pub(super) struct Traits {
     pub secure: bool,
     pub multiline: bool,
     pub action: TextInputAction,
+    pub capitalize: Autocapitalize,
 }
 
 pub(super) struct Field {
@@ -130,6 +132,17 @@ impl Field {
 }
 
 impl EntityInputHandler for Field {
+    fn text_input_configuration(
+        &mut self,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> TextInputConfiguration {
+        TextInputConfiguration {
+            autocapitalize: self.traits.capitalize,
+            ..TextInputConfiguration::default()
+        }
+    }
+
     fn text_for_range(
         &mut self,
         range: Range<usize>,

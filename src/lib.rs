@@ -73,6 +73,12 @@ pub use gpui;
 
 // ── shared modules ───────────────────────────────────────────────────────────
 
+#[cfg(any(target_os = "android", target_os = "ios", test))]
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "ios")),
+    allow(dead_code, reason = "the caret is only read on a phone")
+)]
+pub(crate) mod capitalization;
 #[cfg_attr(
     not(any(target_os = "ios", target_os = "android")),
     allow(dead_code, reason = "baseline")
@@ -83,7 +89,7 @@ mod font_scale;
 pub(crate) mod frame_demand;
 #[cfg_attr(not(target_os = "android"), allow(dead_code, reason = "baseline"))]
 pub(crate) mod frame_pacer;
-#[cfg(any(target_os = "ios", test))]
+#[cfg(any(target_os = "android", target_os = "ios", test))]
 pub(crate) mod handler_slot;
 #[cfg(any(target_os = "android", target_os = "ios", test))]
 mod link;
@@ -319,9 +325,11 @@ pub fn show_keyboard_with_type(keyboard_type: KeyboardType) {
 /// type and leave secure entry and the return key as they are.
 /// An `action` other than `Unspecified` wins over the one the focused field
 /// configures through GPUI's `TextInputConfiguration`, of which only `Go`,
-/// `Search`, `Send`, `Next` and `Previous` are honoured. The other preferences
-/// there (autocorrect, capitalisation, suggestions) are not. iOS honours none of
-/// it: its return key types a line break and sends no `enter` key press.
+/// `Search`, `Send`, `Next` and `Previous` are honoured. iOS honours no action from
+/// there: its return key types a line break and sends no `enter` key press.
+/// `TextInputConfiguration::autocapitalize` is honoured on both, for a field that is
+/// not secure and has [`KeyboardType::Default`]; the keyboard then follows the
+/// field's own text and caret. Autocorrect and suggestions are not honoured.
 /// A secure field gets a password input type, which keyboards neither learn from
 /// nor offer suggestions for. On Android, [`KeyboardType::Terminal`] ignores
 /// `action`, so that Enter stays a newline. On desktop this is a no-op.

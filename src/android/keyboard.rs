@@ -1126,6 +1126,7 @@ pub(super) struct KeyboardTraits {
     pub(super) keyboard_type: crate::KeyboardType,
     pub(super) secure: bool,
     pub(super) action: gpui::TextInputAction,
+    pub(super) capitalize: gpui::Autocapitalize,
 }
 
 /// What `GpuiInputActivity.gpuiShowKeyboard` puts on its editor.
@@ -1150,9 +1151,12 @@ const EMAIL_ADDRESS: i32 = 0x20;
 const TEXT_PASSWORD: i32 = 0x80;
 const VISIBLE_PASSWORD: i32 = 0x90;
 const NUMBER_PASSWORD: i32 = 0x10;
+const CAP_CHARACTERS: i32 = 0x1000;
+const CAP_WORDS: i32 = 0x2000;
+const CAP_SENTENCES: i32 = 0x4000;
 const MULTI_LINE: i32 = 0x2_0000;
 const NO_SUGGESTIONS: i32 = 0x8_0000;
-const DECIMAL: i32 = 0x2000;
+const DECIMAL: i32 = 0x2000; // of a number; CAP_WORDS of a text
 
 // `android.view.inputmethod.EditorInfo.IME_FLAG_*`.
 const NO_EXTRACT_UI: i32 = 0x1000_0000;
@@ -1172,6 +1176,23 @@ fn input_type(keyboard_type: crate::KeyboardType) -> i32 {
     }
 }
 
+impl KeyboardTraits {
+    /// How the text is capitalized: never what is not plain text.
+    pub(super) fn capitalization(self) -> gpui::Autocapitalize {
+        crate::capitalization::allowed(self.keyboard_type, self.secure, self.capitalize)
+    }
+}
+
+fn capitalization_flag(rule: gpui::Autocapitalize) -> i32 {
+    use gpui::Autocapitalize;
+    match rule {
+        Autocapitalize::None => 0,
+        Autocapitalize::Words => CAP_WORDS,
+        Autocapitalize::Sentences => CAP_SENTENCES,
+        Autocapitalize::Characters => CAP_CHARACTERS,
+    }
+}
+
 /// What to ask of Android for a field with these traits. A terminal takes no
 /// action, so that Enter stays a newline.
 pub(super) fn editor_settings(traits: KeyboardTraits) -> EditorSettings {
@@ -1181,7 +1202,8 @@ pub(super) fn editor_settings(traits: KeyboardTraits) -> EditorSettings {
     } else {
         editor_action(traits.action)
     };
-    let mut input_type = input_type(traits.keyboard_type);
+    let mut input_type =
+        input_type(traits.keyboard_type) | capitalization_flag(traits.capitalization());
     let mut ime_options = NO_EXTRACT_UI | action;
     if action != 0 {
         input_type &= !MULTI_LINE;
@@ -1266,6 +1288,7 @@ mod tests {
             keyboard_type,
             secure,
             action,
+            capitalize: gpui::Autocapitalize::None,
         });
         (
             settings.input_type,
@@ -1286,6 +1309,54 @@ mod tests {
         assert_eq!(plain(Kind::URL), (0x11, 0x1000_0000, false));
         assert_eq!(plain(Kind::Decimal), (0x2002, 0x1000_0000, false));
         assert_eq!(plain(Kind::Terminal), (0x8_0091, 0x5000_0000, true));
+    }
+
+    #[test]
+    fn only_plain_text_is_capitalized() {
+        use crate::KeyboardType as Kind;
+        use gpui::{Autocapitalize, TextInputAction as Action};
+        let rules = [
+            (Autocapitalize::None, 0),
+            (Autocapitalize::Words, 0x2000),
+            (Autocapitalize::Sentences, 0x4000),
+            (Autocapitalize::Characters, 0x1000),
+        ];
+        let kinds = [
+            Kind::Default,
+            Kind::EmailAddress,
+            Kind::Phone,
+            Kind::NumberPad,
+            Kind::URL,
+            Kind::Decimal,
+            Kind::Terminal,
+        ];
+        let mut fields = Vec::new();
+        for keyboard_type in kinds {
+            for action in [Action::Enter, Action::Done] {
+                fields.extend([false, true].map(|secure| (keyboard_type, secure, action)));
+            }
+        }
+        for (capitalize, flag) in rules {
+            for &(keyboard_type, secure, action) in &fields {
+                let without = settings(keyboard_type, secure, action);
+                let with = editor_settings(KeyboardTraits {
+                    keyboard_type,
+                    secure,
+                    action,
+                    capitalize,
+                });
+                let plain = keyboard_type == Kind::Default && !secure;
+                assert_eq!(
+                    (with.input_type, with.ime_options, with.no_autofill),
+                    (
+                        without.0 | if plain { flag } else { 0 },
+                        without.1,
+                        without.2
+                    ),
+                    "{keyboard_type:?} {secure} {action:?} {capitalize:?}"
+                );
+            }
+        }
     }
 
     #[test]

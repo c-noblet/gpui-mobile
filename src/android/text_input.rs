@@ -1,11 +1,15 @@
 // Modified by the shared fork (c-noblet/gpui-mobile).
 //! UI-thread IME events are queued, then applied on GPUI's native thread.
 
-use super::ime::{COMMIT, COMPOSE, DELETE_CODE_POINTS, DELETE_UTF16, DONE, ENTER, ImeEvent};
+use super::ime::{COMMIT, COMPOSE, Caret, DELETE_CODE_POINTS, DELETE_UTF16, DONE, ENTER, ImeEvent};
 use super::keyboard::{
     backspace_keystroke, backspaces_without_text, deletion_range, press_done, press_enter,
 };
-use gpui::{DispatchEventResult, KeyDownEvent, PlatformInput, PlatformInputHandler};
+use crate::capitalization::applies;
+use crate::handler_slot::with_taken;
+use gpui::{
+    Autocapitalize, DispatchEventResult, KeyDownEvent, PlatformInput, PlatformInputHandler,
+};
 use parking_lot::Mutex;
 use std::{
     cell::RefCell,
@@ -17,6 +21,69 @@ use std::{
 static SESSION: AtomicU64 = AtomicU64::new(0);
 static COMPOSING: AtomicBool = AtomicBool::new(false);
 static EVENTS: Mutex<VecDeque<ImeEvent>> = Mutex::new(VecDeque::new());
+/// Locked after [`EVENTS`], never before.
+static CAPITALS: Mutex<Capitals> = Mutex::new(Capitals {
+    rule: Autocapitalize::None,
+    caret: Caret::new(),
+    placed: false,
+});
+
+/// What the keyboard is told about capitals.
+struct Capitals {
+    rule: Autocapitalize,
+    caret: Caret,
+    /// The buffer started with a stand-in in this session, so a change is news to it.
+    placed: bool,
+}
+
+/// How the field about to get the keyboard is capitalized. Its text is read later, by
+/// [`follow_caret`]: GPUI may be drawing.
+pub(super) fn capitalize(rule: Autocapitalize) {
+    *CAPITALS.lock() = Capitals {
+        rule,
+        caret: Caret::new(),
+        placed: false,
+    };
+}
+
+/// What an emptied composition buffer starts with; nothing without capitals.
+pub(super) fn stand_in() -> &'static str {
+    let mut capitals = CAPITALS.lock();
+    capitals.placed = true;
+    if capitals.rule == Autocapitalize::None {
+        return "";
+    }
+    crate::capitalization::stand_in(capitals.rule, capitals.caret.before())
+}
+
+/// Reads the text before GPUI's caret, for a field with capitals. True when the
+/// keyboard was told something else and has to ask again: the app changed the text or
+/// moved the caret.
+fn read_caret(handler: &mut PlatformInputHandler) -> bool {
+    if CAPITALS.lock().rule == Autocapitalize::None {
+        return false;
+    }
+    let Some((before, selected)) = crate::capitalization::text_before_caret(handler) else {
+        return false;
+    };
+    let events = EVENTS.lock();
+    if !events.is_empty() {
+        // GPUI is behind the keyboard: this is read again once they are applied.
+        return false;
+    }
+    let mut capitals = CAPITALS.lock();
+    let rule = capitals.rule;
+    let changed = applies(rule, &before) != applies(rule, capitals.caret.before());
+    capitals.caret.set(before, selected);
+    changed && capitals.placed && !COMPOSING.load(Ordering::Acquire)
+}
+
+/// Keeps the keyboard's capitals on GPUI's text. Called after a frame.
+pub(super) fn follow_caret(slot: &Rc<RefCell<Option<PlatformInputHandler>>>) {
+    if with_taken(slot, read_caret) == Some(true) {
+        super::jni::restart_keyboard_input();
+    }
+}
 
 #[expect(clippy::arithmetic_side_effects, reason = "baseline")]
 pub(super) fn new_session() -> u64 {
@@ -28,7 +95,10 @@ pub(super) fn new_session() -> u64 {
 
 pub(super) fn enqueue(event: ImeEvent) {
     if event.session == SESSION.load(Ordering::Acquire) {
-        EVENTS.lock().push_back(event);
+        let mut events = EVENTS.lock();
+        CAPITALS.lock().caret.expect(&event);
+        events.push_back(event);
+        drop(events);
         crate::mark_text_input_dirty();
     }
 }
@@ -124,6 +194,7 @@ pub(super) fn finish_composition(slot: &Rc<RefCell<Option<PlatformInputHandler>>
     let handler = slot.borrow_mut().take();
     if let Some(mut handler) = handler {
         handler.unmark_text();
+        read_caret(&mut handler);
         let mut current = slot.borrow_mut();
         if current.is_none() {
             *current = Some(handler);
